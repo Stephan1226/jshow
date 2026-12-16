@@ -1,9 +1,9 @@
 // jshow's original procedural backgrounds. Filenames are stable project
 // keys inherited from previous editors. No input photos, fonts or OS art.
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { mkdir, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import ffmpeg from "ffmpeg-static";
 
@@ -391,64 +391,80 @@ function draw({ kind, colors, seed, phase = 0, video = false, format }) {
 	return c.toDataURL(format, 0.94).split(",")[1];
 }
 
-const out = path.resolve(process.argv[2] || "public/wallpapers");
-await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ args: ["--disable-gpu"] });
-try {
-	const page = await browser.newPage();
-	await page.setContent("<canvas></canvas>");
-	for (const [seed, [name, kind, colors]] of scenes.entries()) {
-		const dest = path.join(out, name);
-		if (name.endsWith(".mp4")) {
-			const encoder = spawn(
-				ffmpeg,
-				[
-					"-v",
-					"error",
-					"-y",
-					"-f",
-					"image2pipe",
-					"-framerate",
-					"24",
-					"-vcodec",
-					"mjpeg",
-					"-i",
-					"pipe:0",
-					"-an",
-					"-c:v",
-					"libx264",
-					"-pix_fmt",
-					"yuv420p",
-					"-crf",
-					"16",
-					"-movflags",
-					"+faststart",
-					dest,
-				],
-				{ stdio: ["pipe", "ignore", "inherit"] },
-			);
-			const finished = once(encoder, "close");
-			for (let i = 0; i < 192; i++) {
-				const data = await page.evaluate(draw, {
-					kind,
-					colors,
-					seed,
-					phase: i / 192,
-					video: true,
-					format: "image/jpeg",
-				});
-				if (!encoder.stdin.write(Buffer.from(data, "base64")))
-					await once(encoder.stdin, "drain");
+// Complete all drawing before starting the encoder. The fixed eight-second
+// sequence fits in memory and an error cannot strand FFmpeg waiting for stdin.
+export async function renderWallpapers(page, out, encoder = ffmpeg) {
+	await mkdir(out, { recursive: true });
+	const stage = await mkdtemp(path.join(out, ".render-"));
+	try {
+		for (const [seed, [name, kind, colors]] of scenes.entries()) {
+			const dest = path.join(stage, name);
+			if (name.endsWith(".mp4")) {
+				const frames = [];
+				for (let i = 0; i < 192; i++) {
+					const data = await page.evaluate(draw, {
+						kind,
+						colors,
+						seed,
+						phase: i / 192,
+						video: true,
+						format: "image/jpeg",
+					});
+					frames.push(Buffer.from(data, "base64"));
+				}
+				execFileSync(
+					encoder,
+					[
+						"-v",
+						"error",
+						"-y",
+						"-f",
+						"image2pipe",
+						"-framerate",
+						"24",
+						"-vcodec",
+						"mjpeg",
+						"-i",
+						"pipe:0",
+						"-an",
+						"-c:v",
+						"libx264",
+						"-pix_fmt",
+						"yuv420p",
+						"-crf",
+						"16",
+						"-movflags",
+						"+faststart",
+						dest,
+					],
+					{
+						input: Buffer.concat(frames),
+						stdio: ["pipe", "ignore", "inherit"],
+						timeout: 120000,
+						killSignal: "SIGKILL",
+					},
+				);
+			} else {
+				const format = name.endsWith(".png") ? "image/png" : "image/jpeg";
+				const data = await page.evaluate(draw, { kind, colors, seed, format });
+				await writeFile(dest, Buffer.from(data, "base64"));
 			}
-			encoder.stdin.end();
-			if ((await finished)[0] !== 0) throw new Error("Wallpaper encode failed");
-		} else {
-			const format = name.endsWith(".png") ? "image/png" : "image/jpeg";
-			const data = await page.evaluate(draw, { kind, colors, seed, format });
-			await writeFile(dest, Buffer.from(data, "base64"));
 		}
-		console.log(name);
+		for (const [name] of scenes) await rename(path.join(stage, name), path.join(out, name));
+	} finally {
+		await rm(stage, { recursive: true, force: true });
 	}
-} finally {
-	await browser.close();
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	const out = path.resolve(process.argv[2] || "public/wallpapers");
+	const browser = await chromium.launch({ args: ["--disable-gpu"] });
+	try {
+		const page = await browser.newPage();
+		await page.setContent("<canvas></canvas>");
+		await renderWallpapers(page, out);
+		console.log("Created " + scenes.length + " wallpapers in " + out);
+	} finally {
+		await browser.close();
+	}
 }

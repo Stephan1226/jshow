@@ -2,22 +2,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync } from "node:fs";
 import path from "node:path";
 import ffmpeg from "ffmpeg-static";
+import { verifyWallpaperSet } from "./wallpaper-assets.mjs";
 
 const dir = path.resolve(process.argv[2] || "public/wallpapers");
 const width = 160;
 const height = 90;
 const frameSize = width * height * 3;
 const images = new Set();
-const names = readdirSync(dir).filter((name) => !name.startsWith("."));
-assert.equal(
-	names.length,
-	32,
-	"Expected every bundled wallpaper, including the legacy project keys",
-);
-assert(names.includes("wispysky.mp4"));
+const names = verifyWallpaperSet(dir);
 const delta = (a, b) => {
 	let total = 0;
 	for (let i = 0; i < frameSize; i++) total += Math.abs(a[i] - b[i]);
