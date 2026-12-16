@@ -4,6 +4,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { app, type WebContents } from "electron";
+import {
+	CAPTION_ATLAS_BYTES,
+	CAPTION_ATLAS_EDGE,
+	CAPTION_ATLAS_PIXELS,
+	CAPTION_FRAME_LIMIT,
+	type MetalCaptionLayer,
+} from "../../../../src/shared/metalCaptions";
 import { renderFrameCount } from "../../../../src/shared/renderFrameCount";
 import { getFfprobeBinaryPath } from "../../ffmpeg/binary";
 import { getPrebundledNativeHelperPath } from "../../paths/binaries";
@@ -22,7 +29,62 @@ import type {
 const backend = "rust-metal" as const;
 const stallTimeoutMs = 120_000;
 
-// Keep paths, in-memory audio and the PNG out of the child protocol.
+function captionGeometry(
+	{ track, packed }: MetalCaptionLayer,
+	frames: number,
+): MetalCaptionLayer["track"] {
+	if (
+		!(packed instanceof ArrayBuffer) ||
+		!packed.byteLength ||
+		packed.byteLength > CAPTION_ATLAS_BYTES ||
+		!track ||
+		![track.width, track.height].every(
+			(n) => Number.isSafeInteger(n) && n > 0 && n <= CAPTION_ATLAS_EDGE,
+		) ||
+		track.width * track.height > CAPTION_ATLAS_PIXELS ||
+		!Array.isArray(track.spans) ||
+		!track.spans.length ||
+		track.spans.length > CAPTION_FRAME_LIMIT
+	) {
+		throw new Error("Invalid caption layer");
+	}
+	const { width, height } = track;
+	const spans: MetalCaptionLayer["track"]["spans"] = [];
+	let previousEnd = 0;
+	for (const span of track.spans) {
+		if (!span || !Array.isArray(span.rect) || span.rect.length !== 4)
+			throw new Error("Invalid caption span");
+		const { firstFrame, endFrame, centerX, centerY, opacity, scale } = span;
+		const [x, y, w, h] = span.rect;
+		if (
+			![firstFrame, endFrame, x, y, w, h].every(Number.isSafeInteger) ||
+			![centerX, centerY, opacity, scale].every(Number.isFinite) ||
+			firstFrame < previousEnd ||
+			endFrame <= firstFrame ||
+			endFrame > frames ||
+			x < 0 ||
+			y < 0 ||
+			w <= 0 ||
+			h <= 0 ||
+			x + w > width ||
+			y + h > height ||
+			Math.abs(centerX) > 16384 ||
+			Math.abs(centerY) > 16384 ||
+			opacity < 0 ||
+			opacity > 1 ||
+			scale < 0.01 ||
+			scale > 8
+		)
+			throw new Error("Invalid caption span");
+		// Whitelist numbers before JSON encoding. Never forward extra IPC
+		// properties, even though the child also validates the plan.
+		spans.push({ firstFrame, endFrame, rect: [x, y, w, h], centerX, centerY, opacity, scale });
+		previousEnd = endFrame;
+	}
+	return { width, height, spans };
+}
+
+// Keep paths, in-memory audio and image data out of the child protocol.
 // Rust rejects unknown scene fields. Only the main process names files.
 export function encodeRenderPlan(o: Options) {
 	if (
@@ -35,6 +97,7 @@ export function encodeRenderPlan(o: Options) {
 	) {
 		throw new Error("Unsupported external render layer");
 	}
+
 	const json = JSON.stringify({
 		width: o.width,
 		height: o.height,
@@ -58,6 +121,10 @@ export function encodeRenderPlan(o: Options) {
 		cursorSize: o.cursorSize,
 		cursorTelemetry: o.cursorTelemetry,
 		cursorAtlasEntries: o.cursorAtlasEntries,
+		captionTrack:
+			o.captionLayer === undefined
+				? undefined
+				: captionGeometry(o.captionLayer, renderFrameCount(o.durationSec, o.frameRate)),
 	});
 	if (Buffer.byteLength(json) > 128 * 1024 * 1024) throw new Error("Render plan too large");
 	return json;
@@ -70,16 +137,20 @@ function requireActive(session: Session) {
 async function runRenderer(
 	o: Options,
 	session: Session,
+	input: string,
 	output: string,
 	atlas: string,
+	captionTexture: string | undefined,
 	onProgress: (value: Progress) => void,
 ) {
 	const totalFrames = renderFrameCount(o.durationSec, o.frameRate);
-	const input = encodeRenderPlan(o);
+
 	const binary = getPrebundledNativeHelperPath("jshow-render");
 	const started = getNowMs();
 	requireActive(session);
-	const child = spawn(binary, [o.inputPath, output, o.backgroundImagePath ?? "", atlas], {
+	const args = [o.inputPath, output, o.backgroundImagePath ?? "", atlas];
+	if (captionTexture) args.push(captionTexture);
+	const child = spawn(binary, args, {
 		stdio: "pipe",
 	});
 	session.currentProcess = child;
@@ -231,6 +302,7 @@ export async function exportRustMetal(
 		requireActive(session);
 		const options = await sanitize(request);
 		requireActive(session);
+		const input = encodeRenderPlan(options);
 		// AVAssetWriter creates sibling .sb-* files while writing. They can
 		// survive SIGKILL; contain the entire job in a private directory.
 		scratch = await fs.mkdtemp(path.join(root, "jshow-metal-"));
@@ -253,11 +325,24 @@ export async function exportRustMetal(
 				flag: "wx",
 			});
 		}
+		let captionTexture: string | undefined;
+		if (options.captionLayer !== undefined) {
+			requireActive(session);
+
+			captionTexture = path.join(scratch, "captions.rgba.z");
+			await fs.writeFile(captionTexture, new Uint8Array(options.captionLayer.packed), {
+				mode: 0o600,
+				flag: "wx",
+			});
+			requireActive(session);
+		}
 		const elapsedMs = await runRenderer(
 			options,
 			session,
+			input,
 			output,
 			pointer ? atlas : "",
+			captionTexture,
 			onProgress,
 		);
 		requireActive(session);

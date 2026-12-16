@@ -7,6 +7,7 @@ import {
 import { getSceneEffectMetrics } from "@/components/video-editor/videoPlayback/sceneEffects";
 import { redactDiagnostic } from "@/lib/feedback/diagnosticRedaction";
 import { normalizeLightningRuntimePlatform } from "./backendPolicy";
+import { buildMetalCaptions, CaptionAtlasLimit } from "./metalCaptions";
 import { sampleMetalPointer } from "./metalPointer";
 import { metalEnabled } from "./metalTimeline";
 import {
@@ -362,6 +363,23 @@ export async function exportNativeStaticLayout(
 				() => session.throwIfCancelled(),
 			);
 		}
+		let captionLayer;
+		if (metal && session.config.autoCaptions?.length) {
+			session.throwIfCancelled();
+			const controller = new AbortController();
+			session.native.captionPreparation = controller;
+			try {
+				captionLayer = await buildMetalCaptions(
+					session.config,
+					totalFrames,
+					timelineSegments,
+					controller.signal,
+				);
+			} finally {
+				session.native.captionPreparation = null;
+			}
+			session.throwIfCancelled();
+		}
 		session.config.onStage?.("prepare-native-audio");
 		const audioOptions = await hooks.getNativeStaticLayoutAudioOptions(audioPlan, totalFrames);
 		if (!audioOptions) {
@@ -411,6 +429,7 @@ export async function exportNativeStaticLayout(
 			cursorTelemetry,
 			cursorSize: hooks.getNativeStaticLayoutCursorSize(contentWidth),
 			cursorAtlasPngDataUrl: cursorAtlas?.dataUrl ?? null,
+			captionLayer,
 			cursorAtlasEntries: cursorAtlas?.entries,
 			zoomTelemetry,
 			timelineSegments,
@@ -495,7 +514,10 @@ export async function exportNativeStaticLayout(
 		}
 
 		console.warn("[VideoExporter] Native static layout export failed; falling back", error);
-		session.native.nativeStaticLayoutSkipReason = "native-static-runtime-failed";
+		session.native.nativeStaticLayoutSkipReason =
+			error instanceof CaptionAtlasLimit
+				? "caption-atlas-too-large"
+				: "native-static-runtime-failed";
 		session.native.nativeStaticLayoutSkipReasons = [
 			session.native.nativeStaticLayoutSkipReason,
 		];

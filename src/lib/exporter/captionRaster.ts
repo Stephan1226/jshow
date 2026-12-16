@@ -21,6 +21,7 @@ import {
 import { getDefaultCaptionFontFamily } from "@/components/video-editor/types";
 import { drawSquircleOnCanvas, SQUIRCLE_RADIUS_SCALE } from "@/lib/geometry/squircle";
 import { drawCaptionLine } from "./captionText";
+import { sourceMicros } from "./clipSourceClock";
 import { withMediaDeadline } from "./mediaDeadline";
 import type { CaptionRenderState, FrameRenderConfig } from "./modernFrameTypes";
 
@@ -126,7 +127,9 @@ export function prepareCaptionRaster(
 	}
 	const metrics = { baseline: measureCtx.measureText("Hg"), widths };
 	return (timeMs: number) => {
-		const layout = sample(timeMs);
+		// The decoder computes in seconds, the native planner in milliseconds.
+		// Compare cue and word boundaries on the WebCodecs microsecond grid.
+		const layout = sample(sourceMicros(timeMs) / 1000);
 		if (!layout) {
 			return null;
 		}

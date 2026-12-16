@@ -1,3 +1,4 @@
+import { renderFrameCount } from "@/shared/renderFrameCount";
 import { AudioProcessor, isAacAudioEncodingSupported } from "./audioEncoder";
 import { requiresClipTimelineRendering } from "./clipTimeline";
 import { FrameRenderer } from "./frameRenderer";
@@ -179,7 +180,7 @@ export async function runLegacyVideoExport(
 			context.config.clipRegions,
 		);
 		context.effectiveDurationSec = effectiveDuration;
-		const totalFrames = Math.ceil(effectiveDuration * context.config.frameRate);
+		const totalFrames = renderFrameCount(effectiveDuration, context.config.frameRate);
 
 		console.log("[VideoExporter] Original duration:", videoInfo.duration, "s");
 		console.log("[VideoExporter] Effective duration:", effectiveDuration, "s");

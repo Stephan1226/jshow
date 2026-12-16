@@ -332,6 +332,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		}>;
 		cursorSize?: number;
 		cursorAtlasPngDataUrl?: string | null;
+		captionLayer?: import("../src/shared/metalCaptions").MetalCaptionLayer;
 		cursorAtlasEntries?: Array<{
 			index: number;
 			x: number;

@@ -1,3 +1,4 @@
+import { renderFrameCount } from "@/shared/renderFrameCount";
 import { normalizeLightningRuntimePlatform } from "./backendPolicy";
 import {
 	getNowMs,
@@ -321,7 +322,7 @@ export function buildLightningExportError(session: Session, hooks: Hooks, error:
 	}
 
 	if (Number.isFinite(session.effectiveDurationSec) && session.effectiveDurationSec > 0) {
-		const frames = Math.ceil(session.effectiveDurationSec * session.config.frameRate);
+		const frames = renderFrameCount(session.effectiveDurationSec, session.config.frameRate);
 		lines.push(
 			`Output timeline: ${session.effectiveDurationSec.toFixed(3)}s; planned frames=${frames}; planned frame span=${(frames / session.config.frameRate).toFixed(3)}s`,
 		);
@@ -331,7 +332,10 @@ export function buildLightningExportError(session: Session, hooks: Hooks, error:
 			0,
 			(getNowMs() - session.metrics.totalExportStartTimeMs) / 1000,
 		);
-		const expectedFrames = Math.ceil(session.effectiveDurationSec * session.config.frameRate);
+		const expectedFrames = renderFrameCount(
+			session.effectiveDurationSec,
+			session.config.frameRate,
+		);
 		const progressSuffix =
 			expectedFrames > 0
 				? `/${expectedFrames} (${Math.min(100, (session.metrics.processedFrameCount / expectedFrames) * 100).toFixed(1)}%)`

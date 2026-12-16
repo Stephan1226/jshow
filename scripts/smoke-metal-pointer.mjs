@@ -1,12 +1,10 @@
 // Compare both compositors against the same recorded mouse path. Full-frame
 // SSIM can hide a missing pointer, so compare its foreground in every frame.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import electron from "electron";
-import ffmpeg from "ffmpeg-static";
+import { convert, renderFixture, size } from "./metal-export-fixture.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {
 	console.log("SKIP · Apple Silicon required");
@@ -15,63 +13,7 @@ if (process.platform !== "darwin" || process.arch !== "arm64") {
 const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-pointer-"));
 const source = path.join(dir, "recordings", "sample.mp4");
 const project = path.join(dir, "Cursor.jshow");
-const size = 640 * 360;
-const convert = (...args) =>
-	execFileSync(ffmpeg, ["-v", "error", ...args], { timeout: 45000, maxBuffer: 48 * 1024 * 1024 });
-async function render(mode, variant) {
-	const output = path.join(dir, variant + "-" + mode + ".mp4");
-	const env = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([k]) => !k.startsWith("JSHOW_") && k !== "ELECTRON_RUN_AS_NODE",
-		),
-	);
-	const result = spawnSync(electron, [".", "--user-data-dir=" + dir], {
-		env: {
-			...env,
-			JSHOW_SMOKE_EXPORT: "1",
-			JSHOW_SMOKE_EXPORT_PROJECT: project,
-			JSHOW_SMOKE_EXPORT_INPUT: source,
-			JSHOW_SMOKE_EXPORT_OUTPUT: output,
-			JSHOW_SMOKE_EXPORT_QUALITY: "medium",
-			JSHOW_SMOKE_EXPORT_FPS: "30",
-			JSHOW_SMOKE_EXPORT_USE_NATIVE: "1",
-			JSHOW_DISABLE_RUST_RENDER: mode === "stream" ? "1" : "0",
-		},
-		encoding: "utf8",
-		maxBuffer: 8 * 1024 * 1024,
-		timeout: 90000,
-		killSignal: "SIGKILL",
-	});
-	assert.equal(result.status, 0, (result.stderr || result.stdout).slice(-1000));
-	const report = JSON.parse(await readFile(output + ".report.json", "utf8"));
-	assert(report.success, report.error);
-	console.log(
-		mode,
-		report.elapsedMs,
-		report.metrics.frameCount,
-		report.metrics.encoderName,
-		report.metrics.nativeStaticLayoutSkipReasons,
-	);
-	assert.equal(
-		report.metrics.encoderName,
-		mode === "metal" ? "rust-metal" : "h264-stream-copy",
-		JSON.stringify(report.metrics.diagnostics.attempts),
-	);
-	const decoded = convert(
-		"-i",
-		output,
-		"-vf",
-		"scale=640:360",
-		"-pix_fmt",
-		"gray",
-		"-f",
-		"rawvideo",
-		"-",
-	);
-	assert.equal(decoded.length, 120 * size);
-	return decoded;
-}
-
+const render = (mode, variant) => renderFixture({ dir, project, source }, mode, variant);
 // Compare the halo at native resolution. A one-pixel displacement of an
 // anti-aliased edge should not fail the test, but a detached halo should.
 function compareShadow(time) {

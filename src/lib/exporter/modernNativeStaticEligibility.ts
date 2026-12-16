@@ -10,6 +10,7 @@ import {
 import { normalizeCursorZoomScaling } from "@/components/video-editor/videoPlayback/cursorScale";
 import { isWebcamCropRegionDefault } from "@/components/video-editor/webcamOverlay";
 import { isVideoWallpaperSource } from "@/lib/wallpapers";
+import { CAPTION_FRAME_LIMIT } from "@/shared/metalCaptions";
 import { requiresClipTimelineRendering } from "./clipTimeline";
 import { metalEnabled } from "./metalTimeline";
 import { getNowMs } from "./modernExportConstants";
@@ -260,7 +261,15 @@ export function getNativeStaticLayoutSkipReasons(
 		reasons.push("unsupported-annotation-overlay");
 	}
 	if ((session.config.autoCaptions ?? []).length > 0) {
-		reasons.push("unsupported-caption-overlay");
+		if (!metal || !session.config.autoCaptionSettings?.enabled)
+			reasons.push("unsupported-caption-overlay");
+		else if (effectiveDurationSec * session.config.frameRate > CAPTION_FRAME_LIMIT)
+			reasons.push("caption-plan-too-large");
+		else if (
+			!session.config.clipRegions &&
+			(speedRegions.length || session.config.trimRegions?.length)
+		)
+			reasons.push("unsupported-source-clock-captions");
 	}
 	if (session.config.webcam?.enabled) {
 		// Native GPU compositors use a different corner and shadow model.

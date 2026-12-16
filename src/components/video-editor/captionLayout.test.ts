@@ -554,3 +554,23 @@ it("indexes original page order across overlaps, tied starts, and reverse seeks"
 	] as const)
 		expect(sample(ms)?.visibleLines[0].words[0].text, ms + " ms").toBe(expected);
 });
+
+it("bounds invisible runs and keeps last-word priority for nonmonotone saved timing", () => {
+	const words = Array.from({ length: 2500 }, (_, i) => ({
+		text: "\u200b",
+		startMs: i * 10,
+		endMs: i * 10 + 10,
+		leadingSpace: false,
+	}));
+	words[1] = { ...words[1], startMs: 40, endMs: 50 };
+	const sample = prepareCaptionLayout({
+		cues: [{ id: "one", text: "saved", startMs: 0, endMs: 25000, words }],
+		settings: { ...LEGACY_CAPTION_SETTINGS, maxRows: 1 },
+		maxWidthPx: 500,
+		measureText: () => 0,
+	});
+	expect(sample(40)?.activeWordIndex).toBe(4);
+	expect(sample(15)?.activeWordIndex).toBe(0);
+	expect(sample(24999)?.activeWordIndex).toBe(2499);
+	expect(sample(24999)?.visibleLines[0].words.length).toBeLessThanOrEqual(512);
+});

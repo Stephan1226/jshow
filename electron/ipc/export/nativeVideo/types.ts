@@ -115,6 +115,7 @@ export interface NativeStaticLayoutExportOptions {
 	cursorTelemetryPath?: string | null;
 	cursorSize?: number;
 	cursorAtlasPngDataUrl?: string | null;
+	captionLayer?: import("../../../../src/shared/metalCaptions").MetalCaptionLayer;
 	cursorAtlasPath?: string | null;
 	cursorAtlasEntries?: Array<{
 		index: number;

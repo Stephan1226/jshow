@@ -1,12 +1,11 @@
+import { MAX_CAPTION_LENGTH, MAX_CUES, MAX_TEXT_LENGTH, MAX_WORDS } from "@/shared/captionLimits";
 import { normalizeCaptionWords, updateCaptionCuesForEditedTarget } from "../captionEditing";
 import { createCaptionCue } from "../captionOps";
 import type { CaptionCue } from "../types";
 
 export const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
-export const MAX_CAPTION_LENGTH = 4096;
-const MAX_CUES = 12000;
-const MAX_TEXT_LENGTH = 500000;
-const MAX_WORDS = 100000;
+
+export { MAX_CAPTION_LENGTH };
 export class TranscriptLimitError extends Error {}
 
 // A short query can otherwise expand a small file into millions of timed words.

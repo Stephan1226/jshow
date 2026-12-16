@@ -134,3 +134,76 @@ it.each([
 	expect(remove).toHaveBeenCalledWith("/scratch/owned.png");
 	expect(nativeStaticLayoutExportSessions.size).toBe(0);
 });
+
+describe("Metal caption IPC", () => {
+	const captionLayer: NonNullable<Options["captionLayer"]> = {
+		packed: new Uint8Array([42, 73, 27]).buffer,
+		track: {
+			width: 8,
+			height: 4,
+			spans: [
+				{
+					rect: [0, 0, 8, 4],
+					firstFrame: 1,
+					endFrame: 3,
+					centerX: 16,
+					centerY: 18,
+					opacity: 0.75,
+					scale: 1,
+				},
+			],
+		},
+	};
+	it("never puts compressed pixels or the input file in the helper JSON", () => {
+		const json = encodeRenderPlan({ ...options, captionLayer });
+		expect(JSON.parse(json).captionTrack).toEqual(captionLayer.track);
+		expect(json).not.toMatch(/packed|captionLayer|\/private|42,73,27/);
+		expect(JSON.parse(encodeRenderPlan(options))).not.toHaveProperty("captionTrack");
+	});
+	it("copies only numeric geometry, even for extra fields or malformed spans", () => {
+		const track = captionLayer.track,
+			span = track.spans[0];
+		const extras = { privateText: "private transcript", path: "/private/title.srt" };
+		const supplied = { ...track, ...extras, spans: [{ ...span, ...extras }] };
+		const json = encodeRenderPlan({
+			...options,
+			captionLayer: { ...captionLayer, track: supplied },
+		});
+		expect(JSON.parse(json).captionTrack).toEqual(track);
+		expect(json).not.toContain("private");
+		for (const bad of [
+			{ rect: [0, 0, 9, 1] },
+			{ rect: [0, 0, 4, 4, 4] },
+			{ opacity: NaN },
+			{ centerX: extras },
+			{ firstFrame: 1.5 },
+			{ endFrame: 32 },
+			{ scale: 0 },
+			{ centerY: 1e6 },
+		]) {
+			const altered = { ...track, spans: [{ ...span, ...bad }] } as typeof track;
+			expect(() =>
+				encodeRenderPlan({ ...options, captionLayer: { ...captionLayer, track: altered } }),
+			).toThrow(/Invalid caption span/);
+		}
+	});
+	it("rejects empty, malformed and oversized layers before spawning a helper", () => {
+		for (const broken of [
+			{ packed: new ArrayBuffer(0) },
+			{ packed: "forged" },
+			{ packed: new ArrayBuffer(32 * 1024 * 1024 + 1) },
+			{ track: { ...captionLayer.track, width: 8193 } },
+			{ track: { ...captionLayer.track, width: 8192, height: 4097 } },
+			{ track: { ...captionLayer.track, width: 2.5 } },
+			{ track: { ...captionLayer.track, spans: [] } },
+			{ track: { ...captionLayer.track, spans: new Array(240001) } },
+		]) {
+			expect(() =>
+				encodeRenderPlan({
+					...options,
+					captionLayer: { ...captionLayer, ...broken } as typeof captionLayer,
+				}),
+			).toThrow(/Invalid caption layer/);
+		}
+	});
+});

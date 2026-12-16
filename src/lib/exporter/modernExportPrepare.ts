@@ -254,14 +254,14 @@ export async function prepareExportAttempt(
 		session.config.clipRegions,
 	);
 	session.effectiveDurationSec = effectiveDuration;
-	const totalFrames = Math.ceil(effectiveDuration * session.config.frameRate);
+	const totalFrames = renderFrameCount(effectiveDuration, session.config.frameRate);
 
 	if (shouldTryNativeStaticLayout && !useNativeEncoder && !triedNativeStaticLayoutWithProbe) {
 		const staticLayoutResult = await hooks.tryExportNativeStaticLayout(
 			videoInfo,
 			nativeAudioPlan,
 			effectiveDuration,
-			totalFrames,
+			metalEnabled() ? totalFrames : Math.ceil(effectiveDuration * session.config.frameRate),
 		);
 		if (staticLayoutResult) {
 			session.browser.disposeEncoder(session.flow, session.metrics);

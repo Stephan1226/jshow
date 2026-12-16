@@ -15,7 +15,8 @@ assert(Number.isInteger(runs) && runs > 0 && runs <= 30);
 const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-benchmark-"));
 const profile = path.join(dir, "profile");
 const app = process.env.JSHOW_BENCH_APP || electron;
-const motion = process.env.JSHOW_BENCH_MOTION === "1";
+const captions = process.env.JSHOW_BENCH_CAPTIONS === "1";
+const motion = captions || process.env.JSHOW_BENCH_MOTION === "1";
 const project = path.join(profile, "Camera.jshow");
 const source = path.join(profile, "recordings", "source.mp4");
 const convert = (...args) =>
@@ -214,6 +215,36 @@ try {
 				version: 2,
 				videoPath: source,
 				editor: {
+					...(captions
+						? {
+								autoCaptionSettings: {
+									enabled: true,
+									style: "reveal",
+									animationStyle: "none",
+									fontSize: 42,
+									maxRows: 2,
+									bottomOffset: 8,
+								},
+								autoCaptions: [
+									"화면을 녹화해 볼게요",
+									"이제 커서를 따라갑니다",
+									"한글 자막을 편집하세요",
+									"완성한 영상을 저장합니다",
+								].map((text, i) => ({
+									id: "line" + i,
+									text,
+									exactTiming: true,
+									startMs: i * 2000 + 100,
+									endMs: i * 2000 + 1900,
+									words: text.split(" ").map((part, j) => ({
+										text: part,
+										leadingSpace: j > 0,
+										startMs: i * 2000 + 100 + j * 440,
+										endMs: i * 2000 + 480 + j * 440,
+									})),
+								})),
+							}
+						: {}),
 					padding: 14,
 					backgroundBlur: 0,
 					borderRadius: 6,
@@ -244,7 +275,46 @@ try {
 	}
 	// A similar overall score on a mostly still clip can hide missing blur.
 	// Require visible motion on these frames and exclude the control from timing.
-	if (motion) {
+	if (captions) {
+		// Ensure that a high score is not due to both routes skipping captions.
+		const cleanProject = JSON.parse(await readFile(project, "utf8"));
+		cleanProject.editor.autoCaptionSettings.enabled = false;
+		await writeFile(project, JSON.stringify(cleanProject));
+		for (const mode of ["stream", "metal"]) {
+			const clean = await run(mode, runs, "no captions " + mode);
+			const burned = path.join(dir, mode + "-0.mp4");
+			const changed = [1.5, 3.5, 5.5, 7.5].map((time) => {
+				const crop = (file) =>
+					convert(
+						"-ss",
+						String(time),
+						"-i",
+						file,
+						"-frames:v",
+						"1",
+						"-vf",
+						"crop=900:180:830:1160",
+						"-pix_fmt",
+						"gray",
+						"-f",
+						"rawvideo",
+						"-",
+					);
+				const a = crop(clean),
+					b = crop(burned);
+				assert.equal(a.length, 900 * 180);
+				assert.equal(b.length, a.length);
+				let count = 0;
+				for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 64) count++;
+				return count;
+			});
+			console.log("Caption pixels changed", mode, changed);
+			assert(
+				changed.every((n) => n > 5000),
+				"Missing Korean caption in " + mode,
+			);
+		}
+	} else if (motion) {
 		// A centered manual zoom has no lateral movement. A long follow
 		// shot has constant scale from seconds 3–5 and a moving target.
 		// Compare each against an independent sharp version of the same shot.
@@ -397,6 +467,7 @@ try {
 				runs,
 				chip: os.cpus()[0].model,
 				motion,
+				captions,
 				medianMs: {
 					stream: time("stream", "elapsedMs"),
 					metal: time("metal", "elapsedMs"),

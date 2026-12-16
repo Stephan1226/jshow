@@ -296,9 +296,15 @@ impl Scene {
     }
 
     fn source_us(&self, index: u32) -> f64 {
+        // Match clipSourceClock.ts even at a half-microsecond tie for a
+        // custom speed saved in the project.
+        let micros = |ms: f64| {
+            let us = ms * 1000.0;
+            (us + f64::EPSILON * us * 2.0).round()
+        };
         let time = self.frame_ms(index);
         if self.timeline_segments.is_empty() {
-            return (time * 1000.0).round();
+            return micros(time);
         }
         // Output and source ranges are half-open. Validation ensures every
         // requested frame has a segment, including the final fractional frame.
@@ -309,9 +315,7 @@ impl Scene {
         // Compare on the same integer microsecond grid as WebCodecs.
         // PTS 66,667 us must be selected for output frame 2 at 30 fps.
         let position = s.source_start_ms + (time - s.output_start_ms).max(0.0) * s.speed;
-        (position * 1000.0)
-            .round()
-            .min((s.source_end_ms * 1000.0).round() - 1.0)
+        micros(position).min(micros(s.source_end_ms) - 1.0)
     }
 
     pub fn frame(&self, index: u32, crop: [f32; 4]) -> Frame {
@@ -479,6 +483,21 @@ mod tests {
         ]}));
         cut.validate().unwrap();
         assert_eq!(cut.source_ms(2), 66.666);
+    }
+
+    #[test]
+    fn saved_speeds_resolve_ties_like_the_caption_clock() {
+        for (speed, frame, expected) in [
+            (0.319995, 3, 32.0),
+            (2.0849925, 2, 139.0),
+            (0.31999499, 3, 31.999),
+        ] {
+            let s = scene(json!({"timelineSegments":[
+                {"sourceStartMs":0,"sourceEndMs":1000.0*speed,"outputStartMs":0,"outputEndMs":1000,"speed":speed}
+            ]}));
+            s.validate().unwrap();
+            assert_eq!(s.source_ms(frame), expected);
+        }
     }
 
     #[test]
