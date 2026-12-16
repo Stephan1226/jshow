@@ -1,0 +1,420 @@
+//! Pure layout and timeline code. Every render time comes from the output
+//! frame index, so a variable-rate source never accumulates rounding drift.
+use serde::Deserialize;
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Scene {
+    pub width: u32,
+    pub height: u32,
+    pub frame_rate: u32,
+    pub bitrate: u32,
+    pub duration_sec: f64,
+    content_width: f32,
+    content_height: f32,
+    offset_x: f32,
+    offset_y: f32,
+    source_crop_x: Option<f32>,
+    source_crop_y: Option<f32>,
+    source_crop_width: Option<f32>,
+    source_crop_height: Option<f32>,
+    background_color: String,
+    #[serde(default)]
+    pub background_blur_px: f32,
+    #[serde(default)]
+    border_radius: f32,
+    #[serde(default)]
+    shadow_intensity: f32,
+    #[serde(default)]
+    timeline_segments: Vec<Segment>,
+    #[serde(default)]
+    zoom_telemetry: Vec<Camera>,
+    #[serde(default)]
+    cursor_telemetry: Vec<Cursor>,
+    #[serde(default)]
+    cursor_size: f32,
+    #[serde(default)]
+    cursor_atlas_entries: Vec<Sprite>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct Segment {
+    source_start_ms: f64,
+    source_end_ms: f64,
+    output_start_ms: f64,
+    output_end_ms: f64,
+    speed: f64,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct Camera {
+    time_ms: f64,
+    scale: f32,
+    x: f32,
+    y: f32,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct Cursor {
+    time_ms: f64,
+    cx: f32,
+    cy: f32,
+    cursor_type_index: Option<u32>,
+    visible: Option<bool>,
+    bounce_scale: Option<f32>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct Sprite {
+    index: u32,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    anchor_x: f32,
+    anchor_y: f32,
+    aspect_ratio: f32,
+}
+
+// Matches Frame in composite.metal. Values are copied, never dereferenced
+// by Metal in Rust-owned memory.
+#[repr(C)]
+#[derive(Debug, Default)]
+pub struct Frame {
+    pub rect: [f32; 4],
+    pub crop: [f32; 4],
+    pub effects: [f32; 4], // corner radius, shadow strength, shadow scale, reserved
+    pub pointer: [f32; 4],
+    pub atlas: [f32; 4],
+}
+const _: () = assert!(size_of::<Frame>() == 80);
+
+impl Scene {
+    pub fn frame_count(&self) -> u32 {
+        (self.duration_sec * f64::from(self.frame_rate)).ceil() as u32
+    }
+
+    pub fn background(&self) -> Result<u32, &'static str> {
+        let hex = self.background_color.trim_start_matches('#');
+        if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err("Expected an RGB background");
+        }
+        u32::from_str_radix(hex, 16).map_err(|_| "Invalid RGB background")
+    }
+
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let valid_dim = |n| (2..=8192).contains(&n) && n % 2 == 0;
+        if !valid_dim(self.width)
+            || !valid_dim(self.height)
+            || self.width * self.height > 4096 * 4096
+            || !(1..=120).contains(&self.frame_rate)
+            || !(10_000..=500_000_000).contains(&self.bitrate)
+            || !(0.0 < self.duration_sec && self.duration_sec <= 86_400.0)
+            || !(1.0..=self.width as f32 + 1.0).contains(&self.content_width)
+            || !(1.0..=self.height as f32 + 1.0).contains(&self.content_height)
+            || !(0.0..=8192.0).contains(&self.border_radius)
+            || !(0.0..=512.0).contains(&self.background_blur_px)
+            || !(0.0..=1.0).contains(&self.shadow_intensity)
+            || self.offset_x.abs() > 8192.0
+            || self.offset_y.abs() > 8192.0
+        {
+            return Err("Invalid video dimensions, timing or effects");
+        }
+        self.background()?;
+        let mut source = 0.0;
+        let mut output = 0.0;
+        for s in &self.timeline_segments {
+            if s.source_start_ms < source - 0.001
+                || (s.output_start_ms - output).abs() > 0.001
+                || s.output_end_ms <= s.output_start_ms
+                || s.source_end_ms <= s.source_start_ms
+                || !(0.01..=100.0).contains(&s.speed)
+                || ((s.source_end_ms - s.source_start_ms) / s.speed
+                    - (s.output_end_ms - s.output_start_ms))
+                    .abs()
+                    > 0.01
+            {
+                return Err("Non-contiguous, reordered or invalid timeline");
+            }
+            source = s.source_end_ms;
+            output = s.output_end_ms;
+        }
+        if output > 0.0 && (output - self.duration_sec * 1000.0).abs() > 1.0 {
+            return Err("Timeline duration does not match video");
+        }
+        if !self.zoom_telemetry.is_empty()
+            && (self.zoom_telemetry.len() != self.frame_count() as usize
+                || self.zoom_telemetry.iter().enumerate().any(|(i, c)| {
+                    !(0.01..=100.0).contains(&c.scale)
+                        || c.x.abs() > 1e6
+                        || c.y.abs() > 1e6
+                        || (c.time_ms - self.frame_ms(i as u32)).abs() > 0.1
+                }))
+        {
+            return Err("Expected a camera transform per output frame");
+        }
+        if !self.cursor_telemetry.is_empty()
+            && (!(0.01..=8192.0).contains(&self.cursor_size)
+                || self.cursor_atlas_entries.len() > 128
+                || !self
+                    .cursor_telemetry
+                    .is_sorted_by(|a, b| a.time_ms <= b.time_ms)
+                || self.cursor_telemetry.iter().any(|p| {
+                    p.time_ms < 0.0
+                        || p.cx.abs() > 100.0
+                        || p.cy.abs() > 100.0
+                        || !(0.0..=10.0).contains(&p.bounce_scale.unwrap_or(1.0))
+                        || self.sprite(p).is_none()
+                }))
+        {
+            return Err("Invalid pointer telemetry or missing sprite");
+        }
+        Ok(())
+    }
+
+    pub fn crop(&self, width: u32, height: u32) -> Result<[f32; 4], &'static str> {
+        let (w, h) = (width as f32, height as f32);
+        match (
+            self.source_crop_x,
+            self.source_crop_y,
+            self.source_crop_width,
+            self.source_crop_height,
+        ) {
+            (None, None, None, None) => Ok([0.0, 0.0, 1.0, 1.0]),
+            (Some(x), Some(y), Some(cw), Some(ch))
+                if x >= 0.0 && y >= 0.0 && cw > 0.0 && ch > 0.0 && x + cw <= w && y + ch <= h =>
+            {
+                Ok([x / w, y / h, cw / w, ch / h])
+            }
+            _ => Err("Crop outside decoded frame"),
+        }
+    }
+
+    pub fn validate_atlas(&self, width: u32, height: u32) -> Result<(), &'static str> {
+        if self.cursor_telemetry.is_empty() {
+            return Ok(());
+        }
+        if self.cursor_atlas_entries.iter().any(|a| {
+            a.x < 0.0
+                || a.y < 0.0
+                || a.width <= 0.0
+                || a.height <= 0.0
+                || a.width + a.x > width as f32
+                || a.height + a.y > height as f32
+                || !(0.01..=64.0).contains(&a.aspect_ratio)
+                || a.anchor_x.abs() > 10.0
+                || a.anchor_y.abs() > 10.0
+        }) {
+            return Err("Invalid sprite atlas dimensions");
+        }
+        Ok(())
+    }
+
+    fn sprite(&self, cursor: &Cursor) -> Option<&Sprite> {
+        self.cursor_atlas_entries
+            .iter()
+            .find(|a| a.index == cursor.cursor_type_index.unwrap_or(0))
+    }
+
+    fn frame_ms(&self, index: u32) -> f64 {
+        f64::from(index) * 1000.0 / f64::from(self.frame_rate)
+    }
+
+    pub fn source_ms(&self, index: u32) -> f64 {
+        let time = self.frame_ms(index);
+        let segment = self
+            .timeline_segments
+            .partition_point(|s| s.output_end_ms <= time + 1e-7);
+        match self
+            .timeline_segments
+            .get(segment)
+            .or(self.timeline_segments.last())
+        {
+            Some(s) => (s.source_start_ms + (time - s.output_start_ms) * s.speed)
+                .clamp(s.source_start_ms, s.source_end_ms),
+            None => time,
+        }
+    }
+
+    pub fn frame(&self, index: u32, crop: [f32; 4]) -> Frame {
+        let (scale, dx, dy) = self
+            .zoom_telemetry
+            .get(index as usize)
+            .map_or((1.0, 0.0, 0.0), |c| (c.scale, c.x, c.y));
+        let [x, y, w, h] = [
+            self.offset_x * scale + dx,
+            self.offset_y * scale + dy,
+            self.content_width * scale,
+            self.content_height * scale,
+        ];
+        let radius = (self.border_radius * scale).min(w.min(h) * 0.5);
+        let mut frame = Frame {
+            rect: [x, y, w, h],
+            crop,
+            effects: [
+                radius,
+                self.shadow_intensity * 2.0,
+                self.width as f32 * scale / 640.0,
+                0.0,
+            ],
+            ..Frame::default()
+        };
+        if self.cursor_telemetry.is_empty() {
+            return frame;
+        }
+        let time = self.frame_ms(index);
+        let next = self
+            .cursor_telemetry
+            .partition_point(|p| p.time_ms <= time + 1e-7);
+        let a = &self.cursor_telemetry[next.saturating_sub(1)];
+        let b = self.cursor_telemetry.get(next).unwrap_or(a);
+        let Some(sprite) = self.sprite(a).filter(|_| a.visible.unwrap_or(true)) else {
+            return frame;
+        };
+        let t = if b.time_ms <= a.time_ms {
+            0.0
+        } else {
+            ((time - a.time_ms) / (b.time_ms - a.time_ms)).clamp(0.0, 1.0) as f32
+        };
+        let lerp = |a: f32, b: f32| a + (b - a) * t;
+        let ph =
+            self.cursor_size * lerp(a.bounce_scale.unwrap_or(1.0), b.bounce_scale.unwrap_or(1.0));
+        let pw = ph * sprite.aspect_ratio;
+        frame.pointer = [
+            x + w * lerp(a.cx, b.cx) - pw * sprite.anchor_x,
+            y + h * lerp(a.cy, b.cy) - ph * sprite.anchor_y,
+            pw,
+            ph,
+        ];
+        frame.atlas = [sprite.x, sprite.y, sprite.width, sprite.height];
+        frame
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn request() -> Value {
+        json!({
+            "width": 640, "height": 360, "contentWidth": 600, "contentHeight": 320,
+            "offsetX": 20, "offsetY": 20, "frameRate": 30, "durationSec": 1.0,
+            "bitrate": 3_000_000, "backgroundColor": "#126E73"
+        })
+    }
+
+    fn scene(overrides: Value) -> Scene {
+        let mut base = request();
+        base.as_object_mut()
+            .unwrap()
+            .extend(overrides.as_object().unwrap().clone());
+        serde_json::from_value(base).unwrap()
+    }
+
+    #[test]
+    fn follows_monotonic_trims_at_exact_boundaries_and_maps_speed() {
+        let s = scene(json!({"timelineSegments": [
+            {"sourceStartMs":100,"sourceEndMs":350,"speed":0.5,"outputStartMs":0,"outputEndMs":500},
+            {"sourceStartMs":1000,"sourceEndMs":2000,"speed":2,"outputStartMs":500,"outputEndMs":1000}
+        ]}));
+        s.validate().unwrap();
+        assert_eq!(s.source_ms(0), 100.0);
+        assert_eq!(s.source_ms(12), 300.0);
+        assert_eq!(s.source_ms(15), 1000.0);
+        assert_eq!(s.source_ms(18), 1200.0);
+        assert_eq!(s.frame_count(), 30);
+    }
+
+    #[test]
+    fn rejects_gaps_reverse_edits_and_inconsistent_timing() {
+        let mut timeline = json!([
+            {"sourceStartMs":500,"sourceEndMs":1000,"speed":1,"outputStartMs":0,"outputEndMs":500},
+            {"sourceStartMs":0,"sourceEndMs":500,"speed":1,"outputStartMs":500,"outputEndMs":1000}
+        ]);
+        assert!(
+            scene(json!({"timelineSegments":timeline}))
+                .validate()
+                .is_err()
+        );
+        timeline[1]["sourceStartMs"] = json!(1000);
+        timeline[1]["sourceEndMs"] = json!(1500);
+        timeline[1]["outputStartMs"] = json!(550);
+        assert!(
+            scene(json!({"timelineSegments":timeline}))
+                .validate()
+                .is_err()
+        );
+        timeline[1]["outputStartMs"] = json!(500);
+        timeline[1]["speed"] = json!(3);
+        assert!(
+            scene(json!({"timelineSegments":timeline}))
+                .validate()
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn fractional_end_and_long_projects_do_not_drift() {
+        let s = scene(json!({"durationSec":3600.001, "frameRate":60}));
+        assert_eq!(s.frame_count(), 216001);
+        assert_eq!(s.source_ms(s.frame_count() - 1), 3_600_000.0);
+    }
+
+    #[test]
+    fn validates_geometry_crop_and_color() {
+        let s = scene(
+            json!({"sourceCropX":64,"sourceCropY":0,"sourceCropWidth":256,"sourceCropHeight":180}),
+        );
+        s.validate().unwrap();
+        assert_eq!(s.background().unwrap(), 0x126e73);
+        assert_eq!(s.crop(640, 360).unwrap(), [0.1, 0.0, 0.4, 0.5]);
+        assert!(s.crop(256, 180).is_err());
+        for data in [
+            json!({"width":641}),
+            json!({"width":0}),
+            json!({"backgroundColor":"oops"}),
+            json!({"frameRate":0}),
+            json!({"durationSec":0}),
+            json!({"bitrate":0}),
+            json!({"backgroundBlurPx":10000}),
+        ] {
+            assert!(scene(data).validate().is_err());
+        }
+    }
+
+    #[test]
+    fn camera_moves_pointer_anchor_and_video_together() {
+        let s = scene(json!({
+            "frameRate":2,
+            "zoomTelemetry":[{"timeMs":0,"x":0,"y":0,"scale":1},{"timeMs":500,"x":-130,"y":-60,"scale":2}],
+            "cursorTelemetry":[{"timeMs":0,"cx":0.0,"cy":0.5},{"timeMs":1000,"cx":1.0,"cy":0.5}],
+            "cursorSize":30,
+            "cursorAtlasEntries":[{"index":0,"x":10,"y":10,"width":100,"height":50,"anchorX":0.5,"anchorY":0.5,"aspectRatio":2}]
+        }));
+        s.validate().unwrap();
+        s.validate_atlas(128, 64).unwrap();
+        assert!(s.validate_atlas(64, 64).is_err());
+        let f = s.frame(1, s.crop(800, 600).unwrap());
+        assert_eq!(f.rect, [-90.0, -20.0, 1200.0, 640.0]);
+        assert_eq!(f.pointer, [480.0, 285.0, 60.0, 30.0]);
+        assert_eq!(f.atlas, [10.0, 10.0, 100.0, 50.0]);
+    }
+
+    #[test]
+    fn unsupported_layers_are_explicit_errors() {
+        let mut r = request();
+        r["webcam"] = json!(true);
+        assert!(serde_json::from_value::<Scene>(r).is_err());
+        for missing in [
+            json!({"cursorTelemetry":[{"timeMs":0,"cx":0.1,"cy":0.1}]}),
+            json!({"zoomTelemetry":[{"timeMs":0,"scale":1,"x":0,"y":0}]}),
+        ] {
+            assert!(scene(missing).validate().is_err());
+        }
+    }
+}

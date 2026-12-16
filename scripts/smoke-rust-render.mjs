@@ -1,0 +1,188 @@
+// Exercise the actual Apple decoder, Metal pipelines and H.264 encoder without
+// using the user's recording permissions or any personal media.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import ffmpeg from "ffmpeg-static";
+
+if (process.platform !== "darwin" || process.arch !== "arm64") {
+	console.log("SKIP · Apple Silicon is required for the native rendering smoke test");
+	process.exit(0);
+}
+const helper = path.resolve("electron/native/bin/darwin-arm64/jshow-render");
+const dir = await mkdtemp(path.join(os.tmpdir(), "jshow-render-"));
+const file = (name) => path.join(dir, name);
+const media = file("테스트 화면.mp4");
+const convert = (...args) =>
+	execFileSync(ffmpeg, ["-v", "error", ...args], { maxBuffer: 32 * 1024 * 1024, timeout: 30000 });
+const scene = {
+	width: 640,
+	height: 360,
+	frameRate: 30,
+	bitrate: 4_000_000,
+	durationSec: 1,
+	offsetX: 80,
+	offsetY: 48,
+	contentWidth: 480,
+	contentHeight: 264,
+	backgroundColor: "#00ff00",
+	borderRadius: 50,
+	shadowIntensity: 0.5,
+};
+function render(name, overrides = {}, image = "", pointer = "") {
+	const dest = file(name + ".mp4");
+	const params = { ...scene, ...overrides };
+	const progress = execFileSync(helper, [media, dest, image, pointer], {
+		input: JSON.stringify(params),
+		encoding: "utf8",
+		timeout: 45000,
+	})
+		.trim()
+		.split("\n")
+		.map(Number);
+	const frames = Math.ceil(params.durationSec * params.frameRate);
+	assert.equal(progress.at(-1), frames);
+	assert(progress.every((n, i) => n > 0 && (!i || n > progress[i - 1])));
+	const info = JSON.parse(
+		execFileSync(ffmpeg + ".ffprobe", ["-v", "error", "-show_streams", "-of", "json", dest], {
+			encoding: "utf8",
+		}),
+	).streams;
+	assert.equal(info.length, 1);
+	const [track] = info;
+	assert.equal(track.codec_name, "h264");
+	assert.equal(track.color_space, "bt709");
+	assert.equal(track.pix_fmt, "yuv420p");
+	assert.equal(track.width, params.width);
+	assert.equal(track.height, params.height);
+	assert.equal(Number(track.nb_frames), frames);
+	assert(Math.abs(Number(track.duration) - frames / params.frameRate) < 0.001);
+	const pixels = convert("-i", dest, "-pix_fmt", "rgb24", "-f", "rawvideo", "-");
+	assert.equal(pixels.length, frames * params.width * params.height * 3);
+	return (frame, x, y) => {
+		const start = ((frame * params.height + y) * params.width + x) * 3;
+		return Array.from(pixels.subarray(start, start + 3));
+	};
+}
+function color(pixel, channel, label) {
+	const other = pixel.filter((_, i) => i !== channel);
+	assert(pixel[channel] > 150 && Math.max(...other) < 90, label + " " + pixel);
+}
+try {
+	// Source is red for one second and blue for one second, with a white
+	// marker down the right edge. Pixel assertions detect wrong trim and crop.
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=red:s=640x360:r=30:d=1[a];color=blue:s=640x360:r=30:d=1[b];[a][b]concat=n=2:v=1:a=0,drawbox=x=500:y=0:w=140:h=360:color=white:t=fill",
+		"-c:v",
+		"libx264",
+		"-preset",
+		"ultrafast",
+		"-colorspace",
+		"smpte170m",
+		"-pix_fmt",
+		"yuv420p",
+		media,
+	);
+	const bg = file("background.png");
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=yellow:s=640x360,drawbox=x=0:y=0:w=640:h=180:color=lime:t=fill",
+		"-frames:v",
+		"1",
+		bg,
+	);
+	const atlas = file("pointer.png");
+	convert("-f", "lavfi", "-i", "color=lime:s=48x48", "-frames:v", "1", atlas);
+	const pixel = render("layout", {
+		timelineSegments: [
+			{
+				sourceStartMs: 250,
+				sourceEndMs: 500,
+				outputStartMs: 0,
+				outputEndMs: 500,
+				speed: 0.5,
+			},
+			{
+				sourceStartMs: 1000,
+				sourceEndMs: 2000,
+				outputStartMs: 500,
+				outputEndMs: 1000,
+				speed: 2,
+			},
+		],
+		sourceCropX: 0,
+		sourceCropY: 0,
+		sourceCropWidth: 450,
+		sourceCropHeight: 360,
+	});
+	color(pixel(14, 320, 180), 0, "last slow frame");
+	color(pixel(15, 320, 180), 2, "first fast frame");
+	color(pixel(29, 535, 180), 2, "crop excludes white stripe");
+	color(pixel(12, 81, 49), 1, "rounded corner");
+	color(pixel(0, 0, 0), 1, "green background");
+	assert(pixel(0, 320, 320)[1] < pixel(0, 320, 355)[1], "visible lower shadow");
+
+	const animated = render(
+		"motion",
+		{
+			backgroundBlurPx: 6,
+			cursorSize: 40,
+			cursorAtlasEntries: [
+				{
+					index: 0,
+					x: 0,
+					y: 0,
+					width: 48,
+					height: 48,
+					anchorX: 0.5,
+					anchorY: 0.5,
+					aspectRatio: 1,
+				},
+			],
+			cursorTelemetry: [
+				{ timeMs: 0, cx: 0.5, cy: 0.5 },
+				{ timeMs: 500, cx: 0.5, cy: 0.5, visible: false },
+			],
+			zoomTelemetry: Array.from({ length: 30 }, (_, i) => ({
+				timeMs: (i * 1000) / 30,
+				scale: i < 15 ? 1 : 2,
+				x: i < 15 ? 0 : -320,
+				y: i < 15 ? 0 : -180,
+			})),
+		},
+		bg,
+		atlas,
+	);
+	color(animated(0, 320, 180), 1, "pointer over clip");
+	color(animated(15, 320, 180), 0, "pointer hidden");
+	color(animated(0, 12, 12), 1, "wallpaper top");
+	assert(animated(0, 12, 347)[0] > 180 && animated(0, 12, 347)[1] > 180, "wallpaper bottom");
+	color(animated(29, 12, 12), 0, "zoom fills frame");
+	assert(
+		animated(0, 540, 180).every((v) => v > 210),
+		"white stripe survives without crop",
+	);
+
+	const original = await readFile(media);
+	for (const overrides of [{ width: 999 }, { extraOverlay: true }, { durationSec: 3 }]) {
+		const failure = spawnSync(helper, [media, file("bad.mp4"), "", ""], {
+			input: JSON.stringify({ ...scene, ...overrides }),
+			timeout: 15000,
+			encoding: "utf8",
+		});
+		assert.equal(failure.status, 1, failure.stderr);
+	}
+	assert.deepEqual(await readFile(media), original);
+	console.log(
+		"PASS · Rust/Metal H.264, progress, timestamps, crop, cut, speed, background, corners, shadow, cursor, zoom and invalid requests",
+	);
+} finally {
+	await rm(dir, { recursive: true, force: true });
+}

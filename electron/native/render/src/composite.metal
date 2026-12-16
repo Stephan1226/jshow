@@ -1,0 +1,97 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct Frame {
+    float4 rect;
+    float4 crop;
+    float4 effects;
+    float4 pointer;
+    float4 atlas;
+};
+
+constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
+
+// The background is static in screen space. Resample / blur it once per export.
+kernel void backdrop(texture2d<float, access::sample> image [[texture(0)]],
+                     texture2d<float, access::write> dst [[texture(1)]],
+                     constant float4 &color [[buffer(0)]],
+                     uint2 gid [[thread_position_in_grid]]) {
+    float2 outputSize = float2(dst.get_width(), dst.get_height());
+    float2 imageSize = float2(image.get_width(), image.get_height());
+    float2 fit = (outputSize + 2.0 * color.w) / imageSize;
+    float2 uv = ((float2(gid) + 0.5) - 0.5 * outputSize) / (imageSize * max(fit.x,fit.y)) + 0.5;
+    float4 pixel = image.sample(bilinear,uv);
+    dst.write(float4(pixel.rgb + (1.0 - pixel.a) * color.rgb, 1.0),gid);
+}
+
+// The preview draws exponent-four superellipse corners.
+float distance_to_mask(float2 p, float2 halfSize, float radius) {
+    float2 d = abs(p) - halfSize + radius;
+    float2 q = max(d,0.0);
+    float2 q2 = q*q;
+    return min(max(d.x,d.y),0.0) + sqrt(sqrt(dot(q2,q2))) - radius;
+}
+
+float shadow(float2 p, float2 halfSize, float radius, float strength, float scale) {
+    if (strength == 0.0) return 1.0;
+    float s = strength * scale;
+    float ambient = distance_to_mask(p-float2(0,12.0*s),halfSize,radius)/(28.0*s);
+    float contact = distance_to_mask(p-float2(0,2.0*s),halfSize,radius)/(3.0*s);
+    // Approximate the two Gaussian edge integrals used by the canvas preview.
+    return (1.0-strength*0.24/(1.0+exp(1.7*ambient))) *
+           (1.0-strength*0.38/(1.0+exp(1.7*contact)));
+}
+
+float3 rgb_to_yuv(float3 rgb) {
+    float y = dot(rgb,float3(0.2126,0.7152,0.0722));
+    return float3(y,(rgb.b-y)/1.8556,(rgb.r-y)/1.5748);
+}
+
+// One invocation writes a complete 2x2 NV12 macro-pixel, including the
+// averaged chroma. No RGB frame or raw-video pipe crosses a process boundary.
+kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
+                      texture2d<float, access::sample> chroma [[texture(1)]],
+                      texture2d<float, access::read> background [[texture(2)]],
+                      texture2d<float, access::sample> atlas [[texture(3)]],
+                      texture2d<float, access::write> outputY [[texture(4)]],
+                      texture2d<float, access::write> outputUV [[texture(5)]],
+                      constant Frame &f [[buffer(0)]],
+                      constant uint &matrix601 [[buffer(1)]],
+                      uint2 block [[thread_position_in_grid]]) {
+    float2 halfSize = f.rect.zw * 0.5;
+    float2 center = f.rect.xy + halfSize;
+    float2 uvSum = 0;
+    for (uint i = 0; i < 4; ++i) {
+        uint2 gid = block * 2 + uint2(i & 1, i >> 1);
+        float2 p = float2(gid) + 0.5;
+        float2 d = p - center;
+        float coverage = saturate(0.5 - distance_to_mask(d,halfSize,f.effects.x));
+        float3 yuv = 0;
+        if (coverage > 0.0) {
+            float2 pos = saturate((p-f.rect.xy) / f.rect.zw);
+            float2 uv = f.crop.xy + f.crop.zw * pos;
+            float y = (luma.sample(bilinear,uv).r * 255.0 - 16.0) / 219.0;
+            float2 cbcr = (chroma.sample(bilinear,uv).rg * 255.0 - 128.0) / 224.0;
+            yuv = float3(y,cbcr);
+            if (matrix601) {
+                float3 rgb = y + float3(1.402*cbcr.y, -0.344136*cbcr.x-0.714136*cbcr.y, 1.772*cbcr.x);
+                yuv = rgb_to_yuv(saturate(rgb));
+            }
+        }
+        if (coverage < 1.0) {
+            float shade = shadow(d,halfSize,f.effects.x,f.effects.y,f.effects.z);
+            yuv = mix(rgb_to_yuv(background.read(gid).rgb * shade),yuv,coverage);
+        }
+        if (f.pointer.z > 0.0) {
+            float2 pos = (p-f.pointer.xy) / f.pointer.zw;
+            if (all(pos >= 0.0) && all(pos < 1.0)) {
+                float2 uv = (f.atlas.xy + pos*f.atlas.zw) / float2(atlas.get_width(),atlas.get_height());
+                float4 cursor = atlas.sample(bilinear,uv);
+                yuv = yuv*(1.0-cursor.a) + rgb_to_yuv(cursor.rgb);
+            }
+        }
+        outputY.write(float4((16.0 + 219.0*saturate(yuv.x))/255.0),gid);
+        uvSum += yuv.yz;
+    }
+    outputUV.write(float4((128.0 + 224.0*clamp(uvSum*0.25,-0.5,0.5))/255.0,0,1),block);
+}
