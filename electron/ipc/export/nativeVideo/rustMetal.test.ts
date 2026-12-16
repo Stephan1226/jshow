@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NativeStaticLayoutExportOptions as Options } from "./types";
+
+const { exec, remove } = vi.hoisted(() => ({ exec: vi.fn(), remove: vi.fn() }));
+vi.mock("electron", () => ({ app: { getPath: () => "/scratch" } }));
+vi.mock("../../paths/binaries", () => ({ getPrebundledNativeHelperPath: () => "/unused" }));
+vi.mock("../../ffmpeg/binary", () => ({ getFfprobeBinaryPath: async () => "/ffprobe" }));
+vi.mock("./audio", () => ({ muxNativeVideoExportAudio: vi.fn() }));
+vi.mock("./stream", () => ({ removeTemporaryExportFile: remove }));
+vi.mock("./constants", () => ({ getNowMs: () => 0, execFileAsync: exec }));
+
+import { encodeRenderPlan, exportRustMetal, verifyMetalOutput } from "./rustMetal";
+import { nativeStaticLayoutExportSessions } from "./sessions";
+
+const options: Options = {
+	sessionId: "test",
+	inputPath: "/private/movie.mp4",
+	backgroundImagePath: "/private/bg.png",
+	width: 640,
+	height: 360,
+	contentWidth: 640,
+	contentHeight: 360,
+	offsetX: 0,
+	offsetY: 0,
+	durationSec: 31 / 30,
+	frameRate: 30,
+	bitrate: 3_000_000,
+	backgroundColor: "#000000",
+	encodingMode: "balanced",
+	audioOptions: { audioMode: "copy-source", audioSourcePath: "/private/audio.m4a" },
+};
+afterEach(() => {
+	nativeStaticLayoutExportSessions.clear();
+	vi.clearAllMocks();
+});
+describe("Rust helper lifecycle", () => {
+	it("only sends a declarative render plan", () => {
+		const json = encodeRenderPlan({
+			...options,
+			cursorAtlasPngDataUrl: "data:image/png;base64,xyz",
+		});
+		expect(json).not.toContain("/private");
+		expect(json).not.toContain("base64");
+		expect(JSON.parse(json)).toMatchObject({ width: 640, height: 360, frameRate: 30 });
+		expect(() => encodeRenderPlan({ ...options, webcamInputPath: "/camera.mp4" })).toThrow(
+			/layer/,
+		);
+	});
+	it("registers cancellation before validation and rejects duplicate IDs", async () => {
+		const verify = vi.fn(async () => {
+			const session = nativeStaticLayoutExportSessions.get("test");
+			expect(session).toBeTruthy();
+			await expect(exportRustMetal(options, async () => options, vi.fn())).rejects.toThrow(
+				/duplicate/,
+			);
+			if (session) session.terminating = true;
+			return options;
+		});
+		await expect(exportRustMetal(options, verify, vi.fn())).rejects.toThrow(/cancelled/);
+		expect(nativeStaticLayoutExportSessions.size).toBe(0);
+		expect(remove.mock.calls.every(([p]) => p.startsWith("/scratch/jshow-metal-"))).toBe(true);
+	});
+	it("never spins up the renderer on unapproved input", async () => {
+		await expect(
+			exportRustMetal(
+				options,
+				async () => {
+					throw new Error("disallowed");
+				},
+				vi.fn(),
+			),
+		).rejects.toThrow("disallowed");
+		expect(nativeStaticLayoutExportSessions.size).toBe(0);
+	});
+	const video = {
+		codec_type: "video",
+		codec_name: "h264",
+		width: 640,
+		height: 360,
+		nb_frames: "31",
+		duration: "1.033333",
+	};
+	const sound = { codec_type: "audio", duration: "1.03" };
+	it.each([
+		[],
+		[video],
+		[sound],
+		[{ ...video, width: 1 }, sound],
+		[{ ...video, nb_frames: "30" }, sound],
+		[{ ...video, duration: "0.53" }, sound],
+	])("rejects a broken file after muxing %j", async (...streams) => {
+		exec.mockResolvedValue({ stdout: JSON.stringify({ streams }) });
+		await expect(verifyMetalOutput("/muxed.mp4", options)).rejects.toThrow("validation");
+	});
+	it("checks sample table and expected audio without decoding the video again", async () => {
+		exec.mockResolvedValue({ stdout: JSON.stringify({ streams: [video, sound] }) });
+		await expect(verifyMetalOutput("/muxed.mp4", options)).resolves.toBeUndefined();
+		expect(exec.mock.calls[0][1]).not.toContain("-count_frames");
+	});
+});

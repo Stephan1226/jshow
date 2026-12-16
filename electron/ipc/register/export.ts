@@ -45,6 +45,8 @@ import {
 	sendNativeVideoExportWriteFrameResult,
 	settleNativeVideoExportWriteFrameRequest,
 } from "../export/native-video";
+import { exportRustMetal } from "../export/nativeVideo/rustMetal";
+import type { NativeStaticLayoutExportProgress } from "../export/nativeVideo/types";
 import { getFfmpegBinaryPath } from "../ffmpeg/binary";
 import {
 	buildNativeH264StreamExportArgs,
@@ -576,32 +578,42 @@ export function registerExportHandlers() {
 				if (!options || typeof options.inputPath !== "string") {
 					throw new Error("Native static layout export requires an input path");
 				}
-				const sanitizedOptions = await sanitizeNativeStaticLayoutExportOptions(options);
-
-				const result = await exportNativeStaticLayoutVideo(
-					await getFfmpegBinaryPath(),
-					sanitizedOptions,
-					(progress) => {
-						if (event.sender.isDestroyed()) {
-							return;
-						}
-
+				if (!isTrustedRenderer(event)) throw new Error("Untrusted export request");
+				const publishProgress = (progress: NativeStaticLayoutExportProgress) => {
+					if (!event.sender.isDestroyed())
 						event.sender.send("native-static-layout-export-progress", progress);
-					},
-				);
+				};
+				const result =
+					process.platform === "darwin"
+						? await exportRustMetal(
+								options,
+								sanitizeNativeStaticLayoutExportOptions,
+								publishProgress,
+							)
+						: await exportNativeStaticLayoutVideo(
+								await getFfmpegBinaryPath(),
+								await sanitizeNativeStaticLayoutExportOptions(options),
+								publishProgress,
+							);
+				if (event.sender.isDestroyed()) {
+					await removeTemporaryExportFile(result.outputPath);
+					throw new Error("Native export window closed");
+				}
 				registerOwnedExportPath(result.outputPath);
 				const primaryBackend = result.metrics.chunks[0]?.backend;
 				return {
 					success: true,
 					tempPath: result.outputPath,
 					encoderName:
-						primaryBackend === "nvidia-cuda-compositor"
-							? "nvidia-cuda-compositor"
-							: primaryBackend === "windows-d3d11-compositor"
-								? "windows-d3d11-compositor"
-								: result.metrics.chunkCount > 1
-									? "chunked-h264-nvenc"
-									: "static-layout-h264-nvenc",
+						primaryBackend === "rust-metal"
+							? primaryBackend
+							: primaryBackend === "nvidia-cuda-compositor"
+								? "nvidia-cuda-compositor"
+								: primaryBackend === "windows-d3d11-compositor"
+									? "windows-d3d11-compositor"
+									: result.metrics.chunkCount > 1
+										? "chunked-h264-nvenc"
+										: "static-layout-h264-nvenc",
 					metrics: result.metrics,
 				};
 			} catch (error) {

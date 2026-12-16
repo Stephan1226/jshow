@@ -11,6 +11,7 @@ import { normalizeCursorZoomScaling } from "@/components/video-editor/videoPlayb
 import { isWebcamCropRegionDefault } from "@/components/video-editor/webcamOverlay";
 import { isVideoWallpaperSource } from "@/lib/wallpapers";
 import { requiresClipTimelineRendering } from "./clipTimeline";
+import { metalEnabled } from "./metalTimeline";
 import { getNowMs } from "./modernExportConstants";
 import type { ModernExportHooks } from "./modernExportHooks";
 import type { ModernExportSession } from "./modernExportSession";
@@ -84,6 +85,13 @@ export function getNativeStaticLayoutSourceCrop(
 	const cropRight = Math.min(1, Math.max(cropX, crop.x + crop.width));
 	const cropBottom = Math.min(1, Math.max(cropY, crop.y + crop.height));
 
+	if (metalEnabled())
+		return {
+			x: cropX * sourceWidth,
+			y: cropY * sourceHeight,
+			width: (cropRight - cropX) * sourceWidth,
+			height: (cropBottom - cropY) * sourceHeight,
+		};
 	const left = Math.min(sourceWidth - 2, Math.max(0, Math.floor(cropX * sourceWidth))) & ~1;
 	const top = Math.min(sourceHeight - 2, Math.max(0, Math.floor(cropY * sourceHeight))) & ~1;
 	const right = Math.min(sourceWidth, Math.max(left + 2, Math.ceil(cropRight * sourceWidth)));
@@ -140,7 +148,8 @@ export function getNativeStaticLayoutSkipReasons(
 	effectiveDurationSec: number,
 ): string[] {
 	const reasons: string[] = [];
-	if (requiresClipTimelineRendering(session.config.clipRegions))
+	const metal = metalEnabled();
+	if (!metal && requiresClipTimelineRendering(session.config.clipRegions))
 		reasons.push("explicit-clip-timeline");
 	if (
 		typeof window === "undefined" ||
@@ -193,6 +202,16 @@ export function getNativeStaticLayoutSkipReasons(
 	}
 
 	const hasZoomRegions = (session.config.zoomRegions ?? []).length > 0;
+	if (metal && session.config.showCursor && session.config.cursorTelemetry?.length) {
+		if ((session.config.cursorMotionBlur ?? 0) > 0 || (session.config.cursorSmoothing ?? 0) > 0)
+			reasons.push("unsupported-pointer-motion");
+		if (
+			requiresClipTimelineRendering(session.config.clipRegions) ||
+			speedRegions.length ||
+			session.config.trimRegions?.length
+		)
+			reasons.push("source-time-cursor");
+	}
 	if (
 		hasZoomRegions &&
 		session.config.showCursor === true &&
@@ -212,7 +231,7 @@ export function getNativeStaticLayoutSkipReasons(
 		videoInfo,
 		effectiveDurationSec,
 	);
-	if (needsTimelineMap && session.config.experimentalNativeExport !== true) {
+	if (!metal && needsTimelineMap && session.config.experimentalNativeExport !== true) {
 		reasons.push("native-timeline-requires-windows-gpu");
 	}
 	if (
@@ -225,7 +244,7 @@ export function getNativeStaticLayoutSkipReasons(
 				: "unsupported-native-trim-timeline",
 		);
 	}
-	if (hasZoomRegions && session.config.experimentalNativeExport !== true) {
+	if (!metal && hasZoomRegions && session.config.experimentalNativeExport !== true) {
 		reasons.push("native-zoom-requires-windows-gpu");
 	}
 	if ((session.config.annotationRegions ?? []).length > 0) {

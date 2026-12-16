@@ -24,7 +24,7 @@ export interface ExportConfig extends ExportDiagnosticCallbacks {
 }
 
 export type ExportRenderBackend = "webgpu" | "webgl";
-export type ExportEncodeBackend = "ffmpeg" | "webcodecs";
+export type ExportEncodeBackend = "ffmpeg" | "webcodecs" | "videotoolbox";
 export type ExportBackendPreference = "auto" | "webcodecs" | "breeze";
 export type ExportPipelineModel = "modern" | "legacy";
 
@@ -34,7 +34,7 @@ export interface ExportProgress {
 	percentage: number;
 	estimatedTimeRemaining: number; // in seconds
 	renderFps?: number;
-	renderBackend?: ExportRenderBackend;
+	renderBackend?: ExportRenderBackend | "metal";
 	encodeBackend?: ExportEncodeBackend;
 	encoderName?: string;
 	nvidiaCudaFailed?: boolean;
@@ -155,7 +155,7 @@ export interface ExportDiagnosticSnapshot {
 				hardwareEncoder: "not-exposed-by-webcodecs";
 		  }
 		| {
-				api: "ffmpeg";
+				api: "ffmpeg" | "videotoolbox";
 				codec: string;
 				hardwareEncoder: string;
 				hardwareAcceleration?: undefined;
@@ -200,7 +200,7 @@ export interface ExportMetrics {
 	nativeWriteMs?: number;
 	finalizationMs?: number;
 	frameCount?: number;
-	renderBackend?: ExportRenderBackend;
+	renderBackend?: ExportRenderBackend | "metal";
 	encodeBackend?: ExportEncodeBackend;
 	encoderName?: string;
 	backpressureProfile?: string;

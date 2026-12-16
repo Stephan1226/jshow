@@ -103,6 +103,7 @@ interface RendererNativeStaticLayoutChunkMetric {
 		| "cuda-scale-cpu-pad"
 		| "cuda-static-composite"
 		| "nvidia-cuda-compositor"
+		| "rust-metal"
 		| "windows-d3d11-compositor";
 	elapsedMs: number;
 	outputBytes: number;
@@ -458,6 +459,7 @@ interface Window {
 			hardware?: RendererExportHardwareInfo;
 			error?: string;
 		}>;
+		rustMetalAvailable?: boolean;
 		nativeStaticLayoutExport: (options: {
 			sessionId?: string;
 			inputPath: string;
