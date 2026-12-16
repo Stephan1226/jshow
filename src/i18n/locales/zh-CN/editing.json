@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "合并需要连续的素材，并且速度和音频设置必须一致。",
 	"mergeClips": "合并片段",
 	"captionStyleClassic": "经典",
-	"captionStyleReveal": "逐词显现"
+	"captionStyleReveal": "逐词显现",
+	"captionAudioMissing": "未找到音轨。请导入 SRT 或 VTT 文件，或在录制前开启麦克风或电脑音频。"
 }

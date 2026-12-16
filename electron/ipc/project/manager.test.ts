@@ -362,6 +362,28 @@ describe("local media path policy", () => {
 		await expect(isAllowedLocalMediaPath(pendingExportPath)).resolves.toBe(true);
 	});
 
+	it("inspects approved regular paths asynchronously without registering aliases", async () => {
+		const folder = await fs.realpath(tempRoot);
+		const video = path.join(folder, "project external.mp4");
+		await fs.writeFile(video, "data");
+		const { resolveInspectableMediaPath, rememberApprovedLocalReadPath } = await import(
+			"./manager"
+		);
+		const { approvedLocalReadPaths } = await import("../state");
+		const { signal } = new AbortController();
+		expect(await resolveInspectableMediaPath(video, signal)).toBeNull();
+		await rememberApprovedLocalReadPath(video);
+		const before = new Set(approvedLocalReadPaths);
+		expect(await resolveInspectableMediaPath(video, signal)).toBe(video);
+		expect(await resolveInspectableMediaPath(video, AbortSignal.abort())).toBeNull();
+		if (process.platform !== "win32") {
+			const alias = path.join(folder, "camera link.mp4");
+			await fs.symlink(video, alias);
+			expect(await resolveInspectableMediaPath(alias, signal)).toBeNull();
+		}
+		expect(approvedLocalReadPaths).toEqual(before);
+	});
+
 	it("approves media-server access for approved external files resolved through the URL policy", async () => {
 		const downloadsPath = path.join(tempRoot, "Downloads");
 		const videoPath = path.join(downloadsPath, "external-video.mp4");

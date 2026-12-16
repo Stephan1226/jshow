@@ -7,6 +7,8 @@ import { getFfprobeBinaryPath } from "./ipc/ffmpeg/binary";
 const run = promisify(execFile);
 const demuxers = new Map([
 	[".mp4", "mov"],
+	[".m4v", "mov"],
+	[".avi", "avi"],
 	[".mov", "mov"],
 	[".m4a", "mov"],
 	[".webm", "matroska"],

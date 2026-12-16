@@ -308,6 +308,16 @@ export function useAutoCaptionController({
 				return;
 			}
 			if (switchedProject()) return;
+			const audio = await window.electronAPI.getCaptionAudioStatus(sourcePath);
+			if (
+				switchedProject() ||
+				resolveAutoCaptionSourcePath(activeSourceRef.current) !== sourceAtStart
+			)
+				return;
+			if (audio === "missing") {
+				toast.error(te("captionAudioMissing"), captionFailureToast);
+				return;
+			}
 			let managedModelPath = downloadedWhisperModelPath;
 			if (!managedModelPath || whisperModelDownloadStatus !== "downloaded") {
 				managedModelPath = await downloadSelectedModel();

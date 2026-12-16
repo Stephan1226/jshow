@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "合併需要連續的素材，且速度與音訊設定必須一致。",
 	"mergeClips": "合併片段",
 	"captionStyleClassic": "經典",
-	"captionStyleReveal": "逐詞顯現"
+	"captionStyleReveal": "逐詞顯現",
+	"captionAudioMissing": "找不到音軌。請匯入 SRT 或 VTT 檔案，或在錄影前開啟麥克風或電腦音訊。"
 }

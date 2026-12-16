@@ -88,3 +88,51 @@ it("restores a legacy webcam with its exact time offset and source kind", async 
 		captureSourceKind: "screen",
 	});
 });
+
+it("limits optional checks while preserving custom metadata on normal opens", async () => {
+	const manifest = getRecordingSessionManifestPath(videoPath);
+	const webcamPath = path.join(directory, "second camera.mp4");
+	await fs.writeFile(webcamPath, "");
+	await fs.writeFile(
+		manifest,
+		JSON.stringify({
+			version: 2,
+			webcamFileName: path.basename(webcamPath),
+			timeOffsetMs: 80,
+			padding: "x".repeat(65536),
+		}),
+	);
+	await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({
+		webcamPath,
+		timeOffsetMs: 80,
+	});
+	await expect(resolveRecordingSession(videoPath, new AbortController().signal)).rejects.toThrow(
+		"Invalid session metadata",
+	);
+});
+it.skipIf(process.platform === "win32")(
+	"only follows legacy metadata links on explicit project reads",
+	async () => {
+		const target = path.join(directory, "external.json");
+		const webcamPath = path.join(directory, "custom camera.mp4");
+		await fs.writeFile(webcamPath, "");
+		await fs.writeFile(
+			target,
+			JSON.stringify({
+				version: 2,
+				captureSourceKind: "screen",
+				webcamFileName: path.basename(webcamPath),
+				timeOffsetMs: -105,
+			}),
+		);
+		await fs.symlink(target, getRecordingSessionManifestPath(videoPath));
+		await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({
+			captureSourceKind: "screen",
+			webcamPath,
+			timeOffsetMs: -105,
+		});
+		await expect(
+			resolveRecordingSession(videoPath, new AbortController().signal),
+		).rejects.toThrow("Invalid session metadata");
+	},
+);

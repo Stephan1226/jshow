@@ -55,7 +55,12 @@ function setup() {
 				complete = resolve;
 			}),
 	);
-	vi.stubGlobal("window", { electronAPI: { generateAutoCaptions } });
+	vi.stubGlobal("window", {
+		electronAPI: {
+			generateAutoCaptions,
+			getCaptionAudioStatus: vi.fn().mockResolvedValue("track"),
+		},
+	});
 	const params = {
 		projectActivationRef: { current: 0 },
 		videoSourcePath: "/recordings/a.mp4",
@@ -110,6 +115,7 @@ it("deduplicates requests and enables captions without resetting the active sess
 it("discards results after switching recordings", async () => {
 	const test = setup();
 	const pending = test.render().handleGenerateAutoCaptions();
+	await vi.waitFor(() => expect(test.generateAutoCaptions).toHaveBeenCalledOnce());
 	test.params.videoSourcePath = "/recordings/b.mp4";
 	test.render();
 	test.complete({ success: true, cues });
@@ -121,10 +127,12 @@ it("preserves existing captions on failure and permits retry", async () => {
 	const test = setup();
 	const controller = test.render();
 	const pending = controller.handleGenerateAutoCaptions();
+	await vi.waitFor(() => expect(test.generateAutoCaptions).toHaveBeenCalledOnce());
 	test.complete({ success: false, error: "Transcription failed" });
 	await pending;
 	expect(test.params.setAutoCaptions).not.toHaveBeenCalled();
 	const retry = controller.handleGenerateAutoCaptions();
+	await vi.waitFor(() => expect(test.generateAutoCaptions).toHaveBeenCalledTimes(2));
 	test.complete({ success: true, cues });
 	await retry;
 	expect(test.generateAutoCaptions).toHaveBeenCalledTimes(2);
@@ -231,6 +239,7 @@ it("persists a multilingual model selection and routes generation to Whisper", a
 	);
 	test.params.downloadedWhisperModelPath = "/installed/ggml-base.bin";
 	const pending = test.render().handleGenerateAutoCaptions();
+	await vi.waitFor(() => expect(test.generateAutoCaptions).toHaveBeenCalledOnce());
 	expect(test.generateAutoCaptions).toHaveBeenCalledWith(
 		expect.objectContaining({
 			captionModelId: "whisper-base",
@@ -293,7 +302,7 @@ it("blocks generation and switching while a model deletion is pending", async ()
 it("does not overwrite a different project that uses the same source", async () => {
 	const test = setup();
 	const pending = test.render().handleGenerateAutoCaptions();
-	expect(test.generateAutoCaptions).toHaveBeenCalledOnce();
+	await vi.waitFor(() => expect(test.generateAutoCaptions).toHaveBeenCalledOnce());
 	test.params.projectActivationRef.current++;
 	test.render();
 	test.complete({ success: true, cues });
@@ -318,4 +327,49 @@ it("keeps the active model during an operation", () => {
 	expect(test.render().captionModelId).toBe("parakeet-v3");
 	test.params.isGeneratingCaptions = false;
 	expect(test.render().captionModelId).toBe("whisper-base");
+});
+
+it.each([
+	true,
+	false,
+])("keeps captions and skips a model operation for a confirmed missing track (installed %s)", async (installed) => {
+	const test = setup();
+	if (!installed) {
+		test.params.downloadedWhisperModelPath = null;
+		test.params.whisperModelDownloadStatus = "idle";
+	}
+	window.electronAPI.downloadCaptionModel = vi.fn();
+	vi.mocked(window.electronAPI.getCaptionAudioStatus).mockResolvedValue("missing");
+	await test.render().handleGenerateAutoCaptions();
+	expect(window.electronAPI.getCaptionAudioStatus).toHaveBeenCalledWith("/recordings/a.mp4");
+	expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/SRT.*VTT/), expect.anything());
+	expect(window.electronAPI.downloadCaptionModel).not.toHaveBeenCalled();
+	expect(test.generateAutoCaptions).not.toHaveBeenCalled();
+	expect(test.params.setAutoCaptions).not.toHaveBeenCalled();
+	expect(test.params.setIsGeneratingCaptions).toHaveBeenLastCalledWith(false);
+});
+it("accepts uncertain audio and retries after attaching a microphone track", async () => {
+	const test = setup();
+	vi.mocked(window.electronAPI.getCaptionAudioStatus)
+		.mockResolvedValueOnce("missing")
+		.mockResolvedValueOnce("unknown");
+	const controller = test.render();
+	await controller.handleGenerateAutoCaptions();
+	const retry = controller.handleGenerateAutoCaptions();
+	await vi.waitFor(() => expect(test.generateAutoCaptions).toHaveBeenCalledOnce());
+	test.complete({ success: true, cues });
+	await retry;
+	expect(test.params.setAutoCaptions).toHaveBeenCalledWith(cues);
+});
+it("does not start a download if another project opens during the audio check", async () => {
+	const test = setup();
+	test.params.downloadedWhisperModelPath = null;
+	test.params.whisperModelDownloadStatus = "idle";
+	window.electronAPI.downloadCaptionModel = vi.fn();
+	const pending = test.render().handleGenerateAutoCaptions();
+	test.params.projectActivationRef.current++;
+	test.render();
+	await pending;
+	expect(window.electronAPI.downloadCaptionModel).not.toHaveBeenCalled();
+	expect(test.generateAutoCaptions).not.toHaveBeenCalled();
 });

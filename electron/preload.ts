@@ -902,6 +902,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("whisper-small-model-download-progress", listener);
 		return () => ipcRenderer.removeListener("whisper-small-model-download-progress", listener);
 	},
+	getCaptionAudioStatus: (videoPath: string) =>
+		ipcRenderer.invoke("get-caption-audio-status", videoPath),
 	getCaptionModelStatus: (modelId: CaptionModelId) =>
 		ipcRenderer.invoke("get-caption-model-status", modelId),
 	downloadCaptionModel: (modelId: CaptionModelId) =>

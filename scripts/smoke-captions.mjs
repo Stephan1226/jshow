@@ -84,6 +84,76 @@ try {
 	await language.click();
 	await page.getByRole("option", { name: "Korean", exact: true }).click();
 	await expect(language).toContainText("Korean");
+	// This fixture has video only. No first-use download should be dispatched.
+	await app.evaluate(({ ipcMain }) => {
+		globalThis.captionDownloads = 0;
+		ipcMain.removeHandler("download-caption-model");
+		ipcMain.handle("download-caption-model", () => {
+			globalThis.captionDownloads++;
+			return { success: false, error: "Download intercepted in caption QA" };
+		});
+	});
+	const audioStatus = () =>
+		page.evaluate((file) => window.electronAPI.getCaptionAudioStatus(file), media);
+	assert.equal(await audioStatus(), "missing");
+	const generate = button("Download 148 MB & generate captions");
+	await generate.click();
+	await expect(page.getByText(/No audio track found.*SRT or VTT/)).toBeVisible();
+	await expect(generate).toBeEnabled();
+	assert.equal(await app.evaluate(() => globalThis.captionDownloads), 0);
+	const mic = media.replace(/\.mp4$/, ".mic.m4a");
+	execFileSync(ffmpeg, [
+		"-v",
+		"error",
+		"-f",
+		"lavfi",
+		"-i",
+		"sine=frequency=410:duration=1",
+		"-c:a",
+		"aac",
+		mic,
+	]);
+	assert.equal(await audioStatus(), "unknown");
+	const system = media.replace(/\.mp4$/, ".system.m4a");
+	await copyFile(mic, system);
+	await rm(mic);
+	assert.equal(await audioStatus(), "unknown");
+	await rm(system);
+	const webcam = path.join(path.dirname(media), "webcam video.mp4");
+	const manifest = media.replace(/\.mp4$/, ".jshow-session.json");
+	await writeFile(
+		manifest,
+		JSON.stringify({
+			version: 2,
+			videoFileName: path.basename(media),
+			webcamFileName: path.basename(webcam),
+		}),
+	);
+	await copyFile(media, webcam);
+	assert.equal(await audioStatus(), "missing");
+	await rm(webcam);
+	execFileSync(ffmpeg, [
+		"-v",
+		"error",
+		"-i",
+		media,
+		"-f",
+		"lavfi",
+		"-i",
+		"sine=frequency=450:duration=1",
+		"-c:v",
+		"copy",
+		"-c:a",
+		"aac",
+		webcam,
+	]);
+	assert.equal(await audioStatus(), "track");
+	await rm(webcam);
+	await rm(manifest);
+	assert.equal(await audioStatus(), "missing");
+	console.log(
+		"PASS · no model request for video alone, microphone/system sidecars preserved, silent and audible linked webcams distinguished",
+	);
 	const editor = await tools();
 	await editor.locator("input[type=file]").setInputFiles(srt);
 	await expect(editor.getByText("2 captions")).toBeVisible();

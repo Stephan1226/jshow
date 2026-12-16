@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "A mesclagem exige gravações contínuas com a mesma velocidade e as mesmas configurações de áudio.",
 	"mergeClips": "Mesclar clipes",
 	"captionStyleClassic": "Clássico",
-	"captionStyleReveal": "Revelar"
+	"captionStyleReveal": "Revelar",
+	"captionAudioMissing": "Nenhuma faixa de áudio encontrada. Importe um arquivo SRT ou VTT ou ative o microfone ou o áudio do computador antes de gravar."
 }

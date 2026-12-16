@@ -1,6 +1,8 @@
 import path from "node:path";
 import { BrowserWindow, dialog, ipcMain } from "electron";
 import { isCaptionModelId } from "../../../src/shared/captionModels";
+import { isTrustedRenderer } from "../../trustedRenderer";
+import { captionAudioStatus } from "../captions/audioStatus";
 import {
 	deleteCaptionModel,
 	downloadCaptionModel,
@@ -57,6 +59,9 @@ export function registerCaptionHandlers() {
 			deletingModel = false;
 		}
 	};
+	ipcMain.handle("get-caption-audio-status", (event, videoPath: unknown) =>
+		isTrustedRenderer(event) ? captionAudioStatus(videoPath) : "unknown",
+	);
 	ipcMain.handle("get-caption-model-status", async (_, modelId: unknown) => {
 		try {
 			return await getCaptionModelStatus(modelId);

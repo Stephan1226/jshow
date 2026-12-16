@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "La fusion nécessite des séquences continues avec une vitesse et des réglages audio identiques.",
 	"mergeClips": "Fusionner les clips",
 	"captionStyleClassic": "Classique",
-	"captionStyleReveal": "Révélation"
+	"captionStyleReveal": "Révélation",
+	"captionAudioMissing": "Aucune piste audio détectée. Importez un fichier SRT ou VTT, ou activez le micro ou le son de l’ordinateur avant d’enregistrer."
 }

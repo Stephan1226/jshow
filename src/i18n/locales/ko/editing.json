@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "병합하려면 속도 및 오디오 설정이 같은 연속된 영상이어야 합니다.",
 	"mergeClips": "클립 병합",
 	"captionStyleClassic": "클래식",
-	"captionStyleReveal": "리빌"
+	"captionStyleReveal": "리빌",
+	"captionAudioMissing": "오디오 트랙이 없습니다. SRT 또는 VTT 파일을 가져오세요. 다음 녹화 전에는 마이크나 컴퓨터 오디오를 켜세요."
 }

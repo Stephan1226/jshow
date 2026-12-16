@@ -48,6 +48,8 @@ if (process.platform !== "darwin")
 const packaged = process.env.JSHOW_TEST_APP;
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-speech-"));
 const media = path.join(profile, "recordings", "한국어 음성.mp4");
+const separateMic = process.env.JSHOW_TEST_MIC_TRACK === "1";
+const combined = separateMic ? path.join(profile, "combined.mp4") : media;
 const wav = path.join(profile, "한국어.wav");
 let browser;
 let child;
@@ -87,10 +89,34 @@ try {
 			"yuv420p",
 			"-c:a",
 			"aac",
-			media,
+			combined,
 		],
 		{ timeout: 30000 },
 	);
+	if (separateMic) {
+		const mic = media.replace(/\.mp4$/, ".mic.m4a");
+		execFileSync(
+			ffmpeg,
+			[
+				"-v",
+				"error",
+				"-i",
+				combined,
+				"-map",
+				"0:v:0",
+				"-c:v",
+				"copy",
+				media,
+				"-map",
+				"0:a:0",
+				"-c:a",
+				"copy",
+				mic,
+			],
+			{ timeout: 10000 },
+		);
+		await rm(combined);
+	}
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(
 			([k]) => !k.startsWith("JSHOW_") && k !== "ELECTRON_RUN_AS_NODE",
@@ -126,6 +152,10 @@ try {
 	await language.click();
 	await page.getByRole("option", { name: "한국어", exact: true }).click();
 	await expect(language).toContainText("한국어");
+	assert.equal(
+		await page.evaluate((file) => window.electronAPI.getCaptionAudioStatus(file), media),
+		separateMic ? "unknown" : "track",
+	);
 	const modelDir = path.join(profile, "captions", "whisper-base");
 	await page.evaluate(() => {
 		window.speechProgress = [];
@@ -211,6 +241,7 @@ try {
 		words: words.length,
 		progressEvents: progress.length,
 		packaged: Boolean(packaged),
+		separateMic,
 	});
 } finally {
 	await browser?.close().catch(() => undefined);
