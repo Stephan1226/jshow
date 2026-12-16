@@ -97,6 +97,28 @@ async function check(mode) {
 		const exited = new Promise((resolve) =>
 			child.once("exit", (code, signal) => resolve({ code, signal })),
 		);
+		if (mode === "cancel-hidden") {
+			await editor.evaluate(() => window.electronAPI.showRecordingPermissions());
+			await expect
+				.poll(() =>
+					app.evaluate(({ BrowserWindow }) => {
+						const windows = BrowserWindow.getAllWindows();
+						return (
+							windows.some(
+								(w) =>
+									w.isVisible() &&
+									w.webContents.getURL().includes("windowType=onboarding"),
+							) &&
+							windows.some(
+								(w) =>
+									!w.isVisible() &&
+									w.webContents.getURL().includes("windowType=editor"),
+							)
+						);
+					}),
+				)
+				.toBe(true);
+		}
 		const dashboard = editor.getByRole("dialog", { name: "Projects dashboard" });
 		if (mode === "cancel-menu") {
 			await app.evaluate(({ Menu }) =>
@@ -142,7 +164,11 @@ async function check(mode) {
 						send(channel, ...args);
 					};
 					if (mode.startsWith("cancel")) {
-						dialog.showMessageBox = async () => {
+						dialog.showMessageBox = async (...args) => {
+							globalThis.savePrompt = {
+								parent: args.length === 2,
+								visible: editor.isVisible(),
+							};
 							globalThis.canceled = true;
 							return { response: 1 };
 						};
@@ -206,8 +232,26 @@ async function check(mode) {
 			await expect.poll(() => app.evaluate(() => globalThis.canceled)).toBe(true);
 			await expectOwner();
 			assert.equal(await app.evaluate(() => globalThis.saves), 1);
-			assert.equal(await app.evaluate(() => globalThis.windowsDuringQuit), 1);
-			if (mode === "cancel-menu") {
+			if (mode !== "cancel-hidden")
+				assert.equal(await app.evaluate(() => globalThis.windowsDuringQuit), 1);
+			if (mode === "cancel-hidden") {
+				assert.deepEqual(await app.evaluate(() => globalThis.savePrompt), {
+					parent: false,
+					visible: false,
+				});
+				await expect
+					.poll(() =>
+						app.evaluate(({ BrowserWindow }) =>
+							BrowserWindow.getAllWindows().some(
+								(w) =>
+									w.webContents.getURL().includes("windowType=editor") &&
+									w.isVisible(),
+							),
+						),
+					)
+					.toBe(true);
+				await expect(editor.locator('[data-variant="clip"]').first()).toBeVisible();
+			} else if (mode === "cancel-menu") {
 				await expect.poll(() => app.evaluate(() => globalThis.replayed)).toBe(true);
 				await editor.evaluate(
 					() =>
@@ -367,6 +411,7 @@ for (const mode of process.argv.length > 2
 			"save",
 			"cancel",
 			"cancel-menu",
+			"cancel-hidden",
 			"hud-timer",
 			"quit",
 		])

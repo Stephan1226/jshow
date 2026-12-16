@@ -87,6 +87,7 @@ import {
 	shouldRestoreHiddenHudOnActivation,
 	showOnboardingWindow,
 } from "./windows";
+import { hideWindow } from "./windowVisibility";
 
 const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
 // Electron normally keeps macOS logs outside userData. Explicit test and
@@ -396,7 +397,7 @@ function closeEditorWindowToHud(window: BrowserWindow | null) {
 	// The HUD renderer normally remains hidden while the editor is open so
 	// recording finalization can continue. Restore that HUD before destroying
 	// the editor, keeping jshow in its ready-to-record state on the taskbar.
-	window.hide();
+	hideWindow(window);
 	if (mainWindow === window) {
 		mainWindow = null;
 	}
@@ -975,7 +976,7 @@ function createEditorWindowWrapper() {
 		} else {
 			// It's the HUD or another window. Hide it instead of closing so background
 			// tasks (like webcam finalizing) can finish in its renderer process.
-			previousWindow.hide();
+			hideWindow(previousWindow);
 		}
 
 		if (!closingEditorWindow) {
@@ -1023,14 +1024,22 @@ function createEditorWindowWrapper() {
 			return () => ipcMain.removeListener("save-before-close-done", saved);
 		},
 		offerDiscard: async () => {
-			const result = await dialog.showMessageBox(editorWindow, {
+			const prompt: Electron.MessageBoxOptions = {
 				type: "warning",
 				buttons: [nativeT("discardClose"), nativeT("cancel")],
 				defaultId: 1,
 				cancelId: 1,
 				title: nativeT("saveFailedTitle"),
 				message: nativeT("saveFailedMessage"),
-			});
+			};
+			// A macOS sheet attached to a hidden or minimized editor cannot
+			// be dismissed while permissions or onboarding cover the editor.
+			const result =
+				!editorWindow.isDestroyed() &&
+				editorWindow.isVisible() &&
+				!editorWindow.isMinimized()
+					? await dialog.showMessageBox(editorWindow, prompt)
+					: await dialog.showMessageBox(prompt);
 			return result.response === 0;
 		},
 		close: closeAfterSave,

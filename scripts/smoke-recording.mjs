@@ -301,17 +301,23 @@ async function verifyRecording() {
 	await expect.poll(async () => (await state()).waiting, { timeout: 15000 }).toBe(true);
 	assert((await hud.evaluate(() => window.electronAPI.getActiveCountdown())).seconds > 0);
 	if (quit) {
-		await app.evaluate(({ BrowserWindow }) =>
-			BrowserWindow.getAllWindows()
-				.find((w) => w.webContents.getURL().includes("windowType=hud-overlay"))
-				.hide(),
-		);
+		await hud.evaluate(() => window.electronAPI.hudOverlayHide());
 		await expect.poll(async () => (await state()).replies.length).toBe(1);
-		await app.evaluate(({ BrowserWindow }) =>
-			BrowserWindow.getAllWindows()
-				.find((w) => w.webContents.getURL().includes("windowType=hud-overlay"))
-				.show(),
-		);
+		const visible = () =>
+			app.evaluate(({ BrowserWindow }) =>
+				BrowserWindow.getAllWindows()
+					.find((w) => w.webContents.getURL().includes("windowType=hud-overlay"))
+					.isVisible(),
+			);
+		await expect.poll(visible).toBe(false);
+		await app.evaluate(({ BrowserWindow }) => {
+			setImmediate(() =>
+				BrowserWindow.getAllWindows()
+					.find((w) => w.webContents.getURL().includes("windowType=hud-overlay"))
+					.show(),
+			);
+		});
+		await expect.poll(visible).toBe(true);
 	} else await hud.reload();
 	await expect(record).toBeVisible({ timeout: 15000 });
 	assert.deepEqual(await hud.evaluate(() => window.electronAPI.getActiveCountdown()), {

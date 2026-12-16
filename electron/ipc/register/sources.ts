@@ -13,6 +13,7 @@ import {
 	setHudRecordingPreparationActive,
 	showOnboardingWindow,
 } from "../../windows";
+import { hideWindow } from "../../windowVisibility";
 import { getSessionCaptureSource, validateCaptureSource } from "../captureSelection";
 import { ALLOW_JSHOW_WINDOW_CAPTURE } from "../constants";
 import {
@@ -783,7 +784,7 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		});
 		setCurrentProjectPath(null);
 		setHudRecordingPreparationActive(false);
-		getHudOverlayWindow()?.hide();
+		hideWindow(getHudOverlayWindow());
 		try {
 			openRecordingEditor();
 			return { success: true };

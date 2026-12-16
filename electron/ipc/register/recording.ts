@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { isAppQuitting, quitSignal } from "../../appLifecycle";
 import { isTrustedRenderer } from "../../trustedRenderer";
+import { watchWindowHide } from "../../windowVisibility";
 import { discardRecordingFiles } from "../recording/discardFiles";
 import { registerCursorHandlers } from "../recording/handlers/cursorHandlers";
 import { registerFfmpegHandlers } from "../recording/handlers/ffmpegHandlers";
@@ -63,12 +64,12 @@ export function registerRecordingHandlers(
 		};
 		owner.on("did-start-navigation", navigation);
 		owner.once("render-process-gone", gone);
-		window?.once("hide", gone);
+		const unwatchHide = watchWindowHide(window, gone);
 		return recovering
 			.finally(() => {
 				owner.removeListener("did-start-navigation", navigation);
 				owner.removeListener("render-process-gone", gone);
-				window?.removeListener("hide", gone);
+				unwatchHide();
 			})
 			.then(reserve);
 	});
