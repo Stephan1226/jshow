@@ -7,6 +7,7 @@ import {
 	type TrimRegion,
 } from "@/components/video-editor/types";
 import { getEffectiveVideoStreamDurationSeconds } from "@/lib/mediaTiming";
+import { renderFrameCount } from "@/shared/renderFrameCount";
 import { decodeVideoStream } from "./streamingDecodePipeline";
 import type { ExportDiagnosticCallbacks } from "./types";
 import { loadVideoDemuxerMetadata } from "./videoDemuxerMetadata";
@@ -283,8 +284,9 @@ export class StreamingVideoDecoder {
 			);
 		}
 		await emitGapsUntil(
-			Math.ceil(
-				this.getEffectiveDuration(undefined, undefined, clipRegions) * targetFrameRate,
+			renderFrameCount(
+				this.getEffectiveDuration(undefined, undefined, clipRegions),
+				targetFrameRate,
 			),
 		);
 	}
@@ -329,8 +331,9 @@ export class StreamingVideoDecoder {
 			startFrame,
 			frameCount,
 		);
-		const totalFrames = Math.ceil(
-			this.getEffectiveDuration(trimRegions, speedRegions, clipRegions) * targetFrameRate,
+		const totalFrames = renderFrameCount(
+			this.getEffectiveDuration(trimRegions, speedRegions, clipRegions),
+			targetFrameRate,
 		);
 		const endFrame = Math.min(totalFrames, startFrame + frameCount);
 		const owner = this;

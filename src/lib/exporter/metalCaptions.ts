@@ -74,6 +74,7 @@ function checkCanvas(ctx: CanvasRenderingContext2D) {
 async function packPixels(ctx: CanvasRenderingContext2D, signal: AbortSignal) {
 	const { width, height } = ctx.canvas;
 	const rows = Math.max(1, Math.floor((2 * 1024 * 1024) / (4 * width)));
+	const yieldIfBusy = cooperativeYield(signal);
 	let y = 0;
 	const pixels = new ReadableStream<Uint8Array<ArrayBuffer>>({
 		start(controller) {
@@ -82,8 +83,10 @@ async function packPixels(ctx: CanvasRenderingContext2D, signal: AbortSignal) {
 			header.setUint32(4, height);
 			controller.enqueue(new Uint8Array(header.buffer));
 		},
-		pull(controller) {
-			signal.throwIfAborted();
+		async pull(controller) {
+			// Stream promises can drain as microtasks. Let cancel clicks run
+			// between strips even during a very compressible, nearly empty atlas.
+			await yieldIfBusy();
 			const count = Math.min(rows, height - y);
 			const { data } = ctx.getImageData(0, y, width, count);
 			checkCanvas(ctx);
@@ -143,15 +146,18 @@ export async function buildMetalCaptions(
 	if (!settings?.enabled || !config.autoCaptions?.length) return;
 	if (!Number.isSafeInteger(totalFrames) || totalFrames < 1 || totalFrames > CAPTION_FRAME_LIMIT)
 		throw new CaptionAtlasLimit();
+	// Keep a speculative native attempt bounded on very large saved projects.
+	// A fallback can still render the original track without building an atlas.
+	if (config.autoCaptions.length > 12000) throw new CaptionAtlasLimit();
 	const fontFamily = await ensureCaptionRasterFont(config, signal);
 	signal.throwIfAborted();
 	const canvas = document.createElement("canvas");
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
 	if (!ctx) throw new Error("Cannot create caption canvas");
 	try {
+		const yieldIfBusy = cooperativeYield(signal);
 		const sample = prepareCaptionRaster(config, ctx, { fontFamily });
 		const toSource = sourceClock(segments ?? []);
-		const yieldIfBusy = cooperativeYield(signal);
 		const tiles = new Map<string, Tile>();
 		const spans: MetalCaptionSpan[] = [];
 		let area = 0;

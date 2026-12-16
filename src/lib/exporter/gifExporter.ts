@@ -1,3 +1,4 @@
+import { renderFrameCount } from "@/shared/renderFrameCount";
 import {
 	buildGifFrameRendererConfig,
 	type GifExporterConfig,
@@ -89,12 +90,13 @@ export class GifExporter {
 				checkAbort();
 				const videoInfo = await decoder.loadMetadata(this.config.videoUrl);
 				checkAbort();
-				const totalFrames = Math.ceil(
+				const totalFrames = renderFrameCount(
 					decoder.getEffectiveDuration(
 						this.config.trimRegions,
 						this.config.speedRegions,
 						this.config.clipRegions,
-					) * this.config.frameRate,
+					),
+					this.config.frameRate,
 				);
 				if (totalFrames <= 0) throw new Error("No frames available to estimate");
 				const sampleLimit = Math.min(totalFrames, 60);
@@ -207,7 +209,7 @@ export class GifExporter {
 				this.config.speedRegions,
 				this.config.clipRegions,
 			);
-			const totalFrames = Math.ceil(effectiveDuration * this.config.frameRate);
+			const totalFrames = renderFrameCount(effectiveDuration, this.config.frameRate);
 
 			// Calculate frame delay in milliseconds (gif.js uses ms)
 			const frameDelay = Math.round(1000 / this.config.frameRate);

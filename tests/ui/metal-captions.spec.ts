@@ -180,19 +180,43 @@ test("trimmed tracks produce no layer, and cancelling a pixel read stops the job
 			],
 			abort.signal,
 		);
-		let canvas: HTMLCanvasElement | undefined;
+		const large = {
+			...config,
+			autoCaptionSettings: {
+				...config.autoCaptionSettings,
+				fontSize: 72,
+				animationStyle: "none",
+			},
+			autoCaptions: Array.from({ length: 120 }, (_, i) => ({
+				id: "dense" + i,
+				text: "취소 동작 확인 " + i,
+				startMs: Math.floor((i * 1000) / 30),
+				endMs: Math.floor(((i + 1) * 1000) / 30),
+				exactTiming: true,
+			})),
+		};
+		let canvas: HTMLCanvasElement | undefined,
+			area = 0,
+			read = 0;
 		const original = CanvasRenderingContext2D.prototype.getImageData;
 		CanvasRenderingContext2D.prototype.getImageData = function (x, y, w, h) {
-			canvas = this.canvas;
-			abort.abort();
+			if (!canvas) {
+				canvas = this.canvas;
+				area = canvas.width * canvas.height;
+				// Simulate a real task such as a cancel click, not a synchronous abort.
+				setTimeout(() => abort.abort(), 0);
+			}
+			read += w * h;
 			return original.call(this, x, y, w, h);
 		};
 		try {
-			await buildMetalCaptions(config, 30, undefined, abort.signal);
+			await buildMetalCaptions(large, 120, undefined, abort.signal);
 			throw new Error("Ignored cancellation");
 		} catch (error) {
 			return {
 				noLayer: empty === undefined,
+				area,
+				read,
 				name: (error as Error).name,
 				width: canvas?.width,
 				height: canvas?.height,
@@ -201,5 +225,8 @@ test("trimmed tracks produce no layer, and cancelling a pixel read stops the job
 			CanvasRenderingContext2D.prototype.getImageData = original;
 		}
 	});
-	expect(result).toEqual({ noLayer: true, name: "AbortError", width: 1, height: 1 });
+	console.log("Cancelled a running atlas read", result);
+	expect(result).toMatchObject({ noLayer: true, name: "AbortError", width: 1, height: 1 });
+	expect(result.area).toBeGreaterThan(12 * 1024 * 1024);
+	expect(result.read).toBeLessThan(result.area);
 });

@@ -6,6 +6,7 @@ import {
 	sortClipRegions,
 	type TrimRegion,
 } from "@/components/video-editor/types";
+import { renderFrameCount } from "@/shared/renderFrameCount";
 
 export interface VideoSegment {
 	startSec: number;
@@ -89,8 +90,9 @@ export function segmentFrameCount(segment: VideoSegment, fps: number): number {
 	if (segment.outputFrameStart !== undefined && segment.outputFrameEnd !== undefined)
 		return segment.outputFrameEnd - segment.outputFrameStart;
 	return segment.outputStartSec !== undefined && segment.outputEndSec !== undefined
-		? Math.ceil(segment.outputEndSec * fps) - Math.ceil(segment.outputStartSec * fps)
-		: Math.ceil(((segment.endSec - segment.startSec) / segment.speed) * fps);
+		? renderFrameCount(segment.outputEndSec, fps) -
+				renderFrameCount(segment.outputStartSec, fps)
+		: renderFrameCount((segment.endSec - segment.startSec) / segment.speed, fps);
 }
 
 export function segmentSourceTime(segment: VideoSegment, index: number, fps: number): number {
@@ -99,8 +101,9 @@ export function segmentSourceTime(segment: VideoSegment, index: number, fps: num
 	const outputOffset =
 		segment.outputStartSec === undefined
 			? index / fps
-			: (Math.ceil(segment.outputStartSec * fps) + index) / fps - segment.outputStartSec;
-	return segment.startSec + outputOffset * segment.speed;
+			: (renderFrameCount(segment.outputStartSec, fps) + index) / fps -
+				segment.outputStartSec;
+	return segment.startSec + Math.max(0, outputOffset) * segment.speed;
 }
 
 /** Slice without changing source timestamps or the original export's rounding at cuts. */
@@ -118,7 +121,7 @@ export function sliceVideoSegmentsToFrameWindow(
 		const segmentStart =
 			segment.outputStartSec === undefined
 				? nextFrame
-				: Math.ceil(segment.outputStartSec * fps);
+				: renderFrameCount(segment.outputStartSec, fps);
 		nextFrame = segmentStart + count;
 		const first = Math.max(startFrame, segmentStart);
 		const end = Math.min(windowEnd, nextFrame);

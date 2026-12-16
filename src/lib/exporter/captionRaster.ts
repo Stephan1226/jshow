@@ -126,7 +126,9 @@ export function prepareCaptionRaster(
 	}
 	const metrics = { baseline: measureCtx.measureText("Hg"), widths };
 	return (timeMs: number) => {
-		const layout = sample(timeMs);
+		// The decoder computes in seconds, the native planner in milliseconds.
+		// Compare cue and word boundaries on the WebCodecs microsecond grid.
+		const layout = sample(Math.round(timeMs * 1000) / 1000);
 		if (!layout) {
 			return null;
 		}

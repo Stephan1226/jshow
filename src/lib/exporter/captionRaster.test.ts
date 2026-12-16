@@ -82,3 +82,31 @@ describe("caption raster preparation", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 });
+
+it.each([
+	[1.5 * (9 / 30) * 1000, 450],
+	[(0.021 + 1) * 1000, 1021],
+	[300 + ((10 * 1000) / 30 - 282) * 3, 454],
+	[(2.3 + (33 / 30 - 0.8)) * 1000, 2600],
+])("resolves a clock value of %s on the %s ms cue boundary", (clock, boundary) => {
+	const ctx = { measureText: () => ({ width: 10 }) } as unknown as CanvasRenderingContext2D;
+	const sample = prepareCaptionRaster(
+		{
+			...config,
+			autoCaptions: [
+				{ id: "first", text: "before", startMs: 0, endMs: boundary, exactTiming: true },
+				{
+					id: "second",
+					text: "after",
+					startMs: boundary,
+					endMs: boundary + 46,
+					exactTiming: true,
+				},
+			],
+		},
+		ctx,
+	);
+	expect(sample(clock)?.layout.cue.id).toBe("second");
+	expect(sample(clock - 0.001)?.layout.cue.id).toBe("first");
+	expect(sample(clock + 46)).toBeNull();
+});

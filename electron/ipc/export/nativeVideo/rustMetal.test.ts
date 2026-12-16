@@ -160,6 +160,33 @@ describe("Metal caption IPC", () => {
 		expect(json).not.toMatch(/packed|captionLayer|\/private|42,73,27/);
 		expect(JSON.parse(encodeRenderPlan(options))).not.toHaveProperty("captionTrack");
 	});
+	it("copies only numeric geometry, even for extra fields or malformed spans", () => {
+		const track = captionLayer.track,
+			span = track.spans[0];
+		const extras = { privateText: "private transcript", path: "/private/title.srt" };
+		const supplied = { ...track, ...extras, spans: [{ ...span, ...extras }] };
+		const json = encodeRenderPlan({
+			...options,
+			captionLayer: { ...captionLayer, track: supplied },
+		});
+		expect(JSON.parse(json).captionTrack).toEqual(track);
+		expect(json).not.toContain("private");
+		for (const bad of [
+			{ rect: [0, 0, 9, 1] },
+			{ rect: [0, 0, 4, 4, 4] },
+			{ opacity: NaN },
+			{ centerX: extras },
+			{ firstFrame: 1.5 },
+			{ endFrame: 32 },
+			{ scale: 0 },
+			{ centerY: 1e6 },
+		]) {
+			const altered = { ...track, spans: [{ ...span, ...bad }] } as typeof track;
+			expect(() =>
+				encodeRenderPlan({ ...options, captionLayer: { ...captionLayer, track: altered } }),
+			).toThrow(/Invalid caption span/);
+		}
+	});
 	it("rejects empty, malformed and oversized layers before spawning a helper", () => {
 		for (const broken of [
 			{ packed: new ArrayBuffer(0) },

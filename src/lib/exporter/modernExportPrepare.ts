@@ -205,9 +205,7 @@ export async function prepareExportAttempt(
 			const nativeAudioPlan = hooks.buildNativeAudioPlan(nativeVideoInfo);
 			const effectiveDuration = hooks.getNativeStaticLayoutEffectiveDuration(nativeVideoInfo);
 			session.effectiveDurationSec = effectiveDuration;
-			const totalFrames = metalEnabled()
-				? renderFrameCount(effectiveDuration, session.config.frameRate)
-				: Math.ceil(effectiveDuration * session.config.frameRate);
+			const totalFrames = renderFrameCount(effectiveDuration, session.config.frameRate);
 			const staticLayoutResult = await hooks.tryExportNativeStaticLayout(
 				nativeVideoInfo,
 				nativeAudioPlan,
@@ -254,7 +252,7 @@ export async function prepareExportAttempt(
 		session.config.clipRegions,
 	);
 	session.effectiveDurationSec = effectiveDuration;
-	const totalFrames = Math.ceil(effectiveDuration * session.config.frameRate);
+	const totalFrames = renderFrameCount(effectiveDuration, session.config.frameRate);
 
 	if (shouldTryNativeStaticLayout && !useNativeEncoder && !triedNativeStaticLayoutWithProbe) {
 		const staticLayoutResult = await hooks.tryExportNativeStaticLayout(

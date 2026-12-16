@@ -71,7 +71,7 @@ const editor = {
 	],
 	autoCaptions: cues,
 };
-async function save(settings, autoCaptions = cues) {
+async function save(settings, autoCaptions = cues, overrides = {}) {
 	await writeFile(
 		project,
 		JSON.stringify({
@@ -79,6 +79,7 @@ async function save(settings, autoCaptions = cues) {
 			videoPath: source,
 			editor: {
 				...editor,
+				...overrides,
 				autoCaptionSettings: {
 					enabled: true,
 					maxRows: 2,
@@ -229,9 +230,164 @@ try {
 	const fallback = await render("fallback", "large");
 	for (const i of [0, 15, 59, 60, 100, 119])
 		assert(stats(fallback, i).n > 1000, "Lost captions on fallback at frame " + i);
+	await checkColorAndTime();
 	console.log(
 		"PASS · Korean captions, word timing, trim, speed change, exact gaps, zoom and oversized fallback",
 	);
 } finally {
 	await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+}
+
+// A 22 ms cue at 0.75× speed can only appear on frame 10. An exact cut at
+// 8.3s belongs to the second source range starting on frame 249, not 250.
+async function checkColorAndTime() {
+	const clipRegions = [
+		{ id: "short", startMs: 0, endMs: 296, sourceStartMs: 0, speed: 0.25 },
+		{ id: "slow", startMs: 296, endMs: 8300, sourceStartMs: 100, speed: 0.75 },
+		{ id: "last", startMs: 8300, endMs: 9300, sourceStartMs: 9000, speed: 1 },
+	];
+	const captions = [
+		{ id: "one", text: "한 프레임", startMs: 128, endMs: 150, exactTiming: true },
+		{
+			id: "two",
+			text: "한글 자막",
+			startMs: 1400,
+			endMs: 2600,
+			exactTiming: true,
+			words: [
+				{ text: "한글", startMs: 1400, endMs: 2000 },
+				{ text: "자막", startMs: 2000, endMs: 2600, leadingSpace: true },
+			],
+		},
+		{ id: "three", text: "새 장면", startMs: 9000, endMs: 9300, exactTiming: true },
+	];
+	await save(
+		{
+			style: "tiktok",
+			animationStyle: "none",
+			fontSize: 72,
+			horizontalPosition: 50,
+			bottomOffset: 10,
+			backgroundOpacity: 0.55,
+		},
+		captions,
+		{ clipRegions, zoomRegions: [], showCursor: true },
+	);
+	await writeFile(
+		source + ".cursor.json",
+		JSON.stringify({
+			version: 1,
+			samples: Array.from({ length: 501 }, (_, i) => ({
+				timeMs: i * 20,
+				cx: 0.5,
+				cy: 0.86,
+				cursorType: "arrow",
+				cursorVisible: i >= 60 && i <= 131,
+				interactionType: "move",
+			})),
+		}),
+	);
+	const sampleFrames = [9, 10, 11, 75, 90, 110, 248, 249, 250, 258, 259];
+	const fixture = { dir, project, source, sampleFrames, frames: 279 };
+	for (const [transfer, tag] of [
+		["srgb", 13],
+		["bt709", 1],
+	]) {
+		convert(
+			"-y",
+			"-f",
+			"lavfi",
+			"-i",
+			"color=0x225e8c:s=1280x720:r=30:d=10",
+			"-vf",
+			"drawbox=color=0x296bcf:t=fill:enable='gte(t,9)'",
+			"-c:v",
+			"libx264",
+			"-crf",
+			"12",
+			"-preset",
+			"ultrafast",
+			"-bsf:v",
+			"h264_metadata=colour_primaries=1:transfer_characteristics=" +
+				tag +
+				":matrix_coefficients=1",
+			source,
+		);
+		let baseline;
+		for (const mode of ["stream", "metal"]) {
+			const rendered = await renderFixture(fixture, mode, transfer);
+			const data = sampleFrames.map((index, j) => {
+				let bright = 0,
+					shaded = 0,
+					gold = 0,
+					x = 0,
+					rSum = 0,
+					gSum = 0,
+					bSum = 0;
+				const image = rendered.subarray(j * 3 * size, (j + 1) * 3 * size);
+				for (let i = 0; i < size; i++) {
+					const r = image[i * 3],
+						g = image[i * 3 + 1],
+						b = image[i * 3 + 2];
+					if (r > 155 && g > 155 && b > 155) bright++;
+					if (b < image[2] - 35 && r < image[0]) shaded++;
+					if (r > 155 && g > 130 && b < 105 && r - b > 75) {
+						gold++;
+						x += i % 640;
+						rSum += r;
+						gSum += g;
+						bSum += b;
+					}
+				}
+				return {
+					index,
+					background: image[2],
+					bright,
+					shaded,
+					gold,
+					x: x / gold,
+					rgb: [rSum / gold, gSum / gold, bSum / gold].map(Math.round),
+				};
+			});
+			const byFrame = new Map(data.map((row) => [row.index, row]));
+			for (const i of [9, 11, 248, 258, 259]) {
+				const row = byFrame.get(i);
+				assert(row.bright < 10 && row.shaded < 10, "Incorrect caption at " + i);
+			}
+			for (const i of [10, 249, 250]) {
+				const row = byFrame.get(i);
+				assert(row.bright > 200 && row.shaded > 2000, "Missing caption at " + i);
+			}
+			assert(
+				byFrame.get(249).background > byFrame.get(248).background + 35,
+				"The source changed on the wrong frame",
+			);
+			const highlights = [byFrame.get(75), byFrame.get(90)];
+			assert(highlights[0].x < 310 && highlights[1].x > 330, "Emphasis did not move");
+			assert(
+				byFrame.get(110).gold === 0 && byFrame.get(110).bright > 15,
+				"Expected only the cursor",
+			);
+			for (const [i, row] of highlights.entries()) {
+				assert(row.shaded > 2000 && row.gold > 500, "Expected gold over translucent blue");
+				assert(
+					row.rgb[0] > 220 && row.rgb[1] > 195 && row.rgb[2] < 38,
+					"Unexpected highlight color",
+				);
+				if (baseline) {
+					assert(Math.abs(row.x - baseline[i].x) < 1.5);
+					assert(Math.abs(row.gold / baseline[i].gold - 1) < 0.1);
+					for (let ch = 0; ch < 3; ch++)
+						assert(Math.abs(row.rgb[ch] - baseline[i].rgb[ch]) <= 8);
+				}
+			}
+			baseline = highlights;
+			console.log(
+				transfer,
+				mode,
+				"frame 10, cut at 249 and highlighted words",
+				highlights.map((h) => [h.x, ...h.rgb]),
+			);
+		}
+	}
 }

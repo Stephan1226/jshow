@@ -119,3 +119,15 @@ describe("sample frame windows", () => {
 		}
 	});
 });
+
+it("starts the new clip at frame 249 for the exact 8.3 second cut at 30 fps", () => {
+	const [segments] = buildClipDecodeRuns([
+		{ id: "a", startMs: 0, endMs: 8300, sourceStartMs: 0, speed: 1 },
+		{ id: "b", startMs: 8300, endMs: 9300, sourceStartMs: 9000, speed: 1 },
+	]);
+	expect(segments.map((s) => segmentFrameCount(s, 30))).toEqual([249, 30]);
+	expect(segmentSourceTime(segments[1], 0, 30)).toBe(9);
+	const samples = sliceVideoSegmentsToFrameWindow(segments, 30, 248, 2);
+	expect(samples.map((s) => s.outputFrameStart)).toEqual([248, 249]);
+	expect(samples[1].startSec).toBe(9);
+});
