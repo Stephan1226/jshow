@@ -583,6 +583,10 @@ test("playback controls fit and zoom the timeline in compact windows", async ({ 
 	const clip = page.locator('[data-variant="clip"]');
 	await expect(clip).toBeVisible({ timeout: 20000 });
 	const clipWidth = async () => (await clip.boundingBox())!.width;
+	// The clip reacts to the last 1000 → 800 resize on a separate observer
+	// tick. At zero zoom the entire clip must fit before we use it as a baseline.
+	const rulerWidth = (await page.getByTestId("timeline-ruler").boundingBox())!.width;
+	await expect.poll(clipWidth).toBeCloseTo(rulerWidth, 0);
 	const initialWidth = await clipWidth();
 	const thumbMarker = zoom.locator(".editor-timeline-zoom-thumb");
 	const fillColor = await zoom
