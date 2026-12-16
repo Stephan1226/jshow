@@ -89,27 +89,50 @@ it("restores a legacy webcam with its exact time offset and source kind", async 
 	});
 });
 
-it("bounds session metadata reads and retains the default camera fallback", async () => {
+it("limits optional checks while preserving custom metadata on normal opens", async () => {
 	const manifest = getRecordingSessionManifestPath(videoPath);
+	const webcamPath = path.join(directory, "second camera.mp4");
+	await fs.writeFile(webcamPath, "");
 	await fs.writeFile(
 		manifest,
-		JSON.stringify({ version: 2, webcamFileName: null, padding: "x".repeat(65536) }),
+		JSON.stringify({
+			version: 2,
+			webcamFileName: path.basename(webcamPath),
+			timeOffsetMs: 80,
+			padding: "x".repeat(65536),
+		}),
 	);
-	const auto = path.join(directory, "recording-1-webcam.mp4");
-	await fs.writeFile(auto, "");
-	await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({ webcamPath: auto });
+	await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({
+		webcamPath,
+		timeOffsetMs: 80,
+	});
 	await expect(resolveRecordingSession(videoPath, new AbortController().signal)).rejects.toThrow(
 		"Invalid session metadata",
 	);
 });
-it.skipIf(process.platform === "win32")("does not follow session metadata symlinks", async () => {
-	const target = path.join(directory, "external.json");
-	await fs.writeFile(target, JSON.stringify({ version: 2, captureSourceKind: "screen" }));
-	await fs.symlink(target, getRecordingSessionManifestPath(videoPath));
-	await expect(resolveRecordingSession(videoPath)).resolves.not.toHaveProperty(
-		"captureSourceKind",
-	);
-	await expect(resolveRecordingSession(videoPath, new AbortController().signal)).rejects.toThrow(
-		"Invalid session metadata",
-	);
-});
+it.skipIf(process.platform === "win32")(
+	"only follows legacy metadata links on explicit project reads",
+	async () => {
+		const target = path.join(directory, "external.json");
+		const webcamPath = path.join(directory, "custom camera.mp4");
+		await fs.writeFile(webcamPath, "");
+		await fs.writeFile(
+			target,
+			JSON.stringify({
+				version: 2,
+				captureSourceKind: "screen",
+				webcamFileName: path.basename(webcamPath),
+				timeOffsetMs: -105,
+			}),
+		);
+		await fs.symlink(target, getRecordingSessionManifestPath(videoPath));
+		await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({
+			captureSourceKind: "screen",
+			webcamPath,
+			timeOffsetMs: -105,
+		});
+		await expect(
+			resolveRecordingSession(videoPath, new AbortController().signal),
+		).rejects.toThrow("Invalid session metadata");
+	},
+);

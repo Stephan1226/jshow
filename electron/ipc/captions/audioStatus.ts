@@ -1,12 +1,12 @@
 import path from "node:path";
 import type { CaptionAudioStatus } from "../../../src/shared/captionModels";
 import { probePreviewFile } from "../../mediaPreviewProbe";
-import { resolveApprovedLocalMediaPath } from "../project/manager";
+import { resolveInspectableMediaPath } from "../project/manager";
 import { resolveCaptionAudioCandidates } from "./generate";
 
 async function probe(file: string, signal: AbortSignal): Promise<CaptionAudioStatus> {
 	signal.throwIfAborted();
-	const approved = await resolveApprovedLocalMediaPath(file);
+	const approved = await resolveInspectableMediaPath(file, signal);
 	// Aliases can have different sidecars at their original and resolved
 	// locations. Defer to the established decoder, without inspecting either.
 	if (!approved || file !== approved || signal.aborted) return "unknown";
@@ -32,21 +32,24 @@ async function inspect(videoPath: string, signal: AbortSignal): Promise<CaptionA
 	return "missing";
 }
 
+export function captionRecordingPath(input: unknown, paths = path) {
+	if (typeof input !== "string" || !paths.isAbsolute(input) || /^[\\/]{2}/.test(input))
+		return null;
+	// file: URL decoding in the renderer uses forward slashes on Windows.
+	const file = paths.sep === "\\" ? input.replace(/\//g, "\\") : input;
+	return paths.normalize(file) === file ? file : null;
+}
+
 /** This check is optional. Enforce one deadline including path approval,
  * binary discovery, FFprobe and linked recording lookup. */
 export async function captionAudioStatus(input: unknown): Promise<CaptionAudioStatus> {
-	if (
-		typeof input !== "string" ||
-		!path.isAbsolute(input) ||
-		/^[\\/]{2}/.test(input) ||
-		path.normalize(input) !== input
-	)
-		return "unknown";
+	const video = captionRecordingPath(input);
+	if (!video) return "unknown";
 	const controller = new AbortController();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
 		return await Promise.race([
-			inspect(input, controller.signal),
+			inspect(video, controller.signal),
 			new Promise<"unknown">((resolve) => {
 				timer = setTimeout(() => {
 					resolve("unknown");

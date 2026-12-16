@@ -67,13 +67,30 @@ export function isPathInsideDirectory(candidatePath: string, directoryPath: stri
 	);
 }
 
+function allowedReadLocation(file: string) {
+	const roots = [RECORDINGS_DIR, USER_DATA_PATH, getAssetRootPath(), app.getPath("temp")];
+	return (
+		approvedLocalReadPaths.has(file) || roots.some((root) => isPathInsideDirectory(file, root))
+	);
+}
+
+// Optional inspection must not block Electron's main thread, approve new
+// aliases or change which files the media server can serve.
+export async function resolveInspectableMediaPath(file: string, signal: AbortSignal) {
+	const normalized = normalizePath(file);
+	if (
+		signal.aborted ||
+		!isSupportedLocalMediaPath(normalized) ||
+		!allowedReadLocation(normalized)
+	)
+		return null;
+	const entry = await fs.lstat(normalized).catch(() => null);
+	if (signal.aborted || !entry?.isFile()) return null;
+	const canonical = await fs.realpath(normalized).catch(() => null);
+	return !signal.aborted && canonical === normalized ? canonical : null;
+}
+
 export function isAllowedLocalReadPath(candidatePath: string) {
-	const allowedPrefixes = [
-		RECORDINGS_DIR,
-		USER_DATA_PATH,
-		getAssetRootPath(),
-		app.getPath("temp"),
-	];
 	const normalizedCandidatePath = normalizePath(candidatePath);
 
 	// Canonicalize so a symlink placed under an allowed prefix can't smuggle in a
@@ -95,20 +112,10 @@ export function isAllowedLocalReadPath(candidatePath: string) {
 	// allowed prefix that points outside the allowlist is rejected. Previously
 	// this returned true for any existing file, which made the allowlist a no-op
 	// for read-local-file and the local media URL handler.
-	const lexicalAllowed =
-		allowedPrefixes.some((prefix) => isPathInsideDirectory(normalizedCandidatePath, prefix)) ||
-		approvedLocalReadPaths.has(normalizedCandidatePath);
-	if (!lexicalAllowed) {
-		return false;
-	}
-
-	if (canonicalCandidatePath === normalizedCandidatePath) {
-		return true;
-	}
-
 	return (
-		allowedPrefixes.some((prefix) => isPathInsideDirectory(canonicalCandidatePath, prefix)) ||
-		approvedLocalReadPaths.has(canonicalCandidatePath)
+		allowedReadLocation(normalizedCandidatePath) &&
+		(canonicalCandidatePath === normalizedCandidatePath ||
+			allowedReadLocation(canonicalCandidatePath))
 	);
 }
 

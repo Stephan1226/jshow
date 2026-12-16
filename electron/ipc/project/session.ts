@@ -47,11 +47,14 @@ export async function persistRecordingSessionManifest(
 	await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2), "utf-8");
 }
 
-// Manifests are small JSON records containing names and timing. Bound
-// reads even if the file grows between stat and read. Do not open pipes,
-// devices or symlinks found next to an imported recording.
+// Ordinary opening retains existing projects' linked or extended
+// manifests. Optional inspection only accepts small adjacent regular files.
 async function readManifest(file: string, signal?: AbortSignal) {
-	signal?.throwIfAborted();
+	if (!signal) {
+		if (!(await fs.stat(file)).isFile()) throw new Error("Invalid session metadata");
+		return fs.readFile(file, "utf-8");
+	}
+	signal.throwIfAborted();
 	const max = 64 * 1024;
 	const expected = await fs.lstat(file);
 	if (!expected.isFile() || expected.size > max) throw new Error("Invalid session metadata");

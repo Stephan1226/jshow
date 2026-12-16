@@ -1,4 +1,6 @@
+import path from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
+import { captionRecordingPath } from "../captions/audioStatus";
 
 const state = vi.hoisted(() => ({
 	trusted: vi.fn(),
@@ -53,7 +55,7 @@ vi.mock("../project/manager", () => ({
 	hasProjectFileExtension: vi.fn(),
 	loadProjectFromPath: vi.fn(),
 	rememberApprovedLocalReadPath: state.approveSelected,
-	resolveApprovedLocalMediaPath: state.resolve,
+	resolveInspectableMediaPath: state.resolve,
 }));
 vi.mock("../state", () => ({ setCurrentProjectPath: state.setProjectPath }));
 vi.mock("../utils", () => ({
@@ -256,7 +258,7 @@ it("only rules out silent webcams that can be inspected with permission", async 
 		{ path: "/camera.mp4", label: "linked webcam recording" },
 	]);
 	expect(await check({}, "/movie.mp4")).toBe("missing");
-	expect(state.resolve).toHaveBeenLastCalledWith("/camera.mp4");
+	expect(state.resolve).toHaveBeenLastCalledWith("/camera.mp4", expect.any(AbortSignal));
 	state.probe
 		.mockResolvedValueOnce({ status: "parsed" })
 		.mockResolvedValueOnce({ status: "parsed", audioCodec: "aac" });
@@ -264,4 +266,17 @@ it("only rules out silent webcams that can be inspected with permission", async 
 	state.resolve.mockResolvedValueOnce("/movie.mp4").mockResolvedValueOnce(null);
 	expect(await check({}, "/movie.mp4")).toBe("unknown");
 	expect(state.probe).toHaveBeenCalledTimes(5);
+});
+
+it("accepts decoded Windows file URLs without probing shares or parent segments", () => {
+	expect(captionRecordingPath("C:/Videos/한글.mp4", path.win32)).toBe(
+		String.raw`C:\Videos\한글.mp4`,
+	);
+	for (const value of [
+		"//host/share/file.mp4",
+		String.raw`\\host\share\file.mp4`,
+		"C:/app/../file.mp4",
+		"D:relative.mp4",
+	])
+		expect(captionRecordingPath(value, path.win32)).toBeNull();
 });
