@@ -261,5 +261,7 @@
 	"checkOnLaunch": "Kiểm tra bản cập nhật khi khởi động",
 	"revealSource": "Xem bản gốc",
 	"revealSourceHint": "Hiển thị video gốc trong thư mục",
-	"revealSourceFailed": "Không thể hiển thị video gốc. Hãy kiểm tra xem tệp đã bị di chuyển hoặc xóa chưa."
+	"revealSourceFailed": "Không thể hiển thị video gốc. Hãy kiểm tra xem tệp đã bị di chuyển hoặc xóa chưa.",
+	"showCombined": "Xem video đã ghép",
+	"originalListMissing": "Không tìm thấy danh sách bản ghi gốc trên thiết bị này. Bạn vẫn có thể tìm video đã ghép."
 }

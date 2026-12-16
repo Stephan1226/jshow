@@ -261,5 +261,7 @@
 	"checkOnLaunch": "Verificar atualizações ao iniciar",
 	"revealSource": "Ver original",
 	"revealSourceHint": "Mostrar o vídeo original na pasta",
-	"revealSourceFailed": "Não foi possível mostrar o vídeo original. Verifique se ele foi movido ou excluído."
+	"revealSourceFailed": "Não foi possível mostrar o vídeo original. Verifique se ele foi movido ou excluído.",
+	"showCombined": "Mostrar vídeo combinado",
+	"originalListMissing": "A lista de gravações originais não está disponível neste dispositivo. Você ainda pode localizar o vídeo combinado."
 }

@@ -508,7 +508,10 @@ test("header breadcrumb fits long names, native chrome and compact windows", asy
 	await page.keyboard.press("Escape");
 	await expect(page.getByRole("button", { name: "Rename project" })).toBeFocused();
 	const original = page.getByRole("button", { name: "Show original", exact: true });
-	await expect(original).toHaveAttribute("title", "Show the original video in its folder");
+	await expect(original.locator("..")).toHaveAttribute(
+		"title",
+		"Show the original video in its folder",
+	);
 	await expect(original).toBeInViewport({ ratio: 1 });
 	await page.locator(".editor-header").screenshot({
 		path: test.info().outputPath("compact-editor-header.png"),

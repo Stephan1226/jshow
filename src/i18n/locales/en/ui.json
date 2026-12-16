@@ -261,5 +261,7 @@
 	"checkOnLaunch": "Check for updates on launch",
 	"revealSource": "Show original",
 	"revealSourceHint": "Show the original video in its folder",
-	"revealSourceFailed": "Couldn’t show the original video. Check whether it was moved or deleted."
+	"revealSourceFailed": "Couldn’t show the original video. Check whether it was moved or deleted.",
+	"showCombined": "Show combined video",
+	"originalListMissing": "The list of original recordings is unavailable on this device. You can still locate the combined video."
 }

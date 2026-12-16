@@ -57,14 +57,14 @@ try {
 		};
 	});
 	const original = page.getByRole("button", { name: "Show original", exact: true });
-	const assertRevealed = async () => {
+	const assertRevealed = async (expected) => {
 		await app.evaluate(() => {
 			globalThis.revealedSource = null;
 		});
 		await original.click();
-		await expect.poll(() => app.evaluate(() => globalThis.revealedSource)).toBe(media);
+		await expect.poll(() => app.evaluate(() => globalThis.revealedSource)).toBe(expected);
 	};
-	await assertRevealed();
+	await assertRevealed(media);
 	assert.equal(
 		await page.evaluate(() => window.electronAPI.getAppSetting("jshow.checkUpdates")),
 		false,
@@ -88,10 +88,12 @@ try {
 	await expect(page.getByRole("grid", { name: "Format" })).toBeVisible();
 	await page.screenshot({ path: ".tmp/desktop-editor.png", animations: "disabled" });
 	await page.keyboard.press("Escape");
+	const second = path.join(profile, "Outside recordings.m4v");
+	await copyFile(media, second);
 	const project = path.join(profile, "Finder-test.jshow");
 	await writeFile(
 		project,
-		JSON.stringify({ version: 2, videoPath: media, editor: { wallpaper: "#145a62" } }),
+		JSON.stringify({ version: 2, videoPath: second, editor: { wallpaper: "#145a62" } }),
 	);
 	await app.evaluate(({ app }, filePath) => {
 		app.emit("open-file", { preventDefault() {} }, filePath);
@@ -106,12 +108,39 @@ try {
 				.evaluateAll((nodes) => nodes.some((node) => node.readyState >= 2)),
 		)
 		.toBe(true);
-	await assertRevealed();
+	await assertRevealed(second);
+	await app.evaluate(({ dialog }, file) => {
+		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+	}, media);
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Import from device…", exact: true }).click();
+	await expect(page.getByText("Video added to timeline", { exact: true }).first()).toBeVisible({
+		timeout: 45000,
+	});
+	const list = page.getByRole("dialog", { name: "Original recordings" });
+	for (const file of [second, media]) {
+		await app.evaluate(() => {
+			globalThis.revealedSource = null;
+		});
+		await original.click();
+		await expect(list).toBeVisible();
+		await list
+			.getByRole("button")
+			.filter({ hasText: path.basename(file) })
+			.click();
+		await expect.poll(() => app.evaluate(() => globalThis.revealedSource)).toBe(file);
+		await expect(list).toHaveCount(0);
+	}
+	await original.click();
+	await list.getByRole("button", { name: "Show combined video", exact: true }).click();
+	await expect
+		.poll(() => app.evaluate(() => globalThis.revealedSource))
+		.toContain(".jshow-media");
 	assert.deepEqual(failures, []);
 	console.log(
 		"PASS · Electron " +
 			runtime.version +
-			" revealed the original video before and after opening a Finder document and verified local export controls",
+			" verified export controls, Finder project switching, M4V playback and both originals of an imported sequence",
 	);
 } catch (error) {
 	for (const page of app?.windows() ?? []) {

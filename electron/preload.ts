@@ -1138,8 +1138,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	revealInFolder: (filePath: string) => {
 		return ipcRenderer.invoke("reveal-in-folder", filePath);
 	},
-	revealSourceRecording: (filePath: string) =>
-		ipcRenderer.invoke("reveal-source-recording", filePath),
+	revealSourceRecording: (filePath: string, choice?: number | "combined") =>
+		ipcRenderer.invoke("reveal-source-recording", filePath, choice),
 	openRecordingsFolder: () => {
 		return ipcRenderer.invoke("open-recordings-folder");
 	},

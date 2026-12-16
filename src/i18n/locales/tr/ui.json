@@ -261,5 +261,7 @@
 	"checkOnLaunch": "Başlangıçta güncellemeleri denetle",
 	"revealSource": "Orijinali göster",
 	"revealSourceHint": "Orijinal videoyu klasöründe göster",
-	"revealSourceFailed": "Orijinal video gösterilemedi. Dosyanın taşınıp taşınmadığını veya silinip silinmediğini kontrol edin."
+	"revealSourceFailed": "Orijinal video gösterilemedi. Dosyanın taşınıp taşınmadığını veya silinip silinmediğini kontrol edin.",
+	"showCombined": "Birleştirilmiş videoyu göster",
+	"originalListMissing": "Orijinal kayıt listesi bu cihazda yok. Birleştirilmiş videoyu bulabilirsiniz."
 }

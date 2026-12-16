@@ -103,3 +103,35 @@ test("a plain HTTP URL does not become a Finder path", async ({ page }) => {
 	await expect(page.getByRole("navigation", { name: "Editor tools" })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Show original", exact: true })).toHaveCount(0);
 });
+
+test("an older composite offers its combined video without claiming it is the original", async ({
+	page,
+}) => {
+	await installDesktopBridge(page);
+	await installDesktopBridgeOverrides(page, () => {
+		const path = "/recordings/.recordly-media/00000000-0000-0000-0000-000000000000.mp4";
+		window.electronAPI.getCurrentVideoPath = async () => ({ success: true, path });
+		window.electronAPI.getLocalMediaUrl = async () => ({
+			success: true,
+			url: location.origin + "/tests/ui/fixtures/preview.mp4",
+		});
+		window.electronAPI.revealSourceRecording = async (file, choice) => {
+			if (choice === "combined") {
+				document.documentElement.dataset.revealedComposite = String(file === path);
+				return { success: true };
+			}
+			return { success: true, originals: [] };
+		};
+	});
+	await page.goto("/?windowType=editor");
+	const original = page.getByRole("button", { name: "Show original", exact: true });
+	await original.press("Enter");
+	const dialog = page.getByRole("dialog", { name: "Original recordings" });
+	await expect(dialog.getByText(/list of original recordings is unavailable/)).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(dialog).toHaveCount(0);
+	await expect(original).toBeFocused();
+	await original.click();
+	await dialog.getByRole("button", { name: "Show combined video", exact: true }).click();
+	await expect(page.locator("html")).toHaveAttribute("data-revealed-composite", "true");
+});

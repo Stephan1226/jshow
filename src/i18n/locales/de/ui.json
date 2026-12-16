@@ -261,5 +261,7 @@
 	"checkOnLaunch": "Beim Start nach Updates suchen",
 	"revealSource": "Original zeigen",
 	"revealSourceHint": "Originalvideo im Ordner anzeigen",
-	"revealSourceFailed": "Das Originalvideo kann nicht angezeigt werden. Prüfe, ob es verschoben oder gelöscht wurde."
+	"revealSourceFailed": "Das Originalvideo kann nicht angezeigt werden. Prüfe, ob es verschoben oder gelöscht wurde.",
+	"showCombined": "Zusammengefügtes Video zeigen",
+	"originalListMissing": "Die Liste der Originalaufnahmen ist auf diesem Gerät nicht verfügbar. Du kannst das zusammengefügte Video weiterhin anzeigen."
 }

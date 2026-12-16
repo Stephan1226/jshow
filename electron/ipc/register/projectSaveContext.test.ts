@@ -196,40 +196,6 @@ it("preserves a reopened original path while an older named save completes", asy
 	expect(currentProjectPath).toBe(projectAPath);
 });
 
-it("reveals the approved video at its canonical path, never the project or an alias", async () => {
-	const canonical = path.resolve("/raw/녹화 12 #2.mp4");
-	mocks.resolveMedia.mockResolvedValueOnce(canonical);
-	const result = await handlers.get("reveal-source-recording")!(
-		event,
-		path.resolve("/media/alias.mov"),
-	);
-	expect(result).toEqual({ success: true });
-	expect(mocks.reveal).toHaveBeenCalledWith(canonical);
-});
-
-it("does not reveal missing, unapproved, remote, relative, or non-video files", async () => {
-	const reveal = handlers.get("reveal-source-recording")!;
-	for (const input of [undefined, {}, "https://example.test/url", "relative.mp4"]) {
-		expect(await reveal(event, input)).toEqual({ success: false });
-	}
-	expect(mocks.resolveMedia).not.toHaveBeenCalled();
-	for (const target of [null, projectAPath, path.resolve("/tmp/image.png")]) {
-		mocks.resolveMedia.mockResolvedValueOnce(target);
-		expect(await reveal(event, path.resolve("/tmp/alias.mp4"))).toEqual({ success: false });
-	}
-	expect(mocks.reveal).not.toHaveBeenCalled();
-});
-
-it("reports shell failures without substituting an unrelated recordings folder", async () => {
-	mocks.resolveMedia.mockResolvedValueOnce(path.resolve("/raw/video.mp4"));
-	mocks.reveal.mockImplementationOnce(() => {
-		throw new Error("failed");
-	});
-	expect(
-		await handlers.get("reveal-source-recording")!(event, path.resolve("/raw/video.mp4")),
-	).toEqual({ success: false });
-});
-
 it.each([
 	"rename",
 	"copy",

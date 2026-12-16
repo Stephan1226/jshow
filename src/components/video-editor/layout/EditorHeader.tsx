@@ -2,9 +2,7 @@ import { Separator } from "@heroui/react";
 import { type FormEvent, type RefObject, useId, useLayoutEffect, useRef } from "react";
 import { useFocusRing } from "react-aria";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
-import { fromFileUrl } from "../projectMediaPaths";
-import { FolderOpen, House, ArrowCounterClockwise as Undo2 } from "@/components/ui/icons";
+import { House, ArrowCounterClockwise as Undo2 } from "@/components/ui/icons";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import type { useI18n } from "@/contexts/I18nContext";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
@@ -12,10 +10,12 @@ import type { useExportDimensions } from "../export/useExportDimensions";
 import type { useExportSession } from "../export/useExportSession";
 import type { useExportSettings } from "../export/useExportSettings";
 import type { useExportStatusViewModel } from "../export/useExportStatusViewModel";
+import { fromFileUrl } from "../projectMediaPaths";
 import type { useProjectState } from "../state/useProjectState";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { AppFrameHeader } from "./AppFrameHeader";
 import { EditorExportMenu } from "./EditorExportMenu";
+import { RevealSourceButton } from "./RevealSourceButton";
 
 type Props = {
 	t: ReturnType<typeof useI18n>["t"];
@@ -101,14 +101,6 @@ export function EditorHeader(props: Props) {
 	}, [isEditingProjectName]);
 	const source = fromFileUrl(project.videoSourcePath || project.videoPath || "");
 	const canReveal = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(source);
-	const revealSource = async () => {
-		try {
-			if ((await window.electronAPI.revealSourceRecording(source)).success) return;
-		} catch {
-			// The recorded file may have moved or its volume may be offline.
-		}
-		toast.error(uiText("ui.revealSourceFailed"));
-	};
 	const recordingUnavailable =
 		exportSession.isExporting ||
 		exportSession.isOptimizingGif ||
@@ -202,21 +194,7 @@ export function EditorHeader(props: Props) {
 			<div className="editor-header-end sliding-highlight-group flex min-w-0 items-center justify-self-end gap-3">
 				<SlidingHighlight items=".button--ghost" />
 				<div className="flex items-center gap-1">
-					{canReveal && (
-						<Button
-							type="button"
-							variant="ghost"
-							className="editor-header-icon-button inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 px-2.5"
-							title={uiText("ui.revealSourceHint")}
-							aria-label={uiText("ui.revealSource")}
-							onClick={() => void revealSource()}
-						>
-							<FolderOpen className="size-4" aria-hidden="true" />
-							<span className="editor-header-button-label">
-								{uiText("ui.revealSource")}
-							</span>
-						</Button>
-					)}
+					{canReveal && <RevealSourceButton key={source} source={source} />}
 					<Button
 						type="button"
 						variant="ghost"

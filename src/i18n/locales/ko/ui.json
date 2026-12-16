@@ -59,7 +59,7 @@
 	"importFromClips": "클립에서 가져오기",
 	"importFromDevice": "기기에서 가져오기…",
 	"libraryNavigation": "라이브러리 탐색",
-	"originalRecordings": "원본 녹화",
+	"originalRecordings": "원본 녹화 파일",
 	"folders": "폴더",
 	"newFolder": "새 폴더",
 	"untitledFolder": "제목 없는 폴더",
@@ -261,5 +261,7 @@
 	"checkOnLaunch": "시작할 때 업데이트 확인",
 	"revealSource": "원본 보기",
 	"revealSourceHint": "원본 영상이 있는 폴더에서 파일 선택",
-	"revealSourceFailed": "원본 영상을 표시할 수 없습니다. 파일이 이동되거나 삭제됐는지 확인하세요."
+	"revealSourceFailed": "원본 영상을 표시할 수 없습니다. 파일이 이동되거나 삭제됐는지 확인하세요.",
+	"showCombined": "합친 영상 보기",
+	"originalListMissing": "이 기기에서 원본 목록을 찾을 수 없습니다. 프로젝트에서 사용하는 합친 영상은 확인할 수 있습니다."
 }
