@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
-import ffmpeg from "ffmpeg-static";
+
+const ffmpeg = path.resolve("node_modules/ffmpeg-static/ffmpeg");
 
 if (process.platform !== "darwin") {
 	console.log("SKIP · Requires macOS and Swift");
@@ -19,6 +20,37 @@ const tools = path.join(profile, "native-tools");
 const mp4s = async () => (await readdir(media)).filter((f) => f.endsWith(".mp4"));
 const errors = [];
 let app;
+let watchdog;
+async function bounded(operation, milliseconds) {
+	let timer;
+	try {
+		return await Promise.race([
+			operation,
+			new Promise((_, reject) => {
+				timer = setTimeout(
+					() => reject(new Error("Test Electron process stopped responding")),
+					milliseconds,
+				);
+			}),
+		]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+function terminateTestApp() {
+	const proc = app?.process();
+	if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill("SIGKILL");
+}
+
+async function closeTestApp() {
+	if (!app) return;
+	try {
+		await bounded(app.close(), 5000);
+	} catch (error) {
+		terminateTestApp();
+		throw error;
+	}
+}
 
 // Compile a temporary test target with generated frames in place of SCStream.
 // Production builds contain no test switches or synthetic inputs.
@@ -182,6 +214,8 @@ try {
 				Object.entries(process.env).filter(
 					([k]) =>
 						!k.startsWith("JSHOW_") &&
+						k !== "FFMPEG_BIN" &&
+						k !== "FFPROBE_BIN" &&
 						k !== "ELECTRON_RUN_AS_NODE" &&
 						k !== "VITE_DEV_SERVER_URL",
 				),
@@ -190,15 +224,36 @@ try {
 		},
 		timeout: 20000,
 	});
-	app.on("window", (page) => page.on("pageerror", (e) => errors.push(e.message)));
+	watchdog = setTimeout(terminateTestApp, 90_000);
+	const observed = new WeakSet();
+	function watch(page) {
+		if (observed.has(page)) return;
+		observed.add(page);
+		page.on("pageerror", (e) => errors.push(e.message));
+		page.on("console", (message) => {
+			if (message.type() === "error") errors.push(message.text().slice(0, 200));
+		});
+	}
+	app.on("window", watch);
+	for (const page of app.windows()) watch(page);
 	const hud = await app.firstWindow({ timeout: 15000 });
 	const button = (name) => hud.getByRole("button", { name, exact: true });
 	const record = button("Record");
 	const pause = button("Pause");
 	const resume = button("Resume");
-	const state = () => app.evaluate(() => globalThis.recordingFixture);
+	const state = () =>
+		bounded(
+			app.evaluate(() => globalThis.recordingFixture),
+			3000,
+		);
 	await expect(record).toBeVisible({ timeout: 15000 });
 	const source = (await state()).source;
+	await hud.evaluate(() => {
+		window.testRecordingStates = [];
+		window.electronAPI.onRecordingStateChanged(({ recording }) =>
+			window.testRecordingStates.push(recording),
+		);
+	});
 	const start = async () => {
 		await hud.evaluate((source) => window.electronAPI.selectSource(source), source);
 		await expect(record).toBeEnabled();
@@ -212,6 +267,7 @@ try {
 	await button("Discard recording").click();
 	await expect(record).toBeEnabled({ timeout: 15000 });
 	await expect.poll(mp4s).toEqual([]);
+	await expect.poll(() => hud.evaluate(() => window.testRecordingStates)).toEqual([true, false]);
 	console.log("PASS · Discarded first take");
 	const kept = await start();
 	assert.notEqual(discarded, kept);
@@ -244,6 +300,39 @@ try {
 		)
 		.toBe(true);
 	await expect.poll(() => hud.isClosed()).toBe(true);
+	// Loading a poster alone is insufficient. Play across the pause cut
+	// using the actual transport and check the media clock and frame count.
+	const play = editor.locator("[data-playback-toggle]");
+	await expect(play).toHaveAttribute("aria-label", "Play");
+	const position = () =>
+		editor.locator("video").evaluateAll((nodes) => {
+			const video = nodes.find((n) => n.videoWidth === 640 && n.duration > 1);
+			return video
+				? {
+						time: video.currentTime,
+						decoded: video.getVideoPlaybackQuality().totalVideoFrames,
+					}
+				: null;
+		});
+	const initial = await position();
+	await play.click();
+	await expect(play).toHaveAttribute("aria-label", "Pause");
+	await expect
+		.poll(
+			async () => {
+				const current = await position();
+				return (
+					current &&
+					current.time > initial.time + 1.8 &&
+					current.decoded > initial.decoded + 10
+				);
+			},
+			{ intervals: [50, 80, 120], timeout: 6000 },
+		)
+		.toBe(true);
+	await play.click();
+	await expect(play).toHaveAttribute("aria-label", "Play");
+	console.log("PASS · Editor plays through the pause boundary", await position());
 	const file = path.join(media, kept);
 	assert.deepEqual(await mp4s(), [kept]);
 	inspectTake(file);
@@ -265,11 +354,18 @@ try {
 		"PASS · Record, pause, resume, finalize, decode, reopen in editor and locate original",
 	);
 } catch (error) {
-	if (app) console.error(await app.evaluate(() => globalThis.recordingFixture).catch(() => null));
+	if (app)
+		console.error(
+			await bounded(
+				app.evaluate(() => globalThis.recordingFixture),
+				1500,
+			).catch(() => null),
+		);
 	throw error;
 } finally {
+	clearTimeout(watchdog);
 	try {
-		await app?.close();
+		await closeTestApp();
 	} finally {
 		await rm(profile, { recursive: true, force: true });
 	}

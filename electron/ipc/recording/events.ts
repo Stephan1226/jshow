@@ -1,7 +1,8 @@
 import { BrowserWindow } from "electron";
+import type { RecordingSessionData } from "../types";
 
 function broadcast(
-	channel: "recording-state-changed" | "recording-interrupted",
+	channel: "recording-state-changed" | "recording-interrupted" | "recording-session-changed",
 	payload: Record<string, unknown>,
 ) {
 	for (const win of BrowserWindow.getAllWindows()) {
@@ -25,4 +26,8 @@ export function emitRecordingState(recording: boolean, sourceName: string) {
 
 export function emitRecordingInterrupted(reason: string, message: string) {
 	broadcast("recording-interrupted", { reason, message });
+}
+
+export function emitRecordingSession(session: RecordingSessionData) {
+	broadcast("recording-session-changed", session);
 }

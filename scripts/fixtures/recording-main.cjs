@@ -5,17 +5,30 @@ const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const child = require("node:child_process");
 const { promisify } = require("node:util");
-const { app, desktopCapturer, shell, systemPreferences, screen } = require("electron");
+const {
+	app,
+	desktopCapturer,
+	shell,
+	systemPreferences,
+	screen,
+	session,
+	globalShortcut,
+} = require("electron");
 const root = path.resolve(__dirname, "../..");
 const profile = process.env.JSHOW_FIXTURE_PROFILE;
 assert(profile && app.getPath("userData") === profile, "A private profile is required");
 const fixture = path.join(profile, "native-tools", "jshow-screencapturekit-helper");
 app.getAppPath = () => root;
 app.setName("jshow");
+app.setAppLogsPath(path.join(profile, "logs"));
+assert.equal(app.getPath("logs"), path.join(profile, "logs"));
+globalShortcut.register = () => true;
+globalShortcut.unregister = () => undefined;
+globalShortcut.unregisterAll = () => undefined;
 const source = {
-	id: "screen:1:0",
+	id: "screen:fixture:0",
 	name: "Generated pattern",
-	display_id: "1",
+	display_id: "fixture",
 	sourceType: "screen",
 };
 const state = { source, events: [], errors: [], revealed: null };
@@ -32,12 +45,33 @@ shell.openExternal = async () => {
 };
 app.whenReady().then(() => {
 	screen.getCursorScreenPoint = () => ({ x: 90, y: 100 });
+	// Deny browser capture as well, even if a future app change falls back
+	// to getDisplayMedia/getUserMedia before the native helper starts.
+	const isolated = session.defaultSession;
+	isolated.setPermissionCheckHandler(() => false);
+	isolated.setPermissionRequestHandler((_contents, permission, reply) => {
+		state.errors.push("Unexpected permission request " + permission);
+		reply(false);
+	});
+	isolated.setDisplayMediaRequestHandler((_request, reply) => {
+		state.errors.push("Unexpected display media request");
+		reply(null);
+	});
+	isolated.setPermissionCheckHandler = () => undefined;
+	isolated.setPermissionRequestHandler = () => undefined;
+	isolated.setDisplayMediaRequestHandler = () => undefined;
 });
 const hook = new EventEmitter();
 hook.start = hook.stop = () => undefined;
 const id = require.resolve("uiohook-napi");
 require.cache[id] = { exports: { uIOhook: hook }, loaded: true, filename: id };
 
+const warn = console.warn;
+console.warn = (...args) => {
+	if (String(args[0]).includes("Unable to send recording notification"))
+		state.errors.push(args.map(String).join(" ").slice(0, 240));
+	warn(...args);
+};
 const originalError = console.error;
 console.error = (...args) => {
 	state.errors.push(args.map(String).join(" ").slice(0, 240));
@@ -45,7 +79,18 @@ console.error = (...args) => {
 };
 const spawn = child.spawn;
 const allowed = new Set(["ffmpeg", "ffmpeg.ffprobe", "jshow-system-cursors", "jshow-render"]);
-function checkTool(file) {
+function checkTool(file, args) {
+	if (
+		args.some(
+			(arg) =>
+				Array.isArray(arg) &&
+				arg.some((value) =>
+					/^(?:avfoundation|decklink|dshow|x11grab|gdigrab)$/i.test(String(value)),
+				),
+		)
+	) {
+		throw new Error("Physical capture disabled");
+	}
 	if (!allowed.has(path.basename(file)))
 		throw new Error("Unexpected subprocess " + path.basename(file));
 }
@@ -68,7 +113,7 @@ for (const op of ["spawn", "execFile", "execFileSync", "spawnSync", "exec", "exe
 		}
 		if (op === "spawn" && name === "jshow-native-cursor-monitor")
 			return spawn("/usr/bin/true", [], args[1]);
-		checkTool(file);
+		checkTool(file, args);
 		return launch.call(child, file, ...args);
 	};
 	// Preserve the stdout/stderr object expected by the media validator.
@@ -76,7 +121,7 @@ for (const op of ["spawn", "execFile", "execFileSync", "spawnSync", "exec", "exe
 		child[op][promisify.custom] = async (file, ...args) => {
 			// Avoid activating other apps to bring this test's editor to front.
 			if (path.basename(file) === "osascript") return { stdout: "", stderr: "" };
-			checkTool(file);
+			checkTool(file, args);
 			return launch[promisify.custom].call(child, file, ...args);
 		};
 }
