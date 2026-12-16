@@ -20,8 +20,8 @@ import {
 } from "@/components/video-editor/captionStyle";
 import { getDefaultCaptionFontFamily } from "@/components/video-editor/types";
 import { drawSquircleOnCanvas, SQUIRCLE_RADIUS_SCALE } from "@/lib/geometry/squircle";
+import { sourceMicros } from "@/shared/sourceTime";
 import { drawCaptionLine } from "./captionText";
-import { sourceMicros } from "./clipSourceClock";
 import { withMediaDeadline } from "./mediaDeadline";
 import type { CaptionRenderState, FrameRenderConfig } from "./modernFrameTypes";
 

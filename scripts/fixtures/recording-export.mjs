@@ -7,19 +7,18 @@ import { expect } from "@playwright/test";
 // Use the project the HUD just created, with the default cursor behavior
 // and default export settings. Only the OS destination picker is replaced.
 export async function exportRecordingWithCaptions({ editor, app, profile, file, ffmpeg }) {
+	const before = await readFile(file);
 	const editButton = (name) => editor.getByRole("button", { name, exact: true });
 	await editor.getByRole("radio", { name: "Captions", exact: true }).click();
 	await editButton("Edit & import captions").click();
 	const captions = editor.getByRole("dialog", { name: "Edit & import captions" });
 	const fixture =
 		"1\n00:00:00,200 --> 00:00:00,950\n일시 정지 전\n\n2\n00:00:01,750 --> 00:00:02,300\n이어서 녹화\n";
-	await captions
-		.locator("input[type=file]")
-		.setInputFiles({
-			name: "한글 자막.srt",
-			mimeType: "application/x-subrip",
-			buffer: Buffer.from(fixture),
-		});
+	await captions.locator("input[type=file]").setInputFiles({
+		name: "한글 자막.srt",
+		mimeType: "application/x-subrip",
+		buffer: Buffer.from(fixture),
+	});
 	await expect(captions.getByText("2 captions")).toBeVisible();
 	await editButton("Apply").click();
 	await expect(editor.locator('[data-variant="caption"]')).toHaveCount(2);
@@ -139,6 +138,27 @@ export async function exportRecordingWithCaptions({ editor, app, profile, file, 
 			],
 			{ timeout: 15000 },
 		);
+	// Each input column is a solid color. A vertical difference around
+	// the cursor isolates it even when the moving white bar is underneath.
+	const cursorEnergy = [0.15, 0.65, 1.1].map((at) => {
+		const pixels = sample(clean, at);
+		assert.equal(pixels.length, 640 * 360 * 3);
+		let sum = 0;
+		for (let y = 75; y < 130; y++)
+			for (let x = 530; x < 585; x++) {
+				const contrast = pixels[(y * 640 + x) * 3] - pixels[(55 * 640 + x) * 3];
+				if (Math.abs(contrast) > 8) sum += contrast * contrast;
+			}
+		return Math.round(Math.sqrt(sum));
+	});
+	const [visible, fading, hidden] = cursorEnergy;
+	console.log("Cursor contrast before, during and after idle fade", cursorEnergy);
+	assert(
+		visible > 300 &&
+			fading > visible * 0.06 &&
+			fading < visible * 0.7 &&
+			hidden < visible * 0.06,
+	);
 	const changedByTime = [];
 	for (const at of [0.05, 0.87, 1.2, 2.25]) {
 		const a = sample(burned, at),
@@ -159,6 +179,7 @@ export async function exportRecordingWithCaptions({ editor, app, profile, file, 
 		if (at === 0.87 || at === 2.25) assert(changed > 60, "Missing burned caption at " + at);
 		else assert(changed < 20, "Unexpected caption at " + at);
 	}
+	assert(before.equals(await readFile(file)), "Source recording changed during export");
 	return {
 		changedByTime,
 		frames: Number(first.nb_frames),

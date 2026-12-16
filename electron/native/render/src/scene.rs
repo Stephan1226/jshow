@@ -87,6 +87,22 @@ struct PointerPose {
 }
 
 impl PointerPose {
+    fn idle_radius(&self, sprite: &Sprite) -> f32 {
+        // Bound all rotated corners relative to the hotspot. Include the
+        // separate shadow, directional taps and four bilinear blur passes.
+        let [dx, dy, sx, sy, _] = self.blur;
+        let ax = sprite.anchor_x.abs().max((1.0 - sprite.anchor_x).abs());
+        let ay = sprite.anchor_y.abs().max((1.0 - sprite.anchor_y).abs());
+        let extent = (ax * self.height * sprite.aspect_ratio).hypot(ay * self.height)
+            + 2.0 * self.shadow_blur
+            + self.shadow_y.abs()
+            + 2.5 * dx.abs().max(dy.abs())
+            + sx.abs().max(sy.abs())
+            + 2.0 * self.idle_blur
+            + 5.0;
+        extent.ceil()
+    }
+
     fn valid(&self) -> bool {
         (0.0..=16384.0).contains(&self.height)
             && (0.0..=1.0).contains(&self.alpha)
@@ -259,6 +275,28 @@ impl Scene {
         }
     }
 
+    /// Size once before opening any decoder or writer. Discovering a
+    /// large late zoom mid-export could otherwise require starting over.
+    pub fn idle_capacity(&self) -> Result<u32, &'static str> {
+        let mut max_side = 0;
+        for sample in &self.cursor_telemetry {
+            let Some(pose) = sample
+                .pose
+                .as_ref()
+                .filter(|p| p.idle_blur > 0.0 && p.height > 0.0 && sample.visible.unwrap_or(true))
+            else {
+                continue;
+            };
+            let sprite = self.sprite(sample).ok_or("Missing idle pointer sprite")?;
+            let side = 2.0 * pose.idle_radius(sprite);
+            if !(1.0..=2048.0).contains(&side) {
+                return Err("Idle pointer texture exceeds 2048 pixels");
+            }
+            max_side = max_side.max(side as u32);
+        }
+        Ok(max_side)
+    }
+
     pub fn validate_atlas(&self, width: u32, height: u32) -> Result<(), &'static str> {
         if self.cursor_telemetry.is_empty() {
             return Ok(());
@@ -405,19 +443,7 @@ impl Scene {
             .as_ref()
             .filter(|pose| pose.idle_blur > 0.0 && ph > 0.0)
         {
-            // Bound all rotated corners relative to the hotspot. Include the
-            // separate shadow, directional taps and four bilinear blur passes.
-            let [dx, dy, sx, sy, _] = pose.blur;
-            let ax = sprite.anchor_x.abs().max((1.0 - sprite.anchor_x).abs());
-            let ay = sprite.anchor_y.abs().max((1.0 - sprite.anchor_y).abs());
-            let extent = (ax * pw).hypot(ay * ph)
-                + 2.0 * pose.shadow_blur
-                + pose.shadow_y.abs()
-                + 2.5 * dx.abs().max(dy.abs())
-                + sx.abs().max(sy.abs())
-                + 2.0 * pose.idle_blur
-                + 5.0;
-            let radius = extent.ceil();
+            let radius = pose.idle_radius(sprite);
             frame.idle = [
                 pose.idle_blur,
                 (frame.pointer[0] + frame.rotation[0]).floor() - radius,
@@ -629,12 +655,14 @@ mod tests {
         assert_eq!(f.rotation, [32.0, 16.0, 0.5_f32.cos(), 0.5_f32.sin()]);
         assert_eq!(s.frame(15, [0.0, 0.0, 1.0, 1.0]).pointer, [0.0; 4]);
         assert_eq!(f.idle, [0.0; 4]);
+        assert_eq!(s.idle_capacity(), Ok(0));
         s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = 5.0;
         s.validate().unwrap();
         let blurred = s.frame(0, [0.0, 0.0, 1.0, 1.0]);
         let [strength, left, top, side] = blurred.idle;
         assert_eq!(strength, 5.0);
         assert!(side > 128.0 && side < 256.0);
+        assert_eq!(s.idle_capacity(), Ok(side as u32));
         assert_eq!(left + side * 0.5, 320.0);
         assert_eq!(top + side * 0.5, 180.0);
         assert_eq!(s.frame(15, [0.0, 0.0, 1.0, 1.0]).idle, [0.0; 4]);
@@ -643,6 +671,27 @@ mod tests {
         s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = 0.0;
         s.cursor_telemetry[0].pose.as_mut().unwrap().blur[4] = 256.0;
         assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn preflights_large_late_fades_and_reuses_the_maximum_tile() {
+        let mut s = scene(json!({
+            "cursorTelemetry":[{"timeMs":0,"cx":0.5,"cy":0.5},{"timeMs":966.666,"cx":0.5,"cy":0.5,"pose":{
+                "height":2800.0,"rotation":0.5,"alpha":0.5,"shadowAlpha":0.0,"idleBlur":40.0,
+                "shadowY":0.0,"shadowBlur":0.0,"blur":[0.0,0.0,0.0,0.0,0.0]
+            }}],"cursorSize":30,
+            "cursorAtlasEntries":[{"index":0,"x":0,"y":0,"width":256,"height":256,"anchorX":0.5,"anchorY":0.25,"aspectRatio":1}]
+        }));
+        s.validate().unwrap();
+        assert_eq!(s.frame(0, [0.0, 0.0, 1.0, 1.0]).idle, [0.0; 4]);
+        assert_eq!(
+            s.idle_capacity(),
+            Err("Idle pointer texture exceeds 2048 pixels")
+        );
+        s.cursor_telemetry[1].pose.as_mut().unwrap().height = 80.0;
+        let last = s.frame(29, [0.0, 0.0, 1.0, 1.0]);
+        assert!(last.idle[3] > 0.0);
+        assert_eq!(s.idle_capacity(), Ok(last.idle[3] as u32));
     }
 
     #[test]

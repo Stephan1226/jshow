@@ -1,3 +1,4 @@
+import { sourceMicros } from "@/shared/sourceTime";
 import { isCinematicZoomMotion } from "../cursorMotionPresets";
 import type { CropRegion, CursorTelemetryPoint, ZoomFocus, ZoomRegion } from "../types";
 import { ZOOM_DEPTH_SCALES } from "../types";
@@ -107,7 +108,7 @@ export function resolveSceneZoomTarget({
 	sourceCrop?: CropRegion;
 }): SceneZoomTarget {
 	// Match the cursor overlay's microsecond grid at speed and cut boundaries.
-	cursorTimeMs = Math.round(cursorTimeMs * 1000) / 1000;
+	cursorTimeMs = sourceMicros(cursorTimeMs) / 1000;
 	const { region, strength, zoomingOut, blendedScale, transition, completedTransition } =
 		resolveRegionAt?.(timeMs) ??
 		findDominantRegion(zoomRegions, timeMs, {

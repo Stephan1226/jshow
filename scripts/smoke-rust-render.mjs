@@ -678,6 +678,52 @@ try {
 			rgb[i * 32 * 18 * 3 + (i % 3 === 2 ? 2 : 0)] > 200,
 			"Wrong frame selected at index " + i,
 		);
+	// A late oversized cursor must be rejected before a single frame
+	// is submitted or the writer has created an output file.
+	const oversizedOutput = file("late-fade.mp4");
+	const oversize = spawnSync(helper, [media, oversizedOutput, bg, atlas], {
+		input: JSON.stringify({
+			...scene,
+			cursorSize: 40,
+			cursorAtlasEntries: [
+				{
+					index: 0,
+					x: 0,
+					y: 0,
+					width: 48,
+					height: 48,
+					anchorX: 0.5,
+					anchorY: 0.5,
+					aspectRatio: 1,
+				},
+			],
+			cursorTelemetry: [
+				{ timeMs: 0, cx: 0.5, cy: 0.5 },
+				{
+					timeMs: 966,
+					cx: 0.5,
+					cy: 0.5,
+					pose: {
+						height: 2800,
+						rotation: 0,
+						alpha: 0.5,
+						shadowAlpha: 0,
+						shadowY: 0,
+						shadowBlur: 0,
+						idleBlur: 35,
+						blur: [0, 0, 0, 0, 0],
+					},
+				},
+			],
+		}),
+		timeout: 15000,
+		encoding: "utf8",
+	});
+	assert.equal(oversize.status, 1);
+	assert.match(oversize.stderr, /Idle pointer texture exceeds 2048/);
+	assert.equal(oversize.stdout.trim(), "");
+	await assert.rejects(readFile(oversizedOutput), { code: "ENOENT" });
+	console.log("PASS · Preflight rejects an oversized final fade before encoding");
 	const original = await readFile(media);
 	const invalid = [
 		{ width: 999 },

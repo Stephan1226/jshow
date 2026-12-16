@@ -25,7 +25,7 @@
     CVMetalTextureCacheRef cache;
     NSString *transfer;
     int32_t fps;
-    uint32_t width, height;
+    uint32_t width, height, idleCapacity;
 }
 @end
 
@@ -372,16 +372,17 @@ static BOOL prepareWriter(Media *m, const char *destination, uint32_t bitrate) {
 
 void *js_open(const char *source, const char *destination, const char *wallpaper, const char *cursor,
               const uint8_t *captions, uint32_t captionWidth, uint32_t captionHeight,
-              const char *metal, uint32_t width, uint32_t height, int32_t fps, uint32_t bitrate,
-              uint32_t color, float blur, uint32_t *atlasSize, double *endMs) {
+              uint32_t idleCapacity, const char *metal, uint32_t width, uint32_t height, int32_t fps,
+              uint32_t bitrate, uint32_t color, float blur, uint32_t *atlasSize, double *endMs) {
     @autoreleasepool {
         Media *m = [Media new];
+        m->idleCapacity = idleCapacity;
         m->width = width;
         m->height = height;
         m->fps = fps;
         if (!prepareReader(m, source, endMs) ||
-            !prepareGraphics(m, metal, wallpaper, cursor, captions, captionWidth, captionHeight,
-                             color, blur) ||
+            !prepareGraphics(m, metal, wallpaper, cursor, captions, captionWidth, captionHeight, color,
+                             blur) ||
             !prepareWriter(m, destination, bitrate))
             return NULL;
         atlasSize[0] = (uint32_t)m->atlas.width;
@@ -442,11 +443,12 @@ static const NSUInteger frameBytes = 52 * sizeof(float);
 // They are allocated only on a partial fade, at most 2 x 2048 x 2048 x 4 B.
 static BOOL rasterizeIdlePointer(Media *m, Pending *job, const float *params) {
     // Frame.idle stores strength, tile origin x and y, then the tile side.
-    if (!(params[51] > 0 && params[51] <= 2048))
+    if (!(params[51] > 0 && params[51] <= m->idleCapacity && m->idleCapacity <= 2048))
         return NO;
     NSUInteger side = (NSUInteger)params[51];
-    if (!m->idleA || m->idleA.width < side) {
-        NSUInteger capacity = (side + 127) & ~(NSUInteger)127;
+    if (!m->idleA) {
+        // Keep one pair even when up to three command buffers are in flight.
+        NSUInteger capacity = m->idleCapacity;
         MTLTextureDescriptor *desc =
             [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
                                                                width:capacity

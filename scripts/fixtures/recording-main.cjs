@@ -20,6 +20,8 @@ assert(profile && app.getPath("userData") === profile, "A private profile is req
 const fixture = path.join(profile, "native-tools", "jshow-screencapturekit-helper");
 app.getAppPath = () => root;
 app.setName("jshow");
+app.setPath("temp", path.join(profile, "scratch"));
+assert.equal(app.getPath("temp"), path.join(profile, "scratch"));
 app.setAppLogsPath(path.join(profile, "logs"));
 assert.equal(app.getPath("logs"), path.join(profile, "logs"));
 globalShortcut.register = () => true;
@@ -44,7 +46,16 @@ shell.openExternal = async () => {
 	throw new Error("External URLs are outside this test");
 };
 app.whenReady().then(() => {
-	screen.getCursorScreenPoint = () => ({ x: 90, y: 100 });
+	// The mock pointer must normalize to the same location on every display.
+	const pointer = { x: 544, y: 90 };
+	screen.getCursorScreenPoint = () => ({ ...pointer });
+	const displayAt = screen.getDisplayNearestPoint.bind(screen);
+	screen.getDisplayNearestPoint = (point) => {
+		const display = displayAt(point);
+		return point.x === pointer.x && point.y === pointer.y
+			? { ...display, bounds: { x: 0, y: 0, width: 640, height: 360 } }
+			: display;
+	};
 	// Deny browser capture as well, even if a future app change falls back
 	// to getDisplayMedia/getUserMedia before the native helper starts.
 	const isolated = session.defaultSession;

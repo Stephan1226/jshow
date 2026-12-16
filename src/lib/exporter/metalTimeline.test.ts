@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderFrameCount } from "@/shared/renderFrameCount";
-import { sourceMicros } from "./clipSourceClock";
+import { sourceMicros } from "@/shared/sourceTime";
 import { metalClipTimeline, sourceClock } from "./metalTimeline";
 
 describe("Metal clip selection", () => {
