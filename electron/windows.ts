@@ -8,6 +8,7 @@ import {
 	shouldProtectHudCapture,
 	supportsHudCaptureProtection,
 } from "../src/lib/hudCaptureProtection";
+import { isAppQuitting } from "./appLifecycle";
 import { USER_DATA_PATH } from "./appPaths";
 import { registerDesktopPresenceWindow } from "./desktopPresence";
 import { resolveEditorStartupView } from "./editorStartupView";
@@ -697,7 +698,7 @@ export function createHudOverlayWindow(): BrowserWindow {
 	}
 
 	const showHudWindow = () => {
-		if (hasShownHudWindow || win.isDestroyed() || hiddenHud?.window === win) {
+		if (isAppQuitting || hasShownHudWindow || win.isDestroyed() || hiddenHud?.window === win) {
 			return;
 		}
 		if (
@@ -1409,6 +1410,7 @@ function enforceOnboardingWindowExclusivity(win: BrowserWindow): void {
 		}
 		// Permissions completion prepares the HUD before closing onboarding. Show
 		// that destination only after onboarding is gone, preserving existing work.
+		if (isAppQuitting) return;
 		for (const other of deferredWindows) {
 			if (!other.isDestroyed()) other.show();
 		}
@@ -1529,6 +1531,7 @@ export function showOnboardingWindow(options?: {
 	});
 	hideOtherOnboardingWindows(win);
 	const show = () => {
+		if (isAppQuitting || win.isDestroyed()) return;
 		if (startupOnboarding?.window === win) startupOnboarding.waiting = false;
 		win.setBounds(bounds);
 		bringOnboardingWindowForward(win);

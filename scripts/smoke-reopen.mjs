@@ -5,6 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
+import { quitElectron } from "./fixtures/quit-electron.mjs";
 
 async function check(mode) {
 	const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-reopen-"));
@@ -225,7 +226,7 @@ async function check(mode) {
 				ipcMain.emit("set-has-unsaved-changes", {}, false);
 				globalThis.resumeWrite();
 			});
-			await app.close();
+			await quitElectron(app, profile);
 			assert.deepEqual(await exited, { code: 0, signal: null });
 			app = undefined;
 			await assert.rejects(readFile(owner), { code: "ENOENT" });
@@ -338,7 +339,7 @@ async function check(mode) {
 			types.every((type) => allowed.includes(type)),
 			JSON.stringify(types),
 		);
-		await app.close();
+		await quitElectron(app, profile);
 		assert.deepEqual(await exited, { code: 0, signal: null });
 		app = undefined;
 		await assert.rejects(readFile(owner), { code: "ENOENT" });
@@ -347,7 +348,7 @@ async function check(mode) {
 		try {
 			if (app) {
 				await app.evaluate(() => globalThis.resumeWrite?.()).catch(() => undefined);
-				await app.close().catch(() => undefined);
+				await quitElectron(app, profile, { discardScratch: true }).catch(() => undefined);
 			}
 		} finally {
 			clearTimeout(watchdog);

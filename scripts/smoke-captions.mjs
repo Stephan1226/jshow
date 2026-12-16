@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import ffmpeg from "ffmpeg-static";
+import { quitElectron } from "./fixtures/quit-electron.mjs";
 
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-captions-"));
@@ -419,10 +420,9 @@ try {
 	}
 	throw error;
 } finally {
-	if (page && !page.isClosed())
-		await page
-			.evaluate(() => window.electronAPI.setHasUnsavedChanges(false))
-			.catch(() => undefined);
-	await app?.close();
-	await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+	try {
+		await quitElectron(app, profile, { discardScratch: true });
+	} finally {
+		await rm(profile, { recursive: true, force: true, maxRetries: 4 });
+	}
 }

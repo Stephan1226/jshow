@@ -1035,7 +1035,15 @@ function createEditorWindowWrapper() {
 		},
 		close: closeAfterSave,
 		cancel: () => {
-			if (isAppQuitting) resumeAfterQuit();
+			if (isAppQuitting) {
+				resumeAfterQuit();
+				if (
+					!editorWindow.isDestroyed() &&
+					!getOnboardingWindow() &&
+					!editorWindow.isVisible()
+				)
+					restoreWindowSafely(editorWindow);
+			}
 		},
 	});
 	editorWindow.once("closed", closeSave.dispose);

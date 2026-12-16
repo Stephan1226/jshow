@@ -432,3 +432,22 @@ it("falls back when the packaged renderer fails after the document commits", asy
 		query: { windowType: "onboarding" },
 	});
 });
+
+it("neither reveals a late permissions page nor shows the existing window again during quit", async () => {
+	const { showOnboardingWindow, closeOnboardingWindow } = await import("./windows");
+	const { setAppQuitting } = await import("./appLifecycle");
+	const hud = new FakeWindow();
+	hud.show();
+	const onboarding = showOnboardingWindow({ permissionsOnly: true }) as unknown as FakeWindow;
+	expect(hud.isVisible()).toBe(false);
+	setAppQuitting(true);
+	try {
+		onboarding.emit("ready-to-show");
+		expect(onboarding.show).not.toHaveBeenCalled();
+		closeOnboardingWindow();
+		expect(hud.show).toHaveBeenCalledOnce();
+		expect(hud.isVisible()).toBe(false);
+	} finally {
+		setAppQuitting(false);
+	}
+});

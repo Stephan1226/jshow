@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
+import { quitElectron } from "./fixtures/quit-electron.mjs";
 
 import { exportRecordingWithCaptions } from "./fixtures/recording-export.mjs";
 
@@ -64,7 +65,7 @@ function terminateTestApp() {
 async function closeTestApp() {
 	if (!app) return;
 	try {
-		await bounded(app.close(), 5000);
+		await quitElectron(app, profile, { timeout: 5000 });
 	} catch (error) {
 		terminateTestApp();
 		throw error;

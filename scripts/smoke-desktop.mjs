@@ -3,6 +3,7 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
+import { quitElectron } from "./fixtures/quit-electron.mjs";
 
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-e2e-"));
@@ -230,6 +231,9 @@ try {
 	}
 	throw error;
 } finally {
-	await app?.close();
-	await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+	try {
+		await quitElectron(app, profile, { discardScratch: true });
+	} finally {
+		await rm(profile, { recursive: true, force: true, maxRetries: 4 });
+	}
 }

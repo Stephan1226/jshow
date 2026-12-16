@@ -359,3 +359,12 @@ it("does not open a panel when the helper resolves during quit", async () => {
 	expect(BrowserWindow).not.toHaveBeenCalled();
 	expect(mocks.spawn).not.toHaveBeenCalled();
 });
+
+it("leaves a native close in progress alone when its owner is destroyed", () => {
+	preloadPermissionAccessories(sender, ["accessibility"]);
+	mocks.window.emit("close");
+	sender.emit("destroyed");
+	expect(mocks.window.destroy).not.toHaveBeenCalled();
+	expect(sender.listenerCount("did-start-navigation")).toBe(0);
+	mocks.window.emit("closed");
+});
