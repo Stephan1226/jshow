@@ -166,6 +166,10 @@ test("rectangle camera dimensions and sharp corners survive reopening", async ({
 	await page.reload();
 	await page.getByRole("radio", { name: "Webcam", exact: true }).click();
 	await expect(rectangle).toHaveAttribute("aria-selected", "true");
+	// The panel opens in basic mode again even when dimensions are saved.
+	const advanced = page.getByRole("switch", { name: "Advanced settings" });
+	await expect(advanced).not.toBeChecked();
+	await advanced.press("Space");
 	await expect(height).toHaveValue("11");
 	await expect(mask).toHaveCSS("clip-path", /^inset\(/);
 });

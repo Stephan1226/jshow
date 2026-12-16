@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
+import { seek } from "./seek";
 
 async function openClips(page: Page) {
 	await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -42,13 +43,13 @@ async function setup(page: Page) {
 			return {
 				success: true,
 				value: {
-					path: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
-					url: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
+					path: `${location.origin}/tests/ui/fixtures/filmstrip.mp4?composite=1`,
+					url: `${location.origin}/tests/ui/fixtures/filmstrip.mp4?composite=1`,
 					sourceStartMs: 2000,
 					durationMs: 1000,
 					totalDurationMs: 6000,
 					webcam: {
-						sourcePath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
+						sourcePath: `${location.origin}/tests/ui/fixtures/camera-marker.mp4`,
 						timeOffsetMs: 0,
 						visibleRanges: [{ startMs: 2000, endMs: 3000 }],
 					},
@@ -69,7 +70,7 @@ test("Clips supports selection, remove all, undo and real timeline drag insertio
 	page.on("pageerror", (error) => errors.push(error.message));
 	await setup(page);
 	await expect(page.locator('[data-variant="clip"] img').first()).toBeVisible();
-	await expect(page.getByLabel("Loading preview")).toHaveCount(0);
+	await expect(page.getByLabel("Loading preview", { exact: true })).toHaveCount(0);
 	await openClips(page);
 	await expect(page.getByLabel("Select first.mp4")).toBeVisible();
 	const panel = page.getByRole("complementary", { name: "Clips" });
@@ -109,14 +110,66 @@ test("Clips supports selection, remove all, undo and real timeline drag insertio
 	await expect(clip).toHaveCount(2);
 	await expect(clip.first()).toHaveAttribute("data-end-ms", "1000");
 	await expect(clip.last()).toHaveAttribute("data-start-ms", "1000");
-	await expect(page.locator("[data-webcam-overlay]")).toBeVisible();
-	await expect(page.getByLabel("Loading preview")).toHaveCount(0);
+	// The default feathered frame paints the camera into a canvas and
+	// deliberately hides its video element, including when paused.
+	const camera = page.locator("[data-webcam-overlay]");
+	const painted = page.locator("[data-webcam-motion-blur]");
+	const checkInsertedCamera = async () => {
+		await expect(page.getByLabel("Loading preview", { exact: true })).toHaveCount(0);
+		await expect(camera).toHaveAttribute("data-webcam-ready", "true");
+		await expect(painted).toBeVisible();
+		await expect(painted).toHaveAttribute("data-webcam-frame-style", "soft-blur");
+		const main = page.locator('[data-preview-captions-ready] > video[aria-hidden="true"]');
+		const webcam = camera.locator("video");
+		await expect(main).toHaveAttribute("src", /filmstrip\.mp4\?composite=1/);
+		await expect(webcam).toHaveAttribute("src", /camera-marker\.mp4/);
+		for (const media of [main, webcam]) {
+			await expect
+				.poll(() =>
+					media.evaluate(
+						(video: HTMLVideoElement) =>
+							!video.seeking &&
+							video.readyState >= video.HAVE_CURRENT_DATA &&
+							Math.abs(video.currentTime - 2) < 0.01,
+					),
+				)
+				.toBe(true);
+		}
+		// camera-marker.mp4 is blue except for a single green frame at 2s.
+		// ffmpeg -f lavfi -i "color=blue:s=160x90:d=6:r=10,drawbox=c=lime:t=fill:enable='eq(n,20)'" -c:v libx264 -pix_fmt yuv420p -movflags faststart camera-marker.mp4
+		await expect
+			.poll(() =>
+				painted.evaluate((canvas: HTMLCanvasElement) => {
+					const context = canvas.getContext("2d");
+					if (
+						!context ||
+						!canvas.width ||
+						!canvas.height ||
+						!canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+					)
+						return false;
+					return [0.37, 0.5, 0.63].every((fraction) => {
+						const [r, g, b, a] = context.getImageData(
+							Math.floor(canvas.width * fraction),
+							Math.floor(canvas.height / 2),
+							1,
+							1,
+						).data;
+						return a === 255 && r < 20 && g > 230 && b < 20;
+					});
+				}),
+			)
+			.toBe(true);
+	};
+	await checkInsertedCamera();
 	await page.keyboard.press("Meta+z");
 	await expect(clip).toHaveCount(1);
 	await expect(clip).toHaveAttribute("data-end-ms", "6000");
-	await expect(page.locator("[data-webcam-overlay]")).toBeHidden();
+	await expect(camera).toBeHidden();
+	await expect(painted).toBeHidden();
 	await page.keyboard.press("Meta+Shift+z");
 	await expect(clip).toHaveCount(2);
+	await checkInsertedCamera();
 	await expect(panel.getByRole("searchbox")).toHaveCount(0);
 	await expect(panel.locator("[data-recording-path]")).toHaveCount(2);
 	await expect(panel.getByRole("img", { name: "Preview of second.mp4" })).toBeVisible();
@@ -322,30 +375,69 @@ test("generating captions leaves the current media session intact and shows the 
 		timeout: 20000,
 	});
 	await page.getByRole("radio", { name: "Captions", exact: true }).click();
+	const clip = page.locator('[data-variant="clip"]');
+	const video = page.locator('[data-preview-captions-ready] > video[aria-hidden="true"]');
+	await expect(page.getByLabel("Loading preview", { exact: true })).toHaveCount(0);
+	await seek(page, clip, 350);
+	await expect
+		.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime))
+		.toBeCloseTo(0.35, 1);
+	const before = await video.elementHandle();
 	await page.getByRole("button", { name: "Generate Captions", exact: true }).click();
-	await expect(
-		page.getByRole("button", { name: "Edit current caption", exact: true }),
-	).toHaveText("Generated caption is visible");
 	const preview = page.getByRole("button", { name: "Edit current caption", exact: true });
+	const styles = page.getByRole("group", { name: "Caption style", exact: true });
+	const reveal = styles.getByRole("button", { name: "Reveal", exact: true });
+	await expect(reveal).toHaveAttribute("aria-pressed", "true");
+	await expect(preview).toHaveText("Generated");
+	const visuals = preview.locator("[data-caption-word-visual]");
+	await expect(visuals).toBeVisible();
+	await expect(visuals).toHaveCSS("opacity", "1");
+	await expect(preview.locator('[data-caption-word-state="active"]')).toHaveText("Generated");
+	expect(await video.evaluate((node, previous) => node === previous, before)).toBe(true);
+	await expect
+		.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime))
+		.toBeCloseTo(0.35, 1);
+	// A full-line preset shows upcoming words in its own inactive color.
+	await styles.getByRole("button", { name: "Classic Pill", exact: true }).click();
+	await expect(preview).toHaveText("Generated caption is visible");
 	await expect(preview.getByText("Generated", { exact: true })).toHaveCSS(
 		"color",
 		"rgb(255, 255, 255)",
 	);
 	await expect(preview.getByText("caption", { exact: true })).toHaveCSS(
 		"color",
-		"rgb(163, 163, 163)",
+		"rgb(229, 231, 235)",
 	);
+	await reveal.click();
+	await expect(preview).toHaveText("Generated");
 	await expect(page.locator("html")).not.toHaveAttribute("data-session-reset", "true");
 	await expect(page.locator("html")).toHaveAttribute("data-caption-engine", "parakeet");
 	await expect(page.locator("html")).toHaveAttribute("data-caption-model", "/models/parakeet-v3");
+	await seek(page, clip, 1200);
+	await expect(preview).toHaveText("Generated caption");
+	await expect(preview.locator('[data-caption-word-state="active"]')).toHaveText("caption");
+	await expect(visuals.last()).toBeVisible();
+	await expect(visuals.last()).toHaveCSS("opacity", "1");
 	await page.getByRole("button", { name: "Play", exact: true }).click();
 	await expect
-		.poll(() =>
-			page
-				.locator('video[aria-hidden="true"]')
-				.evaluate((node: HTMLVideoElement) => node.currentTime),
+		.poll(
+			() =>
+				visuals.evaluateAll((words) =>
+					words
+						.filter(
+							(word) =>
+								word.checkVisibility({
+									opacityProperty: true,
+									visibilityProperty: true,
+								}) && getComputedStyle(word).opacity === "1",
+						)
+						.map((word) => word.textContent),
+				),
+			{ intervals: [50, 100, 150], timeout: 8000 },
 		)
-		.toBeGreaterThan(0.1);
+		.toEqual(["Generated", "caption", "is", "visible"]);
+	expect(await video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeGreaterThan(2.7);
+	await expect(page.locator("html")).not.toHaveAttribute("data-session-reset", "true");
 	await expect(page.getByText(/Failed to load video/)).toHaveCount(0);
 });
 
@@ -370,7 +462,7 @@ test("preview recovers once when a local video URL fails to load", async ({ page
 	await expect(page.locator('[data-variant="clip"]')).toHaveAttribute("data-end-ms", "6000", {
 		timeout: 20000,
 	});
-	await expect(page.getByLabel("Loading preview")).toHaveCount(0);
+	await expect(page.getByLabel("Loading preview", { exact: true })).toHaveCount(0);
 	await expect(page.getByText(/Failed to load video/)).toHaveCount(0);
 });
 
@@ -586,9 +678,7 @@ for (const enabled of [true, false]) {
 					: get(key);
 		});
 		await page.evaluate((enabled) => {
-			const prefs = JSON.parse(
-				localStorage.getItem("jshow.editor.preferences.v2") || "{}",
-			);
+			const prefs = JSON.parse(localStorage.getItem("jshow.editor.preferences.v2") || "{}");
 			localStorage.setItem(
 				"jshow.editor.preferences.v2",
 				JSON.stringify({ ...prefs, autoApplyFreshRecordingAutoZooms: enabled }),

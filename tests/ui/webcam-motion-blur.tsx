@@ -24,6 +24,9 @@ const zooms: ZoomRegion[] = [
 		mode: "manual",
 	},
 ];
+// At 1.5× an 80px camera only shrinks to 61.33px. Exercise the old
+// 56px cutoff at 2.2× (49.45px) with time to settle before zooming out.
+const portraitZooms: ZoomRegion[] = [{ ...zooms[0], depth: 4, endMs: 3800 }];
 const webcam = {
 	...DEFAULT_WEBCAM_OVERLAY,
 	previewFrame: "standard" as const,
@@ -68,7 +71,7 @@ function Preview() {
 				onPlayStateChange={setPlaying}
 				onPreviewReadyChange={setReady}
 				onError={fail}
-				zoomRegions={zooms}
+				zoomRegions={portrait ? portraitZooms : zooms}
 				selectedZoomId={null}
 				onSelectZoom={noop}
 				onZoomFocusChange={noop}
