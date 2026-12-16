@@ -11,7 +11,9 @@ import {
 	readdir,
 	readFile,
 	realpath,
+	rename,
 	rm,
+	symlink,
 	writeFile,
 } from "node:fs/promises";
 import os from "node:os";
@@ -65,6 +67,51 @@ async function stop(child) {
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
 	assert(!signal(0), "Speech test group did not stop");
+}
+
+async function quitDuringRecognition(child, profile, regenerate) {
+	const outcome = new Promise((resolve) =>
+		child.once("close", (code, signal) => resolve({ code, signal })),
+	);
+	let log = "";
+	child.stdout.on("data", (chunk) => {
+		log += String(chunk);
+	});
+	await regenerate.click();
+	await expect
+		.poll(
+			() => {
+				checkInterrupted();
+				return log.includes("[parakeet] decode-started");
+			},
+			{ intervals: [10, 20, 30], timeout: 20000 },
+		)
+		.toBe(true);
+	const start = performance.now();
+	assert(child.kill("SIGTERM"));
+	let timer;
+	try {
+		const status = await Promise.race([
+			outcome,
+			new Promise((_, reject) => {
+				timer = setTimeout(() => reject(Error("quit stuck")), 10000);
+			}),
+		]);
+		assert.deepEqual(status, { code: 0, signal: null });
+		assert.deepEqual(log.match(/\[parakeet\] decode-\w+/g), [
+			"[parakeet] decode-started",
+			"[parakeet] decode-canceled",
+		]);
+		assert.deepEqual(
+			(await readdir(profile)).filter((name) => name.startsWith("jshow-captions-")),
+			[],
+		);
+	} finally {
+		clearTimeout(timer);
+	}
+	console.log("PASS · Quit during active Parakeet recognition and removed the temporary audio", {
+		elapsedMs: Math.round(performance.now() - start),
+	});
 }
 
 const parakeet = process.argv.includes("--parakeet");
@@ -198,6 +245,9 @@ try {
 			{ timeout: 10000, signal: fixture.signal },
 		);
 		await rm(combined);
+		const originalMic = path.join(profile, "voice.m4a");
+		await rename(mic, originalMic);
+		await symlink(originalMic, mic);
 	}
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(
@@ -210,61 +260,70 @@ try {
 				k !== "VITE_DEV_SERVER_URL",
 		),
 	);
-	checkInterrupted();
-	child = spawn(
-		packaged || electron,
-		[
-			...(packaged ? [] : ["."]),
-			"--user-data-dir=" + profile,
-			"--remote-debugging-address=127.0.0.1",
-			"--remote-debugging-port=0",
-		],
-		{
-			env: { ...env, TMPDIR: profile + "/", JSHOW_DEV_OPEN_RECORDING_INPUT: media },
-			detached: true,
-			stdio: ["ignore", "pipe", "pipe"],
-		},
-	);
-	// Report startup phases on timeout without printing profile paths
-	// or the local debug endpoint.
-	const stages = new Set();
-	child.stdout.on("data", (chunk) => {
-		for (const stage of [
-			"[media-server]",
-			"RECORDINGS_DIR:",
-			"[dev-open-recording]",
-			"[editor-window]",
-		]) {
-			if (chunk.includes(stage)) stages.add(stage);
-		}
-	});
-	browser = await chromium.connectOverCDP(await devTools(child), { timeout: 12000 });
-	const context = browser.contexts()[0];
-	const getEditor = () => context.pages().find((p) => p.url().includes("windowType=editor"));
-	try {
-		await expect
-			.poll(
-				() => {
-					checkInterrupted();
-					return Boolean(getEditor());
-				},
-				{ timeout: 20000 },
-			)
-			.toBe(true);
-	} catch (error) {
-		checkInterrupted();
-		console.error("Editor startup", {
-			stages: [...stages],
-			windows: context.pages().map((p) => new URL(p.url()).searchParams.get("windowType")),
-		});
-		throw error;
-	}
-	const page = getEditor();
 	const errors = [];
-	page.on("pageerror", (e) => errors.push(e.message));
-	page.setDefaultTimeout(12000);
+	async function launch() {
+		checkInterrupted();
+		child = spawn(
+			packaged || electron,
+			[
+				...(packaged ? [] : ["."]),
+				"--user-data-dir=" + profile,
+				"--remote-debugging-address=127.0.0.1",
+				"--remote-debugging-port=0",
+			],
+			{
+				env: { ...env, TMPDIR: profile + "/", JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+				detached: true,
+				stdio: ["ignore", "pipe", "pipe"],
+			},
+		);
+		// Report startup phases on timeout without printing profile paths
+		// or the local debug endpoint.
+		const stages = new Set();
+		child.stdout.on("data", (chunk) => {
+			for (const stage of [
+				"[media-server]",
+				"RECORDINGS_DIR:",
+				"[dev-open-recording]",
+				"[editor-window]",
+			]) {
+				if (chunk.includes(stage)) stages.add(stage);
+			}
+		});
+		browser = await chromium.connectOverCDP(await devTools(child), { timeout: 12000 });
+		const context = browser.contexts()[0];
+		const getEditor = () => context.pages().find((p) => p.url().includes("windowType=editor"));
+		try {
+			await expect
+				.poll(
+					() => {
+						checkInterrupted();
+						return Boolean(getEditor());
+					},
+					{ timeout: 20000 },
+				)
+				.toBe(true);
+		} catch (error) {
+			checkInterrupted();
+			console.error("Editor startup", {
+				stages: [...stages],
+				windows: context
+					.pages()
+					.map((p) => new URL(p.url()).searchParams.get("windowType")),
+			});
+			throw error;
+		}
+		const page = getEditor();
+		page.on("pageerror", (e) => errors.push(e.message));
+		page.setDefaultTimeout(12000);
+
+		await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
+
+		return page;
+	}
+	const page = await launch();
 	const button = (name) => page.getByRole("button", { name, exact: true });
-	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
+	if (parakeet) await writeFile(media.replace(/\.mp4$/, ".jshow-session.json"), "{truncated");
 	await page.getByRole("radio", { name: parakeet ? "Captions" : "자막", exact: true }).click();
 	if (parakeet) {
 		await expect(page.getByRole("button", { name: /Speech model/ })).toContainText(
@@ -439,6 +498,45 @@ try {
 		(await readdir(profile)).filter((name) => name.startsWith("jshow-captions-")),
 		[],
 	);
+	if (parakeet && process.argv.includes("--quit")) {
+		const sentinel = "I edited this before quitting.";
+		await rows.first().fill(sentinel);
+		await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+		await expect
+			.poll(async () => (await saved())?.autoCaptions?.[0]?.text, { timeout: 15000 })
+			.toBe(sentinel);
+		const before = (await saved()).autoCaptions;
+		const project = (await readdir(projects)).find((name) => name.endsWith(".jshow"));
+		const projectName = path.basename(project, ".jshow");
+		await quitDuringRecognition(child, profile, button("Regenerate Captions"));
+		assert.deepEqual((await saved())?.autoCaptions, before);
+		await browser.close().catch(() => undefined);
+		await stop(child);
+		child = undefined;
+		const reopened = await launch();
+		await reopened.getByRole("button", { name: "Home", exact: true }).click();
+		const home = reopened.getByRole("dialog", { name: "Projects dashboard" });
+		await home.getByRole("button", { name: projectName, exact: true }).click();
+		await expect(reopened.locator('[data-variant="caption"]')).toHaveCount(before.length, {
+			timeout: 15000,
+		});
+		await reopened.getByRole("radio", { name: "Captions", exact: true }).click();
+		await reopened.getByRole("button", { name: title, exact: true }).click();
+		const restored = reopened.getByRole("dialog", { name: title }).locator("textarea");
+		await expect(restored).toHaveCount(before.length);
+		assert.deepEqual(
+			await restored.evaluateAll((rows) => rows.map((row) => row.value)),
+			before.map((cue) => cue.text),
+		);
+		assert.deepEqual(
+			JSON.parse(await readFile(path.join(projects, project), "utf8")).editor.autoCaptions,
+			before,
+		);
+		assert.deepEqual(errors, []);
+		console.log(
+			"PASS · Reopened the saved project from Home in a fresh process and found the manual edit",
+		);
+	}
 	checkInterrupted();
 	console.log(
 		parakeet

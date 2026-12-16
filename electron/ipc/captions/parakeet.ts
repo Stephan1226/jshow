@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { cancellableLookup } from "../mediaToolProcess";
 import type { CaptionCuePayload, CaptionWordPayload } from "../types";
 import { assertParakeetModelDirectory } from "./parakeetModel";
 import { buildCaptionTextFromWords } from "./parser";
@@ -215,8 +216,11 @@ async function getPcmData(file: fs.FileHandle) {
 export async function transcribeParakeetAudio(
 	wavPath: string,
 	modelPath: string,
+	signal?: AbortSignal,
 ): Promise<CaptionCuePayload[]> {
-	await assertParakeetModelDirectory(modelPath);
+	signal?.throwIfAborted();
+	await cancellableLookup(signal, () => assertParakeetModelDirectory(modelPath));
+	signal?.throwIfAborted();
 	let sherpa: Sherpa;
 	try {
 		sherpa = nodeRequire("sherpa-onnx-node") as Sherpa;
@@ -240,6 +244,7 @@ export async function transcribeParakeetAudio(
 			modelType: "nemo_transducer",
 		},
 	});
+	signal?.throwIfAborted();
 	const file = await fs.open(wavPath, "r");
 	try {
 		const pcm = await getPcmData(file);
@@ -256,11 +261,22 @@ export async function transcribeParakeetAudio(
 			const { bytesRead } = await file.read(bytes, 0, bytes.length, pcm.offset + start * 2);
 			if (bytesRead !== bytes.length)
 				throw new Error("Caption audio was truncated during transcription.");
+			signal?.throwIfAborted();
 			const samples = new Float32Array(end - start);
 			for (let i = 0; i < samples.length; i++) samples[i] = bytes.readInt16LE(i * 2) / 32768;
 			const stream = recognizer.createStream();
 			stream.acceptWaveform({ sampleRate: 16000, samples });
-			const result = await recognizer.decodeAsync(stream);
+			const decoding = recognizer.decodeAsync(stream);
+			// The isolated editor test observes the actual callback boundary,
+			// without recording paths, speech, model output or wall-clock time.
+			const diagnose = Boolean(process.env.JSHOW_DEV_OPEN_RECORDING_INPUT);
+			if (diagnose) console.log("[parakeet] decode-started");
+			const result = await decoding;
+			if (diagnose)
+				console.log(
+					signal?.aborted ? "[parakeet] decode-canceled" : "[parakeet] decode-completed",
+				);
+			signal?.throwIfAborted();
 			const chunkWords = parseParakeetWords(result, start / 16);
 			for (const word of chunkWords) {
 				const adjusted = alignParakeetWord(word, samples, start / 16);

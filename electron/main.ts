@@ -34,6 +34,7 @@ import {
 	withHiddenDockEditorMenus,
 } from "./editorCommandMenu";
 import { getGpuBlocklistOverrideSwitches, getGpuSwitches } from "./gpuSwitches";
+import { captionJob } from "./ipc/captions/captionJob";
 import {
 	cleanupAllExportStreams,
 	cleanupNativeVideoExportSessions,
@@ -1058,14 +1059,18 @@ app.on("will-quit", (event) => {
 	}
 	const cleanup = cleanupNativeVideoExportSessions();
 	const diagnosticWrites = drainAppProcessDiagnostics();
-	if (!cleanup && !diagnosticWrites) return;
+	const captions = captionJob.shutdown();
+	if (!cleanup && !diagnosticWrites && !captions) return;
 	event.preventDefault();
 	quitCleanupState = "waiting";
 	let timeout: NodeJS.Timeout | undefined;
 	const deadline = new Promise<void>((resolve) => {
 		timeout = setTimeout(resolve, 3000);
 	});
-	void Promise.race([Promise.allSettled([cleanup, diagnosticWrites]), deadline]).finally(() => {
+	// A native recognition window already in progress must deliver its
+	// callback before Node exits. Cancel all further windows immediately.
+	const otherCleanup = Promise.race([Promise.allSettled([cleanup, diagnosticWrites]), deadline]);
+	void Promise.allSettled([otherCleanup, captions]).finally(() => {
 		clearTimeout(timeout);
 		quitCleanupState = "ready";
 		app.quit();
