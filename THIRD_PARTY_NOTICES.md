@@ -190,3 +190,20 @@ dependency trees. See `licenses/manifest.json` and `licenses/npm` in the install
 application. The inventory also identifies packages that provide metadata or a
 README without a separate license file; it is not a substitute for reviewing
 the actual bundled native libraries or satisfying corresponding-source obligations.
+
+## jshow Apple Silicon helpers
+
+jshow builds [whisper.cpp v1.8.4](https://github.com/ggml-org/whisper.cpp/tree/v1.8.4)
+for local transcription. The MIT license and copyright of the ggml authors
+are in [build/legal/whisper.cpp/LICENSE](build/legal/whisper.cpp/LICENSE).
+Speech models download separately when selected.
+
+The rendering helper uses the Rust standard library and the crates pinned in
+[Cargo.lock](electron/native/render/Cargo.lock). The macOS arm64 package
+includes the compiler version, dependency versions and license inventory in
+`licenses/native/mac-arm64.json`, with copies of their notices in
+`licenses/native/rust/` and `licenses/native/whisper.cpp/`.
+The CLI includes [YaRN](build/legal/whisper.cpp/LICENSE-YaRN),
+[stb_vorbis](build/legal/whisper.cpp/LICENSE-stb_vorbis) and
+[miniaudio](build/legal/whisper.cpp/LICENSE-miniaudio) code. The linked files
+contain the respective copyright and permission notices.

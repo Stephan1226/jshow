@@ -13,6 +13,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertFfmpegSourceClearance } from "./ffmpeg-source-clearance.mjs";
+import { prepareMacNativeNotices } from "./mac-native-notices.mjs";
 import { assertNativeHelperManifest } from "./native-helper-manifest.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -407,6 +408,13 @@ export default async function beforePack(context) {
 		platform,
 		arch,
 	});
+	if (platform === "darwin" && arch === "arm64") {
+		manifest.nativeInventorySha256 = prepareMacNativeNotices(projectDir, outputDir);
+		await writeFile(
+			path.join(outputDir, "manifest.json"),
+			JSON.stringify(manifest, null, 2) + "\n",
+		);
+	}
 	console.log(
 		`[licenses] Prepared notices for ${manifest.packages.length} packages in ${path.relative(projectDir, outputDir)}.`,
 	);

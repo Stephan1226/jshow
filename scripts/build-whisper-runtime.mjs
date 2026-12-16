@@ -4,14 +4,20 @@ import { createWriteStream, existsSync, rmSync } from "node:fs";
 import { chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { get as httpsGet } from "node:https";
 import path from "node:path";
-
+import { machoContentHash } from "./macho-content-hash.mjs";
+import {
+	whisperRecipeSha256,
+	whisperSourceRevision,
+	whisperSourceSha256,
+	whisperSourceUrl,
+	whisperVersion,
+} from "./whisper-source.mjs";
 import {
 	configureWithWindowsCmakeGenerator,
 	WINDOWS_VISUAL_STUDIO_INSTALL_DIRS,
 } from "./windows-cmake-generators.mjs";
 
 const projectRoot = process.cwd();
-const whisperVersion = "v1.8.4";
 const macosDeploymentTarget = "14.0";
 const nativeRoot = path.join(projectRoot, "electron", "native");
 const cacheRoot = path.join(projectRoot, ".tmp", "whisper-runtime");
@@ -74,16 +80,20 @@ function getRequestedArchitectures(platform) {
 
 function createDarwinTarget(arch) {
 	const targetArch = arch === "arm64" ? "arm64" : "x64";
-	const isCrossCompile = targetArch !== getHostArch();
+	// Keep the runtime portable across Apple Silicon generations and do not
+	// embed the build machine's checkout path in diagnostics.
+	const remap = '-ffile-prefix-map="' + projectRoot + '=jshow"';
 	const configureArgs = [
 		"-DCMAKE_BUILD_TYPE=Release",
+		"-DGGML_NATIVE=OFF",
+		"-DGGML_OPENMP=OFF",
+		"-DCMAKE_C_FLAGS=" + remap,
+		"-DCMAKE_CXX_FLAGS=" + remap,
+		"-DCMAKE_OBJC_FLAGS=" + remap,
+		"-DCMAKE_OBJCXX_FLAGS=" + remap,
 		`-DCMAKE_OSX_ARCHITECTURES=${targetArch === "arm64" ? "arm64" : "x86_64"}`,
 		`-DCMAKE_OSX_DEPLOYMENT_TARGET=${macosDeploymentTarget}`,
 	];
-
-	if (isCrossCompile) {
-		configureArgs.push("-DGGML_NATIVE=OFF");
-	}
 
 	return {
 		platform: "darwin",
@@ -133,10 +143,6 @@ function getTargetConfigs() {
 	throw new Error(
 		`[build-whisper-runtime] Unsupported platform: ${process.platform}/${process.arch}`,
 	);
-}
-
-function getSourceArchiveUrl() {
-	return `https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${whisperVersion}.tar.gz`;
 }
 
 function findCmake() {
@@ -305,21 +311,30 @@ async function ensureSourceTree() {
 		extractRoot,
 		`whisper.cpp-${whisperVersion.replace(/^v/, "")}`,
 	);
-	if (existsSync(path.join(extractedSourceDir, "CMakeLists.txt"))) {
-		return extractedSourceDir;
+	await mkdir(cacheRoot, { recursive: true });
+	if (!existsSync(archivePath) || (await getFileSha256(archivePath)) !== whisperSourceSha256) {
+		console.log(
+			`[build-whisper-runtime] Downloading verified whisper.cpp ${whisperVersion} source...`,
+		);
+		await rm(archivePath, { force: true });
+		await downloadFile(whisperSourceUrl, archivePath);
 	}
-
-	await rm(extractRoot, { recursive: true, force: true });
+	if ((await getFileSha256(archivePath)) !== whisperSourceSha256) {
+		await rm(archivePath, { force: true });
+		throw new Error("Whisper source checksum mismatch");
+	}
+	// Rebuild from the verified archive, without reusing an edited extraction.
+	await rm(extractRoot, { force: true, recursive: true });
 	await mkdir(extractRoot, { recursive: true });
-
-	if (!existsSync(archivePath)) {
-		console.log(`[build-whisper-runtime] Downloading whisper.cpp ${whisperVersion} source...`);
-		await downloadFile(getSourceArchiveUrl(), archivePath);
-	}
-
 	ensureTarAvailable();
 	execFileSync("tar", ["-xzf", archivePath, "-C", extractRoot], { stdio: "inherit" });
 
+	if (
+		!(await readFile(path.join(extractedSourceDir, "LICENSE"))).equals(
+			await readFile(path.join(projectRoot, "build/legal/whisper.cpp/LICENSE")),
+		)
+	)
+		throw new Error("Whisper source license differs from the packaged license.");
 	if (!existsSync(path.join(extractedSourceDir, "CMakeLists.txt"))) {
 		throw new Error(
 			`[build-whisper-runtime] Extracted whisper.cpp source not found at ${extractedSourceDir}`,
@@ -341,6 +356,12 @@ async function shouldSkipBuild(target) {
 		const binaryPath = path.join(target.outputDir, binaryName);
 		return (
 			manifest.version === whisperVersion &&
+			manifest.platform === target.platform &&
+			(target.platform !== "darwin" ||
+				(manifest.binary === binaryName &&
+					manifest.recipeSha256 === whisperRecipeSha256 &&
+					manifest.sourceSha256 === whisperSourceSha256 &&
+					manifest.contentSha256 === machoContentHash(await readFile(binaryPath)))) &&
 			manifest.arch === target.arch &&
 			manifest.macosDeploymentTarget === target.macosDeploymentTarget &&
 			existsSync(binaryPath)
@@ -356,6 +377,12 @@ function getConfigureArgs(sourceDir, target, generator, toolset) {
 		sourceDir,
 		"-B",
 		target.buildRoot,
+		// The archive is extracted under the app checkout. Disable both
+		// independent CMake Git probes, or ggml embeds jshow's HEAD in the CLI.
+		"-DGIT_EXE:FILEPATH=OFF",
+		"-DGIT_EXECUTABLE:FILEPATH=OFF",
+		"-DCMAKE_DISABLE_FIND_PACKAGE_Git=ON",
+		"-DGGML_BUILD_COMMIT=" + whisperSourceRevision,
 		"-DWHISPER_BUILD_TESTS=OFF",
 		"-DWHISPER_BUILD_SERVER=OFF",
 		"-DBUILD_SHARED_LIBS=OFF",
@@ -370,6 +397,7 @@ function getConfigureArgs(sourceDir, target, generator, toolset) {
 function getBuildArgs(target) {
 	const args = ["--build", target.buildRoot, "--config", "Release"];
 
+	if (target.platform === "darwin") args.push("--target", "whisper-cli");
 	if (target.platform !== "win32") {
 		args.push("--parallel");
 	}
@@ -390,7 +418,9 @@ async function findRuntimeArtifacts(target) {
 
 		const entries = await readdir(candidateDir);
 		const runtimeEntries = entries.filter((entry) =>
-			/^(whisper|ggml|libwhisper|libggml)/i.test(entry),
+			target.platform === "darwin"
+				? entry === "whisper-cli"
+				: /^(whisper|ggml|libwhisper|libggml)/i.test(entry),
 		);
 		if (runtimeEntries.length > 0) {
 			return {
@@ -417,6 +447,7 @@ async function stageRuntimeArtifacts(target, candidateDir, runtimeEntries) {
 			continue;
 		}
 
+		if (target.platform === "darwin") await rm(destinationPath, { force: true });
 		await cp(sourcePath, destinationPath, { force: true });
 		if (target.platform !== "win32") {
 			await chmod(destinationPath, 0o755).catch(() => undefined);
@@ -429,6 +460,15 @@ async function stageRuntimeArtifacts(target, candidateDir, runtimeEntries) {
 		JSON.stringify(
 			{
 				version: whisperVersion,
+				...(target.platform === "darwin"
+					? {
+							recipeSha256: whisperRecipeSha256,
+							sourceSha256: whisperSourceSha256,
+							contentSha256: machoContentHash(
+								await readFile(path.join(target.outputDir, "whisper-cli")),
+							),
+						}
+					: {}),
 				platform: target.platform,
 				arch: target.arch,
 				macosDeploymentTarget: target.macosDeploymentTarget,
@@ -507,7 +547,7 @@ async function main() {
 
 		throw new Error(
 			`[build-whisper-runtime] CMake is required to stage the whisper runtime for: ${missing}. ` +
-				"Install CMake and retry, or set WHISPER_RUNTIME_ALLOW_MISSING=1 to build without auto-caption support.",
+				"Install CMake and retry. WHISPER_RUNTIME_ALLOW_MISSING=1 may skip this step for local development. Apple Silicon packaging requires the CLI.",
 		);
 	}
 
@@ -525,6 +565,8 @@ async function main() {
 			continue;
 		}
 
+		if (target.platform === "darwin")
+			await rm(target.buildRoot, { recursive: true, force: true });
 		await mkdir(target.buildRoot, { recursive: true });
 
 		console.log(
