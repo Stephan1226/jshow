@@ -94,6 +94,7 @@ export function runMediaTool(
 				.finally(() => {
 					// A shim that escaped the tree might have inherited stderr.
 					// The managed runtime has already been signaled.
+					child.stdout?.destroy();
 					child.stderr?.destroy();
 				});
 		};

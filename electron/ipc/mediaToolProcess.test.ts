@@ -124,3 +124,48 @@ it("preserves CLI diagnostics and caps error output", async () => {
 		code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
 	});
 });
+
+it("releases a probe's pipes even if the launcher passes stdout outside its group", async () => {
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-probe-pipe-"));
+	const ready = path.join(dir, "started");
+	const stop = path.join(dir, "release");
+	const done = path.join(dir, "finished");
+	const controller = new AbortController();
+	// Simulate a different process holding the pipe. It ends on a
+	// test-owned signal file, with an independent fail-safe deadline.
+	const worker = `
+		const fs=require("node:fs");
+		fs.writeFileSync(process.argv[1],"ready");
+		const end=Date.now()+5000;
+		setInterval(()=>{
+			if(fs.existsSync(process.argv[2])||Date.now()>=end){
+				fs.writeFileSync(process.argv[3],"done");process.exit(0);
+			}
+		},20);
+	`;
+	const launcher = `
+		require("node:child_process").spawn(process.execPath,["-e",...process.argv.slice(1)],{detached:true,stdio:["ignore","inherit","ignore"]}).unref();
+	`;
+	const task = runMediaTool(process.execPath, ["-e", launcher, worker, ready, stop, done], {
+		timeout: 7000,
+		maxBuffer: 1024,
+		signal: controller.signal,
+		captureOutput: true,
+	});
+	const aborted = expect(task).rejects.toMatchObject({ name: "AbortError" });
+	try {
+		await vi.waitFor(() => fs.access(ready), { timeout: 3500 });
+		controller.abort();
+		await aborted;
+		await expect(fs.access(done)).rejects.toMatchObject({ code: "ENOENT" });
+	} finally {
+		controller.abort();
+		await fs.writeFile(stop, "stop");
+		await task.catch(() => undefined);
+		try {
+			await vi.waitFor(() => fs.access(done), { timeout: 3000 });
+		} finally {
+			await fs.rm(dir, { recursive: true, force: true });
+		}
+	}
+}, 12000);
