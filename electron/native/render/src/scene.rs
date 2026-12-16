@@ -50,6 +50,8 @@ struct Segment {
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 struct Camera {
+    pan: Option<[f32; 5]>,
+    radial: Option<[f32; 3]>,
     time_ms: f64,
     scale: f32,
     x: f32,
@@ -112,6 +114,8 @@ struct Sprite {
 #[repr(C)]
 #[derive(Debug, Default)]
 pub struct Frame {
+    pub camera: [f32; 4], // center in screen pixels, radial strength, directional sample pairs
+    pub pan: [f32; 4],
     pub rect: [f32; 4],
     pub crop: [f32; 4],
     pub effects: [f32; 4], // corner radius, shadow strength, shadow scale, pointer shadow blur
@@ -121,7 +125,7 @@ pub struct Frame {
     pub motion: [f32; 4],        // directional blur spread and shift
     pub pointer_style: [f32; 4], // opacity, shadow opacity, shadow offset and sample pairs
 }
-const _: () = assert!(size_of::<Frame>() == 128);
+const _: () = assert!(size_of::<Frame>() == 160);
 
 impl Scene {
     pub fn frame_count(&self) -> u32 {
@@ -191,7 +195,14 @@ impl Scene {
         if !self.zoom_telemetry.is_empty()
             && (self.zoom_telemetry.len() != self.frame_count() as usize
                 || self.zoom_telemetry.iter().enumerate().any(|(i, c)| {
-                    !(0.01..=100.0).contains(&c.scale)
+                    c.pan.is_some_and(|a| {
+                        a[..4].iter().any(|v| v.abs() > 16384.0)
+                            || !(0.0..=8.0).contains(&a[4])
+                            || a[4].fract() != 0.0
+                    }) || c.radial.is_some_and(|a| {
+                        a[0].abs() > 1e6 || a[1].abs() > 1e6 || !(0.0..=1.0).contains(&a[2])
+                    }) || (c.radial.is_some() && c.pan.is_some())
+                        || !(0.01..=100.0).contains(&c.scale)
                         || c.x.abs() > 1e6
                         || c.y.abs() > 1e6
                         || (c.time_ms - self.frame_ms(i as u32)).abs() > 0.1
@@ -319,6 +330,15 @@ impl Scene {
             ],
             ..Frame::default()
         };
+        if let Some(camera) = self.zoom_telemetry.get(index as usize) {
+            if let Some([x, y, strength]) = camera.radial {
+                frame.camera = [x, y, strength, 0.0];
+            }
+            if let Some([dx, dy, sx, sy, pairs]) = camera.pan {
+                frame.pan = [dx, dy, sx, sy];
+                frame.camera[3] = pairs;
+            }
+        }
         if self.cursor_telemetry.is_empty() {
             return frame;
         }
@@ -482,6 +502,32 @@ mod tests {
             json!({"backgroundBlurPx":10000}),
         ] {
             assert!(scene(data).validate().is_err());
+        }
+    }
+
+    #[test]
+    fn isolates_camera_blur_modes_and_bounds_gpu_work() {
+        let mut s = scene(json!({
+            "frameRate":2,
+            "zoomTelemetry":[
+                {"timeMs":0,"x":0,"y":0,"scale":1,"radial":[300,200,0.1]},
+                {"timeMs":500,"x":-130,"y":-60,"scale":2,"pan":[-12.0,0.5,-0.5,0.05,7]}
+            ]
+        }));
+        s.validate().unwrap();
+        let crop = s.crop(800, 600).unwrap();
+        assert_eq!(s.frame(0, crop).camera, [300.0, 200.0, 0.1, 0.0]);
+        assert_eq!(s.frame(1, crop).camera, [0.0, 0.0, 0.0, 7.0]);
+        assert_eq!(s.frame(1, crop).pan, [-12.0, 0.5, -0.5, 0.05]);
+        s.zoom_telemetry[0].pan = s.zoom_telemetry[1].pan;
+        assert!(s.validate().is_err());
+        s.zoom_telemetry[0].pan = None;
+        s.zoom_telemetry[0].radial = Some([0.0, 0.0, 1.5]);
+        assert!(s.validate().is_err());
+        s.zoom_telemetry[0].radial = None;
+        for pairs in [-1.0, 2.5, 9.0] {
+            s.zoom_telemetry[1].pan = Some([0.0, 0.0, 0.0, 0.0, pairs]);
+            assert!(s.validate().is_err());
         }
     }
 

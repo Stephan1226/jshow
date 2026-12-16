@@ -3,6 +3,7 @@ import { CURSOR_MOTION_PRESETS } from "../cursorMotionPresets";
 import type { ZoomRegion } from "../types";
 import {
 	computeRegionStrength,
+	createZoomRegionResolver,
 	findDominantRegion,
 	getConnectedZoomEndMs,
 	getZoomRegionTiming,
@@ -281,4 +282,21 @@ describe("connected zoom duration", () => {
 			expect(findDominantRegion([region, short, last], time, options).strength).toBe(0);
 		}
 	});
+});
+
+it("resolves short connected regions in either seek direction without rebuilding the chain", () => {
+	const blocks: ZoomRegion[] = Array.from({ length: 20000 }, (_, i) => ({
+		...region,
+		id: "r" + i,
+		startMs: i * 100,
+		endMs: i * 100 + 100,
+	}));
+	const at = createZoomRegionResolver(blocks, { connectZooms: true });
+	for (const n of [10000, 19998, 3, 540, 15000, 0]) {
+		const sample = at(n * 100 + 50);
+		expect(sample.region?.id).toBe("r" + (n + 1));
+		expect(sample.transition?.key).toContain("r" + n + ":r" + (n + 1) + ":");
+	}
+	expect(at(-1).region).toBeNull();
+	expect(at(2_100_000).region).toBeNull();
 });

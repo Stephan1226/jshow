@@ -18,7 +18,8 @@
     AVAssetWriterInputPixelBufferAdaptor *adaptor;
     id<MTLDevice> device;
     id<MTLCommandQueue> queue;
-    id<MTLComputePipelineState> composite;
+    id<MTLComputePipelineState> composite, prepareLuma;
+    id<MTLTexture> screenLuma;
     id<MTLTexture> background, atlas;
     CVMetalTextureCacheRef cache;
     NSString *transfer;
@@ -150,7 +151,10 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
     }
     m->composite = [m->device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"composite"]
                                                             error:&error];
-    if (!m->composite) {
+    m->prepareLuma =
+        [m->device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"prepareLuma"]
+                                                 error:&error];
+    if (!m->composite || !m->prepareLuma) {
         report(@"Metal compositor", error);
         return NO;
     }
@@ -386,23 +390,48 @@ int js_read(void *context, void **out, double *pts, double *duration, uint32_t *
 
 void js_release_pixel(void *pixel) { CVPixelBufferRelease((CVPixelBufferRef)pixel); }
 
-static BOOL bindPlane(Media *m, Pending *job, id<MTLComputeCommandEncoder> encoder, int index, int plane,
-                      BOOL output) {
+static BOOL mapPlane(Media *m, Pending *job, int plane, BOOL output) {
     CVPixelBufferRef pixel = output ? job->output : job->source;
     NSDictionary *attrs = @{
-        (__bridge id)kCVMetalTextureUsage : @(output ? MTLTextureUsageShaderWrite : MTLTextureUsageShaderRead)
+        (__bridge id)
+        kCVMetalTextureUsage : @(output ? MTLTextureUsageShaderWrite : MTLTextureUsageShaderRead)
     };
     CVMetalTextureRef *texture = &job->textures[plane + (output ? 2 : 0)];
     CVReturn result = CVMetalTextureCacheCreateTextureFromImage(
         NULL, m->cache, pixel, (__bridge CFDictionaryRef)attrs,
-        plane ? MTLPixelFormatRG8Unorm : MTLPixelFormatR8Unorm, CVPixelBufferGetWidthOfPlane(pixel, plane),
-        CVPixelBufferGetHeightOfPlane(pixel, plane), plane, texture);
+        plane ? MTLPixelFormatRG8Unorm : MTLPixelFormatR8Unorm,
+        CVPixelBufferGetWidthOfPlane(pixel, plane), CVPixelBufferGetHeightOfPlane(pixel, plane), plane,
+        texture);
     if (result != kCVReturnSuccess || !*texture)
         return NO;
-    id<MTLTexture> planeTexture = CVMetalTextureGetTexture(*texture);
-    if (!planeTexture)
+    return CVMetalTextureGetTexture(*texture) != nil;
+}
+
+static const NSUInteger frameBytes = 40 * sizeof(float);
+
+// One private R8 surface per export. Tracked hazards on the same command queue
+// order reads and writes even with several frames pending at the encoder.
+static BOOL rasterizeLuma(Media *m, Pending *job, const float *params) {
+    if (!m->screenLuma) {
+        MTLTextureDescriptor *desc =
+            [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm
+                                                               width:m->width
+                                                              height:m->height
+                                                           mipmapped:NO];
+        desc.storageMode = MTLStorageModePrivate;
+        desc.usage = MTLTextureUsageShaderWrite | MTLTextureUsageShaderRead;
+        m->screenLuma = [m->device newTextureWithDescriptor:desc];
+        if (!m->screenLuma)
+            return NO;
+    }
+    id<MTLComputeCommandEncoder> encoder = [job->commands computeCommandEncoder];
+    if (!encoder)
         return NO;
-    [encoder setTexture:planeTexture atIndex:index];
+    [encoder setComputePipelineState:m->prepareLuma];
+    [encoder setTexture:CVMetalTextureGetTexture(job->textures[0]) atIndex:0];
+    [encoder setTexture:m->screenLuma atIndex:1];
+    [encoder setBytes:params length:frameBytes atIndex:0];
+    dispatchGrid(encoder, m->prepareLuma, m->width, m->height);
     return YES;
 }
 
@@ -424,19 +453,29 @@ void *js_submit(void *context, void *pixel, const float *params) {
             kCVReturnSuccess)
             return NULL;
         job->commands = [m->queue commandBuffer];
+        if (!mapPlane(m, job, 0, NO) || !mapPlane(m, job, 1, NO) || !mapPlane(m, job, 0, YES) ||
+            !mapPlane(m, job, 1, YES)) {
+            report(@"Cannot map video planes to Metal", nil);
+            return NULL;
+        }
+        // Frame.camera.zw contains the radial strength and pan pair count.
+        BOOL moving = params[2] > 0.0001f || params[3] > 0;
+        if (moving && !rasterizeLuma(m, job, params)) {
+            report(@"Cannot prepare camera texture", nil);
+            return NULL;
+        }
         id<MTLComputeCommandEncoder> encoder = [job->commands computeCommandEncoder];
         if (!encoder)
             return NULL;
         [encoder setComputePipelineState:m->composite];
-        if (!bindPlane(m, job, encoder, 0, 0, NO) || !bindPlane(m, job, encoder, 1, 1, NO) ||
-            !bindPlane(m, job, encoder, 4, 0, YES) || !bindPlane(m, job, encoder, 5, 1, YES)) {
-            [encoder endEncoding];
-            report(@"Cannot map video planes to Metal", nil);
-            return NULL;
-        }
+        [encoder setTexture:CVMetalTextureGetTexture(job->textures[0]) atIndex:0];
+        [encoder setTexture:CVMetalTextureGetTexture(job->textures[1]) atIndex:1];
+        [encoder setTexture:CVMetalTextureGetTexture(job->textures[2]) atIndex:4];
+        [encoder setTexture:CVMetalTextureGetTexture(job->textures[3]) atIndex:5];
+        [encoder setTexture:moving ? m->screenLuma : m->background atIndex:6];
         [encoder setTexture:m->background atIndex:2];
         [encoder setTexture:m->atlas atIndex:3];
-        [encoder setBytes:params length:32 * sizeof(float) atIndex:0];
+        [encoder setBytes:params length:frameBytes atIndex:0];
         [encoder setBytes:&matrix601 length:sizeof(matrix601) atIndex:1];
         uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];
         [encoder setBytes:&use709 length:sizeof(use709) atIndex:2];

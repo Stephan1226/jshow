@@ -78,6 +78,7 @@ export function shouldComposePreviewFrame({
 
 /** Resolve the camera target for a media timestamp, independent of renderer. */
 export function resolveSceneZoomTarget({
+	resolveRegionAt,
 	zoomRegions,
 	timeMs,
 	cursorTimeMs = timeMs,
@@ -92,6 +93,7 @@ export function resolveSceneZoomTarget({
 	sourceCrop,
 }: {
 	zoomRegions: ZoomRegion[];
+	resolveRegionAt?: (timeMs: number) => ReturnType<typeof findDominantRegion>;
 	timeMs: number;
 	cursorTimeMs?: number;
 	connectZooms?: boolean;
@@ -107,6 +109,7 @@ export function resolveSceneZoomTarget({
 	// Match the cursor overlay's microsecond grid at speed and cut boundaries.
 	cursorTimeMs = Math.round(cursorTimeMs * 1000) / 1000;
 	const { region, strength, zoomingOut, blendedScale, transition, completedTransition } =
+		resolveRegionAt?.(timeMs) ??
 		findDominantRegion(zoomRegions, timeMs, {
 			connectZooms,
 			zoomInDurationMs,

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmod, copyFile, mkdir } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
 if (process.platform !== "darwin" || (process.env.JSHOW_ARCH || process.arch) !== "arm64") {
@@ -22,5 +22,15 @@ execFileSync(
 const output = path.join(native, "bin", "darwin-arm64");
 await mkdir(output, { recursive: true });
 const name = "jshow-render";
-await copyFile(path.join(targetDir, arch, "release", name), path.join(output, name));
-await chmod(path.join(output, name), 0o755);
+// macOS caches the signing identity of a previously executed inode.
+// Publish a new file atomically so rebuilding a running helper cannot
+// invalidate its signature or leave a partial executable behind.
+const stage = await mkdtemp(path.join(output, ".jshow-render-"));
+try {
+	const pending = path.join(stage, name);
+	await copyFile(path.join(targetDir, arch, "release", name), pending);
+	await chmod(pending, 0o755);
+	await rename(pending, path.join(output, name));
+} finally {
+	await rm(stage, { recursive: true, force: true });
+}

@@ -100,34 +100,49 @@ export function getConnectedZoomEndMs(
 	return Math.max(region.endMs, region.startMs + exitDurationMs);
 }
 
+type Connections = {
+	pairs: ConnectedRegionPair[];
+	incoming: Map<string, ConnectedRegionPair>;
+	outgoing: Map<string, ConnectedRegionPair>;
+	chains: Map<ZoomRegion, Pick<ZoomRegion, "startMs" | "endMs">>;
+	transitionsAt: (timeMs: number) => ConnectedRegionPair[];
+};
+
 function getChainRegion(
 	region: ZoomRegion,
-	pairs: ConnectedRegionPair[],
+	timeline: Connections,
 	options: DominantRegionOptions,
-): ZoomRegion {
+): Pick<ZoomRegion, "startMs" | "endMs"> {
+	const cached = timeline.chains.get(region);
+	if (cached) return cached;
+	const { pairs, incoming: before, outgoing: after } = timeline;
 	let first = region;
 	let last = region;
+	const members = [region];
 	for (let i = 0; i < pairs.length; i += 1) {
-		const incoming = pairs.find((pair) => pair.nextRegion.id === first.id);
+		const incoming = before.get(first.id);
 		if (!incoming) break;
 		first = incoming.currentRegion;
+		members.push(first);
 	}
 	for (let i = 0; i < pairs.length; i += 1) {
-		const outgoing = pairs.find((pair) => pair.currentRegion.id === last.id);
+		const outgoing = after.get(last.id);
 		if (!outgoing) break;
 		last = outgoing.nextRegion;
+		members.push(last);
 	}
-	return {
-		...region,
+	const chain = {
 		startMs: first.startMs,
 		endMs: first.id === last.id ? last.endMs : getConnectedZoomEndMs(last, options),
 	};
+	for (const member of members) timeline.chains.set(member, chain);
+	return chain;
 }
 
 function sampleEnvelope(
 	region: ZoomRegion,
 	timeMs: number,
-	pairs: ConnectedRegionPair[],
+	pairs: Connections,
 	options: DominantRegionOptions,
 ) {
 	const chain = getChainRegion(region, pairs, options);
@@ -154,6 +169,7 @@ function getResolvedFocus(
 function getConnectedRegionPairs(regions: ZoomRegion[], options: DominantRegionOptions) {
 	const sortedRegions = [...regions].sort((a, b) => a.startMs - b.startMs);
 	const pairs: ConnectedRegionPair[] = [];
+	const outgoing = new Set<string>();
 
 	for (let index = sortedRegions.length - 2; index >= 0; index -= 1) {
 		const currentRegion = sortedRegions[index];
@@ -178,7 +194,7 @@ function getConnectedRegionPairs(regions: ZoomRegion[], options: DominantRegionO
 			following &&
 			following.endMs > following.startMs &&
 			following.startMs < destinationEnd &&
-			!pairs.some((pair) => pair.currentRegion.id === nextRegion.id)
+			!outgoing.has(nextRegion.id)
 		) {
 			// Keep this zoom independent if a later block leaves no room for its
 			// connected exit. Rendering and the timeline must agree on its bounds.
@@ -196,6 +212,7 @@ function getConnectedRegionPairs(regions: ZoomRegion[], options: DominantRegionO
 				: currentRegion.endMs;
 		if (transitionEnd <= transitionStart) continue;
 
+		outgoing.add(currentRegion.id);
 		pairs.push({
 			currentRegion,
 			nextRegion,
@@ -207,35 +224,27 @@ function getConnectedRegionPairs(regions: ZoomRegion[], options: DominantRegionO
 	return pairs;
 }
 
+type ActiveInterval = { region: ZoomRegion; startMs: number; endMs: number };
+
 function getActiveRegion(
-	regions: ZoomRegion[],
+	intervals: ActiveInterval[],
 	timeMs: number,
-	connectedPairs: ConnectedRegionPair[],
+	connections: Connections,
 	options: DominantRegionOptions,
 ) {
-	const activeRegions = regions
-		.map((region) => {
-			const incomingPair = connectedPairs.find((pair) => pair.nextRegion.id === region.id);
-			const activeStart = incomingPair?.transitionEnd ?? region.startMs;
-			const activeEnd =
-				incomingPair && !connectedPairs.some((pair) => pair.currentRegion.id === region.id)
-					? getConnectedZoomEndMs(region, options)
-					: region.endMs;
-			return {
-				region,
-				...(timeMs >= activeStart && timeMs < activeEnd
-					? sampleEnvelope(region, timeMs, connectedPairs, options)
-					: { strength: 0, zoomingOut: false }),
-			};
-		})
-		.filter((entry) => entry.strength > 0)
-		.sort((left, right) => {
-			if (right.strength !== left.strength) {
-				return right.strength - left.strength;
-			}
+	const activeRegions = [];
+	for (const { region, startMs, endMs } of intervals) {
+		if (!(timeMs >= startMs && timeMs < endMs)) continue;
+		const envelope = sampleEnvelope(region, timeMs, connections, options);
+		if (envelope.strength > 0) activeRegions.push({ region, ...envelope });
+	}
+	activeRegions.sort((left, right) => {
+		if (right.strength !== left.strength) {
+			return right.strength - left.strength;
+		}
 
-			return right.region.startMs - left.region.startMs;
-		});
+		return right.region.startMs - left.region.startMs;
+	});
 
 	if (activeRegions.length === 0) {
 		return null;
@@ -243,7 +252,7 @@ function getActiveRegion(
 
 	const activeRegion = activeRegions[0].region;
 	const activeScale = ZOOM_DEPTH_SCALES[activeRegion.depth];
-	const incomingPair = connectedPairs.find((pair) => pair.nextRegion.id === activeRegion.id);
+	const incomingPair = connections.incoming.get(activeRegion.id);
 
 	return {
 		region: {
@@ -274,10 +283,10 @@ function getActiveRegion(
 
 function getConnectedRegionTransition(
 	timeMs: number,
-	connectedPairs: ConnectedRegionPair[],
+	connections: Connections,
 	options: DominantRegionOptions,
 ) {
-	for (const pair of connectedPairs) {
+	for (const pair of connections.transitionsAt(timeMs)) {
 		if (timeMs >= pair.transitionStart && timeMs < pair.transitionEnd) {
 			const startScale = ZOOM_DEPTH_SCALES[pair.currentRegion.depth];
 			const endScale = ZOOM_DEPTH_SCALES[pair.nextRegion.depth];
@@ -301,7 +310,7 @@ function getConnectedRegionTransition(
 					),
 					focusSpace: "viewport" as const,
 				},
-				...sampleEnvelope(pair.currentRegion, timeMs, connectedPairs, options),
+				...sampleEnvelope(pair.currentRegion, timeMs, connections, options),
 				blendedScale: scale,
 				transition: {
 					key: connectionKey(pair),
@@ -318,29 +327,98 @@ function getConnectedRegionTransition(
 	return null;
 }
 
-export function findDominantRegion(
-	regions: ZoomRegion[],
-	timeMs: number,
-	options: DominantRegionOptions = {},
-): {
+type RegionSample = {
 	region: ZoomRegion | null;
 	strength: number;
 	zoomingOut: boolean;
 	blendedScale: number | null;
 	transition: ConnectedPanTransition | null;
 	completedTransition?: ConnectedPanTransition;
-} {
-	const connectedPairs = options.connectZooms ? getConnectedRegionPairs(regions, options) : [];
+};
 
-	if (options.connectZooms) {
-		const connectedTransition = getConnectedRegionTransition(timeMs, connectedPairs, options);
-		if (connectedTransition) {
-			return connectedTransition;
+// Most saved timelines are disjoint. Binary-search those on every frame and
+// preserve the original tie-breaking order for overlapping imported blocks.
+function indexIntervals<T>(values: T[], start: (value: T) => number, end: (value: T) => number) {
+	if (values.length < 8) return () => values;
+	const sorted = [...values].sort((a, b) => start(a) - start(b));
+	if (sorted.some((v, i) => i > 0 && end(sorted[i - 1]) > start(v))) return () => values;
+	return (timeMs: number) => {
+		let low = 0,
+			high = sorted.length;
+		while (low < high) {
+			const mid = Math.floor((low + high) / 2);
+			if (start(sorted[mid]) <= timeMs) low = mid + 1;
+			else high = mid;
 		}
-	}
+		return low > 0 ? [sorted[low - 1]] : [];
+	};
+}
 
-	const activeRegion = getActiveRegion(regions, timeMs, connectedPairs, options);
-	return activeRegion
-		? { ...activeRegion, transition: null }
-		: { region: null, strength: 0, zoomingOut: false, blendedScale: null, transition: null };
+/** Freeze only one export's region membership and timing. A new edit
+ * must never inherit a previous plan's connections or camera state. */
+export function createZoomRegionResolver(
+	regions: ZoomRegion[],
+	options: DominantRegionOptions = {},
+) {
+	const pairs = options.connectZooms ? getConnectedRegionPairs(regions, options) : [];
+	const incoming = new Map<string, ConnectedRegionPair>();
+	const outgoing = new Map<string, ConnectedRegionPair>();
+	for (const pair of pairs) {
+		if (!incoming.has(pair.nextRegion.id)) incoming.set(pair.nextRegion.id, pair);
+		if (!outgoing.has(pair.currentRegion.id)) outgoing.set(pair.currentRegion.id, pair);
+	}
+	const connections: Connections = {
+		pairs,
+		incoming,
+		outgoing,
+		chains: new Map(),
+		transitionsAt: indexIntervals(
+			pairs,
+			(p) => p.transitionStart,
+			(p) => p.transitionEnd,
+		),
+	};
+	const intervals = regions.map((region) => {
+		const before = incoming.get(region.id);
+		return {
+			region,
+			startMs: before?.transitionEnd ?? region.startMs,
+			endMs:
+				before && !outgoing.has(region.id)
+					? getConnectedZoomEndMs(region, options)
+					: region.endMs,
+		};
+	});
+	const activeAt = indexIntervals(
+		intervals,
+		(v) => v.startMs,
+		(v) => v.endMs,
+	);
+	return (timeMs: number): RegionSample => {
+		if (options.connectZooms) {
+			const connectedTransition = getConnectedRegionTransition(timeMs, connections, options);
+			if (connectedTransition) {
+				return connectedTransition;
+			}
+		}
+
+		const activeRegion = getActiveRegion(activeAt(timeMs), timeMs, connections, options);
+		return activeRegion
+			? { ...activeRegion, transition: null }
+			: {
+					region: null,
+					strength: 0,
+					zoomingOut: false,
+					blendedScale: null,
+					transition: null,
+				};
+	};
+}
+
+export function findDominantRegion(
+	regions: ZoomRegion[],
+	timeMs: number,
+	options: DominantRegionOptions = {},
+): RegionSample {
+	return createZoomRegionResolver(regions, options)(timeMs);
 }

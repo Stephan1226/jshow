@@ -37,6 +37,7 @@ out vec4 finalColor;
 
 uniform sampler2D uTexture;
 uniform vec4 uInputSize;
+uniform vec4 uInputClamp;
 uniform vec2 uCenter;
 uniform float uStrength;
 uniform float uSampleCount;
@@ -61,7 +62,10 @@ void main(void)
         float t = (float(i) + 0.5) * invSamples;
         float centered = t - 0.5;
         float weight = 1.0 / (1.0 + 3.0 * centered * centered);
-        acc += texture(uTexture, vTextureCoord + dir * (1.0 - t)) * weight;
+        // A connected zoom can put the focal point outside the viewport.
+        // Clamp to the rendered input instead of the texture pool's empty padding.
+        vec2 at = clamp(vTextureCoord + dir * (1.0 - t), uInputClamp.xy, uInputClamp.zw);
+        acc += texture(uTexture, at) * weight;
         totalWeight += weight;
     }
 
@@ -152,7 +156,8 @@ fn mainFragment(
     let t = (f32(i) + 0.5) * invSamples;
     let centered = t - 0.5;
     let weight = 1.0 / (1.0 + 3.0 * centered * centered);
-    acc = acc + textureSampleLevel(uTexture, uSampler, uv + dir * (1.0 - t), 0.0) * weight;
+    let at = clamp(uv + dir * (1.0 - t), gfu.uInputClamp.xy, gfu.uInputClamp.zw);
+    acc = acc + textureSampleLevel(uTexture, uSampler, at, 0.0) * weight;
     totalWeight = totalWeight + weight;
   }
 

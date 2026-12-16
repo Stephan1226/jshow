@@ -291,7 +291,7 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 			expect(skipReasons(override)).not.toContain("native-cursor-zoom-scaling-mismatch");
 		}
 	});
-	it("centers a source click in a cropped native export", () => {
+	it("centers a source click in a cropped native export", async () => {
 		const exporter = createExporter({
 			cropRegion: { x: 0.5, y: 0.2, width: 0.5, height: 0.6 },
 			zoomClassicMode: true,
@@ -308,7 +308,9 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 				},
 			],
 		});
-		const samples = exporterInternals(exporter).operations.getNativeStaticLayoutZoomTelemetry(
+		const samples = await exporterInternals(
+			exporter,
+		).operations.getNativeStaticLayoutZoomTelemetry(
 			{
 				...telemetryLayout,
 				centerOffsetX: 0,
@@ -323,7 +325,7 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		expect(frame.x + 0.2 * 1920 * frame.scale).toBeCloseTo(960);
 		expect(frame.y + (1 / 3) * 1080 * frame.scale).toBeCloseTo(540);
 	});
-	it("follows source telemetry in cropped native exports even with the cursor hidden", () => {
+	it("follows source telemetry in cropped native exports even with the cursor hidden", async () => {
 		const options = {
 			cropRegion: { x: 0.5, y: 0, width: 0.5, height: 1 },
 			zoomSmoothness: 0,
@@ -349,13 +351,13 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 			croppedDisplayWidth: 1920,
 			croppedDisplayHeight: 1080,
 		};
-		const hidden = exporterInternals(
+		const hidden = await exporterInternals(
 			createExporter({
 				...options,
 				showCursor: false,
 			}),
 		).operations.getNativeStaticLayoutZoomTelemetry(layout, 91);
-		const visible = exporterInternals(
+		const visible = await exporterInternals(
 			createExporter({
 				...options,
 				showCursor: true,
@@ -367,7 +369,7 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		expect(clickX).toBeGreaterThanOrEqual(0.25);
 		expect(clickX).toBeLessThanOrEqual(0.75);
 	});
-	it("uses configured zoom transition durations for native telemetry", () => {
+	it("uses configured zoom transition durations for native telemetry", async () => {
 		const zoomRegions: ZoomRegion[] = [
 			{
 				id: "zoom-1",
@@ -387,10 +389,10 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		};
 		const fastExporter = createExporter({ zoomRegions, zoomInDurationMs: 100 });
 		const slowExporter = createExporter({ zoomRegions, zoomInDurationMs: 2000 });
-		const fastSamples = exporterInternals(
+		const fastSamples = await exporterInternals(
 			fastExporter,
 		).operations.getNativeStaticLayoutZoomTelemetry(layout, 60);
-		const slowSamples = exporterInternals(
+		const slowSamples = await exporterInternals(
 			slowExporter,
 		).operations.getNativeStaticLayoutZoomTelemetry(layout, 60);
 		expect(fastSamples?.[30].scale).toBeGreaterThan(slowSamples?.[30].scale ?? 0);
@@ -1098,7 +1100,7 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 	});
 });
 
-it("auto zoom follows retained source time after a cut with a hidden pointer", () => {
+it("auto zoom follows retained source time after a cut with a hidden pointer", async () => {
 	const config = {
 		showCursor: false,
 		zoomSmoothness: 0,
@@ -1114,7 +1116,7 @@ it("auto zoom follows retained source time after a cut with a hidden pointer", (
 			},
 		],
 	};
-	function pose(cx: number) {
+	async function pose(cx: number) {
 		const exporter = createExporter({
 			...config,
 			cursorTelemetry: [
@@ -1125,12 +1127,12 @@ it("auto zoom follows retained source time after a cut with a hidden pointer", (
 			],
 		});
 		window.electronAPI.rustMetalAvailable = true;
-		return exporterInternals(exporter).operations.getNativeStaticLayoutZoomTelemetry(
+		return (await exporterInternals(exporter).operations.getNativeStaticLayoutZoomTelemetry(
 			telemetryLayout,
 			90,
-		)![89];
+		))![89];
 	}
-	expect(pose(0.85).x).toBeLessThan(pose(0.15).x - 300);
+	expect((await pose(0.85)).x).toBeLessThan((await pose(0.15)).x - 300);
 });
 
 it("clears finalization timing if a complete Metal render fails MP4 validation", async () => {
@@ -1179,4 +1181,113 @@ it("keeps hidden telemetry out of legacy trim eligibility and preserves pixel ar
 	}
 	expect(decide(false)).toEqual([]);
 	expect(decide(true)).toContain("pointer-nearest-sampling");
+});
+
+it("combines automatic zoom and panning on Metal with the same shutter settings as preview", async () => {
+	const camera = async (amount: number) => {
+		const exporter = createExporter({
+			zoomMotionBlur: amount,
+			cursorTelemetry: Array.from({ length: 401 }, (_, i) => ({
+				timeMs: i * 20,
+				cx: 0.5 + 0.32 * Math.sin(i / 35),
+				cy: 0.5 + 0.32 * Math.cos(i / 29),
+			})),
+			zoomRegions: [
+				{
+					id: "follow",
+					startMs: 1600,
+					endMs: 5400,
+					depth: 3,
+					mode: "auto",
+					focus: { cx: 0.5, cy: 0.5 },
+				},
+			],
+		});
+		window.electronAPI.rustMetalAvailable = true;
+		const { operations, session } = exporterInternals(exporter);
+		const reasons = (duration: number) =>
+			getNativeStaticLayoutSkipReasons(
+				session,
+				operations,
+				{ audioMode: "none" },
+				videoInfo,
+				duration,
+			);
+		expect(reasons(8)).toEqual([]);
+		expect(reasons(8100)).toContain("camera-plan-too-large");
+		return (await operations.getNativeStaticLayoutZoomTelemetry(telemetryLayout, 240))!;
+	};
+	const frames = await camera(0.35);
+	expect(frames[0].pan).toBeUndefined();
+	expect(frames[0].radial).toBeUndefined();
+	expect(frames.some((frame) => frame.pan?.[4] === 7)).toBe(true);
+	expect(frames.some((frame) => (frame.radial?.[2] ?? 0) > 0.001)).toBe(true);
+	expect(frames.some((frame) => frame.radial && frame.pan)).toBe(false);
+	const sharp = await camera(0);
+	expect(sharp.some((frame) => frame.radial || frame.pan)).toBe(false);
+	expect(sharp).toEqual(frames.map(({ radial: _r, pan: _p, ...pose }) => pose));
+});
+
+it("yields during camera planning and cleans up cancellation before Metal IPC", async () => {
+	const exporter = createExporter({
+		connectZooms: true,
+		zoomMotionBlur: 0.35,
+		zoomRegions: Array.from({ length: 12 }, (_, i) => ({
+			id: "connected-" + i,
+			mode: "manual",
+			startMs: i * 5000,
+			endMs: (i + 1) * 5000 - 250,
+			depth: i % 2 ? 3 : 6,
+			focus: { cx: i % 2 ? 0.01 : 0.99, cy: 0.5 },
+		})),
+	});
+	window.electronAPI.rustMetalAvailable = true;
+	const { session, operations } = exporterInternals(exporter);
+	const cleanup = vi.spyOn(operations, "cleanupNativeStaticLayoutBackground");
+	let clock = 0;
+	const time = vi.spyOn(performance, "now").mockImplementation(() => {
+		clock += 15;
+		return clock;
+	});
+	try {
+		const running = operations.tryExportNativeStaticLayout(
+			videoInfo,
+			{ audioMode: "none" },
+			60,
+			1800,
+		);
+		const cancel = setTimeout(() => {
+			session.cancelled = true;
+		}, 0);
+		const result = await running;
+		clearTimeout(cancel);
+		expect(result).toMatchObject({ success: false, error: "Export cancelled" });
+		expect(window.electronAPI.nativeStaticLayoutExport).not.toHaveBeenCalled();
+		expect(cleanup).toHaveBeenCalledOnce();
+		expect(session.native.nativeStaticLayoutSessionId).toBeNull();
+	} finally {
+		time.mockRestore();
+		cleanup.mockRestore();
+	}
+});
+
+it("honors cancellation from the stage callback before sending native start", async () => {
+	const exporter = createExporter({
+		onStage: (stage: string) => {
+			if (stage === "run-native-compositor") exporter.cancel();
+		},
+	});
+	window.electronAPI.rustMetalAvailable = true;
+	vi.mocked(window.electronAPI.nativeStaticLayoutExportCancel).mockResolvedValue({
+		success: true,
+	});
+	const { operations } = exporterInternals(exporter);
+	const result = await operations.tryExportNativeStaticLayout(
+		videoInfo,
+		{ audioMode: "none" },
+		60,
+		1800,
+	);
+	expect(result).toMatchObject({ success: false, error: "Export cancelled" });
+	expect(window.electronAPI.nativeStaticLayoutExport).not.toHaveBeenCalled();
 });

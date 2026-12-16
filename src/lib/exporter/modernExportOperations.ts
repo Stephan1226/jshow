@@ -172,7 +172,14 @@ export function createModernExportOperations(session: ModernExportSession): Mode
 				metalEnabled() && session.config.clipRegions
 					? sourceClock(metalClipTimeline(session.config.clipRegions))
 					: undefined;
-			return getNativeStaticLayoutZoomTelemetry(session.config, layout, totalFrames, map);
+			return getNativeStaticLayoutZoomTelemetry(
+				session.config,
+				layout,
+				totalFrames,
+				map,
+				metalEnabled(),
+				() => session.throwIfCancelled(),
+			);
 		},
 		tryExportNativeStaticLayout(
 			videoInfo: DecodedVideoInfo,

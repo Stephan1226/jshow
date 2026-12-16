@@ -155,7 +155,7 @@ describe("zoom duration across rendering paths", () => {
 	it.each([
 		false,
 		true,
-	])("matches weighted Cinematic motion in every renderer (connected: %s)", (connected) => {
+	])("matches weighted Cinematic motion in every renderer (connected: %s)", async (connected) => {
 		const config = createConfig(60);
 		config.zoomInDurationMs = CURSOR_MOTION_PRESETS.smooth.zoomInDurationMs;
 		config.zoomOutDurationMs = CURSOR_MOTION_PRESETS.smooth.zoomOutDurationMs;
@@ -174,7 +174,7 @@ describe("zoom duration across rendering paths", () => {
 				]
 			: [{ ...region, endMs: 6000 }];
 		const renderers = createSequentialRenderers(config);
-		const native = getNativeStaticLayoutZoomTelemetry(config, layout, 380)!;
+		const native = (await getNativeStaticLayoutZoomTelemetry(config, layout, 380))!;
 		expect(native).not.toBeNull();
 		for (const sample of native) {
 			for (const [name, frame] of Object.entries(renderers)) {
@@ -191,18 +191,18 @@ describe("zoom duration across rendering paths", () => {
 
 	it.each([
 		24, 30, 60,
-	])("presents the short second 1.8x block and completes its exit at %i fps", (frameRate) => {
+	])("presents the short second 1.8x block and completes its exit at %i fps", async (frameRate) => {
 		const config = createConfig(frameRate);
 		config.connectZooms = true;
 		config.zoomOutDurationMs = 200 / 0.7;
 		const second = { ...region, id: "second", startMs: 7689, endMs: 8689 };
 		config.zoomRegions = [{ ...region, id: "first", startMs: 789, endMs: 7189 }, second];
 		const renderers = createSequentialRenderers(config);
-		const native = getNativeStaticLayoutZoomTelemetry(
+		const native = (await getNativeStaticLayoutZoomTelemetry(
 			config,
 			layout,
 			Math.ceil(9.1 * frameRate),
-		)!;
+		))!;
 		let arrivalScale = 0;
 		let tailFrames = 0;
 		for (const sample of native) {
@@ -229,7 +229,7 @@ describe("zoom duration across rendering paths", () => {
 
 	it.each([
 		24, 30, 60,
-	])("seeds every renderer at the correct cursor on the first faint zoom frame at %i fps", (frameRate) => {
+	])("seeds every renderer at the correct cursor on the first faint zoom frame at %i fps", async (frameRate) => {
 		const config = createConfig(frameRate);
 		config.zoomRegions[0] = {
 			...config.zoomRegions[0],
@@ -239,7 +239,7 @@ describe("zoom duration across rendering paths", () => {
 		};
 		config.cursorTelemetry = [{ timeMs: 0, cx: 0.9, cy: 0.1 }];
 		const renderers = createSequentialRenderers(config);
-		const native = getNativeStaticLayoutZoomTelemetry(config, layout, frameRate + 1)!;
+		const native = (await getNativeStaticLayoutZoomTelemetry(config, layout, frameRate + 1))!;
 		let firstPositive = false;
 		for (const sample of native) {
 			const poses = {
@@ -264,7 +264,7 @@ describe("zoom duration across rendering paths", () => {
 	it.each([
 		{ panStart: 4000, incomingStart: 4500 },
 		{ panStart: 3000, incomingStart: 4000 },
-	])("pans from $panStart ms and settles through the block at $incomingStart ms", ({
+	])("pans from $panStart ms and settles through the block at $incomingStart ms", async ({
 		panStart,
 		incomingStart,
 	}) => {
@@ -281,7 +281,7 @@ describe("zoom duration across rendering paths", () => {
 			},
 		];
 		const renderers = createSequentialRenderers(config);
-		const native = getNativeStaticLayoutZoomTelemetry(config, layout, 511)!;
+		const native = (await getNativeStaticLayoutZoomTelemetry(config, layout, 511))!;
 		const history: Record<string, Array<Transform & { timeMs: number }>> = {};
 		for (const sample of native) {
 			const { timeMs, scale, x, y } = sample;
@@ -330,7 +330,7 @@ describe("zoom duration across rendering paths", () => {
 	it.each([
 		false,
 		true,
-	])("keeps rendering paths continuous and covered during a depth change (reverse=%s)", (reverse) => {
+	])("keeps rendering paths continuous and covered during a depth change (reverse=%s)", async (reverse) => {
 		const config = createConfig(60);
 		config.connectZooms = true;
 		config.connectedZoomDurationMs = 1000;
@@ -359,7 +359,7 @@ describe("zoom duration across rendering paths", () => {
 			[first.focus, second.focus] = [second.focus, first.focus];
 		}
 		const renderers = createSequentialRenderers(config);
-		const native = getNativeStaticLayoutZoomTelemetry(config, layout, 361)!;
+		const native = (await getNativeStaticLayoutZoomTelemetry(config, layout, 361))!;
 		for (const sample of native) {
 			const { timeMs, scale, x, y } = sample;
 			const transforms = {
@@ -390,11 +390,11 @@ describe("zoom duration across rendering paths", () => {
 		}
 	});
 
-	it.each([24, 30, 60])("uses the same exact envelope at %i fps", (frameRate) => {
+	it.each([24, 30, 60])("uses the same exact envelope at %i fps", async (frameRate) => {
 		const config = createConfig(frameRate);
 		const renderers = createSequentialRenderers(config);
 		const totalFrames = Math.floor(frameRate * 4.5) + 1;
-		const native = getNativeStaticLayoutZoomTelemetry(config, layout, totalFrames)!;
+		const native = (await getNativeStaticLayoutZoomTelemetry(config, layout, totalFrames))!;
 		expect(native).toHaveLength(totalFrames);
 
 		for (const sample of native) {
@@ -431,7 +431,9 @@ describe("zoom duration across rendering paths", () => {
 		}
 	});
 
-	it.each([24, 30, 60])("stops a pending camera pan at the block end at %i fps", (frameRate) => {
+	it.each([
+		24, 30, 60,
+	])("stops a pending camera pan at the block end at %i fps", async (frameRate) => {
 		const config = createConfig(frameRate);
 		config.zoomRegions[0].mode = "auto";
 		config.zoomRegions[0].focus = { cx: 0.3, cy: 0.5 };
@@ -442,7 +444,11 @@ describe("zoom duration across rendering paths", () => {
 			{ timeMs: 4500, cx: 0.7, cy: 0.5 },
 		];
 		const renderers = createSequentialRenderers(config);
-		const native = getNativeStaticLayoutZoomTelemetry(config, layout, frameRate * 4.5 + 1)!;
+		const native = (await getNativeStaticLayoutZoomTelemetry(
+			config,
+			layout,
+			frameRate * 4.5 + 1,
+		))!;
 		const latest = new Map<string, Transform>();
 		const pendingPan = new Set<string>();
 		for (const sample of native) {

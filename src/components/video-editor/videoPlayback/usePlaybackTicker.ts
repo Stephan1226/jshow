@@ -149,6 +149,7 @@ export function usePlaybackTicker(input: usePlaybackTickerInput) {
 			const state = animationStateRef.current;
 
 			const appliedTransform = applyZoomTransform({
+				filterArea: videoEffectsContainer?.filterArea,
 				cameraContainer,
 				zoomBlurFilter: zoomBlurFilterRef.current,
 				motionBlurFilter: motionBlurFilterRef.current,

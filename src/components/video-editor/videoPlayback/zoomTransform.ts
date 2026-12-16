@@ -35,6 +35,7 @@ export function createMotionBlurState(): MotionBlurState {
 }
 
 interface TransformParams {
+	filterArea?: Container["filterArea"];
 	cameraContainer: Container;
 	zoomBlurFilter?: ZoomBlurFilter | null;
 	motionBlurFilter?: MotionBlurFilter | null;
@@ -166,7 +167,40 @@ export function computeFocusFromTransform({
 	};
 }
 
+export function alignCameraFilterArea(
+	filterArea: Container["filterArea"],
+	stageSize: { width: number; height: number },
+	transform: AppliedTransform,
+) {
+	// Pixi transforms filterArea into world space. Keep this surface aligned
+	// with the viewport so zoom centers stay in the same space on all sides
+	// even when unequal padding pushes the camera to a positive offset.
+	if (filterArea && transform.scale > 0) {
+		filterArea.x = -transform.x / transform.scale;
+		filterArea.y = -transform.y / transform.scale;
+		filterArea.width = stageSize.width / transform.scale;
+		filterArea.height = stageSize.height / transform.scale;
+	}
+}
+
+export function resizeCameraShutter(
+	zoom: ZoomBlurFilter | null,
+	pan: MotionBlurFilter | null,
+	widthRatio: number,
+	heightRatio: number,
+) {
+	if (zoom) zoom.center = { x: zoom.center.x * widthRatio, y: zoom.center.y * heightRatio };
+	if (!pan) return;
+	const velocity = pan.velocity;
+	const speed = Math.hypot(velocity.x, velocity.y);
+	if (!speed) return;
+	const next = { x: velocity.x * widthRatio, y: velocity.y * heightRatio };
+	pan.offset *= Math.hypot(next.x, next.y) / speed;
+	pan.velocity = next;
+}
+
 export function applyZoomTransform({
+	filterArea,
 	cameraContainer,
 	zoomBlurFilter,
 	motionBlurFilter,
@@ -209,6 +243,7 @@ export function applyZoomTransform({
 
 	cameraContainer.scale.set(transform.scale);
 	cameraContainer.position.set(transform.x, transform.y);
+	alignCameraFilterArea(filterArea, stageSize, transform);
 	const resolvedTuning = resolveMotionBlurTuning(motionBlurTuning);
 	const blurEnabled = Number.isFinite(motionBlurAmount) && motionBlurAmount > 0;
 

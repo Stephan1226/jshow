@@ -202,6 +202,8 @@ export function getNativeStaticLayoutSkipReasons(
 	}
 
 	const hasZoomRegions = (session.config.zoomRegions ?? []).length > 0;
+	if (metal && hasZoomRegions && effectiveDurationSec * session.config.frameRate > 240000)
+		reasons.push("camera-plan-too-large");
 	if (metal && session.config.showCursor !== false && session.config.cursorTelemetry?.length) {
 		// Pixel-art sprites require nearest sampling of the original bitmaps.
 		if (session.config.cursorStyle === "pixel-hand") reasons.push("pointer-nearest-sampling");
@@ -229,7 +231,7 @@ export function getNativeStaticLayoutSkipReasons(
 		// exports where the cursor grows with zoom on the shared renderer.
 		reasons.push("native-cursor-zoom-scaling-mismatch");
 	}
-	if (hasZoomRegions && (session.config.zoomMotionBlur ?? 0) > 0) {
+	if (!metal && hasZoomRegions && (session.config.zoomMotionBlur ?? 0) > 0) {
 		// Native static/GPU compositors animate the pose but do not implement
 		// camera motion blur. Encode the shared renderer's finished frames instead.
 		reasons.push("native-zoom-motion-blur-mismatch");
