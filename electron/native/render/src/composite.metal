@@ -12,6 +12,8 @@ struct Frame {
     float4 rotation;
     float4 motion;
     float4 pointerStyle;
+    float4 captionPose;
+    float4 captionRect;
 };
 
 constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
@@ -196,7 +198,8 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                       texture2d<float, access::sample> atlas [[texture(3)]],
                       texture2d<float, access::write> outputY [[texture(4)]],
                       texture2d<float, access::write> outputUV [[texture(5)]],
- texture2d<float, access::sample> raster [[texture(6)]],
+                      texture2d<float, access::sample> raster [[texture(6)]],
+                      texture2d<float, access::sample> captions [[texture(7)]],
                       constant Frame &f [[buffer(0)]],
                       constant uint &matrix601 [[buffer(1)]],
                       constant uint &use709 [[buffer(2)]],
@@ -208,6 +211,8 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
     // block. That would blur fine colored text even at original resolution.
     bool clean = !matrix601;
     float2 uvSum = 0;
+    float2 captionChroma = 0;
+    float captionCoverage = 0;
     for (uint i = 0; i < 4; ++i) {
         uint2 gid = block * 2 + uint2(i & 1, i >> 1);
         float2 p = float2(gid) + 0.5;
@@ -228,6 +233,26 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                 yuv = yuv*(1.0-cursor.a) + rgb_to_yuv(artwork(straight,use709))*cursor.a;
             }
         }
+        // Captions overlay the cursor in output coordinates. Clamp to the
+        // selected sprite's texel centers to avoid bleeding across packed
+        // regions. The texture is premultiplied sRGB like the pointer atlas.
+        if (f.captionPose.w > 0.0) {
+            float2 size = f.captionRect.zw;
+            float2 local = (p - f.captionPose.xy) / f.captionPose.z + 0.5 * size;
+            if (all(local >= 0.0) && all(local < size)) {
+                float2 coord = f.captionRect.xy + clamp(local, float2(0.5), size - 0.5);
+                float2 full = float2(captions.get_width(),captions.get_height());
+                float4 value = captions.sample(bilinear, coord / full);
+                float alpha = value.a * f.captionPose.w;
+                if (alpha > 0.0) {
+                    float3 straight = saturate(value.rgb / max(value.a,0.0001));
+                    float3 tint = rgb_to_yuv(artwork(straight,use709));
+                    captionChroma += alpha * tint.yz;
+                    captionCoverage += alpha;
+                    yuv = mix(yuv, tint, alpha);
+                }
+            }
+        }
         outputY.write(float4((16.0 + 219.0*saturate(yuv.x))/255.0),gid);
         uvSum += yuv.yz;
     }
@@ -238,6 +263,12 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
         // full-resolution chroma and averaging it a second time would
         // halve the contrast of vertical color bands during a vertical pan.
         outChroma = cameraLayer<true>(luma,chroma,raster,f,center,matrix601,viewport).yz;
+        // Even one faint glyph edge must not filter the underlying chroma
+        // twice. Composite the premultiplied contribution in NV12 space.
+        if (captionCoverage > 0.0) {
+            float2 contribution = (128.0*captionCoverage + 224.0*captionChroma) / 255.0;
+            outChroma = outChroma * (1.0-0.25*captionCoverage) + 0.25*contribution;
+        }
     }
     outputUV.write(float4(outChroma,0,1),block);
 }

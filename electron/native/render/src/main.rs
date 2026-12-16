@@ -1,5 +1,6 @@
 //! Local macOS video renderer. File paths come from the main process, separate
 //! from the declarative JSON scene. Only frame counts are printed to stdout.
+mod captions;
 #[cfg(target_os = "macos")]
 mod media;
 mod scene;
@@ -15,12 +16,17 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
         time::{Duration, Instant},
     };
 
-    let paths: [CString; 4] = std::env::args()
+    let mut args = std::env::args()
         .skip(1)
         .map(CString::new)
-        .collect::<Result<Vec<_>, _>>()?
-        .try_into()
-        .map_err(|_| "Expected input, output, background and pointer atlas paths")?;
+        .collect::<Result<Vec<_>, _>>()?;
+    // The original four-argument invocation remains valid without captions.
+    if args.len() == 4 {
+        args.push(CString::default());
+    }
+    let paths: [CString; 5] = args.try_into().map_err(
+        |_| "Expected input, output, background, cursor and optional caption atlas paths",
+    )?;
     let mut input = Vec::new();
     const MAX_BYTES: u64 = 128 * 1024 * 1024;
     std::io::stdin()

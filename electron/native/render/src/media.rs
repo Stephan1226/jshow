@@ -10,6 +10,9 @@ unsafe extern "C" {
         destination: *const c_char,
         wallpaper: *const c_char,
         cursor: *const c_char,
+        captions: *const u8,
+        caption_width: u32,
+        caption_height: u32,
         shader: *const c_char,
         width: u32,
         height: u32,
@@ -29,7 +32,7 @@ unsafe extern "C" {
         size: *mut u32,
     ) -> i32;
     fn js_release_pixel(pixel: Handle);
-    fn js_submit(context: Handle, image: Handle, frame: *const Frame) -> Handle;
+    fn js_submit(context: Handle, image: Handle, frame: *const Frame, bytes: usize) -> Handle;
     fn js_append(context: Handle, pending: Handle, frame: u32) -> i32;
     fn js_finish(context: Handle, count: u32) -> i32;
     fn js_drop(retained: Handle);
@@ -69,20 +72,38 @@ impl Drop for Sample {
 }
 
 impl Media {
-    pub fn open(scene: &Scene, paths: &[CString; 4]) -> Result<Self, &'static str> {
+    pub fn open(scene: &Scene, paths: &[CString; 5]) -> Result<Self, &'static str> {
         let mut atlas = [0; 2];
         let mut end_ms = 0.0;
         let shader = CString::new(include_str!("composite.metal")).expect("Invalid Metal source");
-        let [source, dest, background, cursor] = paths;
+        let [source, dest, background, cursor, captions] = paths;
+        if scene.caption_track.is_none() != captions.as_bytes().is_empty() {
+            return Err("Caption plan and atlas must be supplied together");
+        }
+        let [caption_width, caption_height] = scene
+            .caption_track
+            .as_ref()
+            .map_or([0, 0], |track| track.dimensions());
+        let pixels = scene
+            .caption_track
+            .as_ref()
+            .map(|track| track.load_pixels(captions))
+            .transpose()?;
+        let caption_data = pixels
+            .as_ref()
+            .map_or(std::ptr::null(), |bytes| bytes[8..].as_ptr());
         let color = scene.background()?;
-        // Strings live through js_open, which copies paths and compiles the
-        // library synchronously. Output buffers match the C ABI.
+        // Strings and pixels live through js_open, which synchronously
+        // copies them into native objects. Output buffers match the C ABI.
         let handle = unsafe {
             js_open(
                 source.as_ptr(),
                 dest.as_ptr(),
                 background.as_ptr(),
                 cursor.as_ptr(),
+                caption_data,
+                caption_width,
+                caption_height,
                 shader.as_ptr(),
                 scene.width,
                 scene.height,
@@ -148,7 +169,14 @@ impl Media {
     ) -> Result<Pending, &'static str> {
         // js_submit retains its own reference to the source pixel buffer and
         // copies the frame uniforms before it queues asynchronous GPU work.
-        let job = unsafe { js_submit(self.handle(), sample.pixel.as_ptr(), frame) };
+        let job = unsafe {
+            js_submit(
+                self.handle(),
+                sample.pixel.as_ptr(),
+                frame,
+                size_of::<Frame>(),
+            )
+        };
         let raw = Retained(NonNull::new(job).ok_or("Cannot schedule a Metal frame")?);
         Ok(Pending { raw, index })
     }
