@@ -143,10 +143,11 @@ test("switching landscape to portrait does not stop the camera at 56 pixels mid-
 		.toBeCloseTo(80, 0);
 	await page.getByRole("button", { name: "Play", exact: true }).click();
 	await expect
-		.poll(() => camera.evaluate((el) => parseFloat((el as HTMLElement).style.width)), {
+		.poll(() => camera.evaluate((el) => el.getBoundingClientRect().width), {
 			timeout: 5000,
+			intervals: [50],
 		})
-		.toBeLessThan(55);
+		.toBeCloseTo(49.45, 0);
 	await expect
 		.poll(() => page.locator("main").getAttribute("data-time"), { timeout: 10000 })
 		.toMatch(/^[4-6]/);

@@ -109,14 +109,58 @@ test("Clips supports selection, remove all, undo and real timeline drag insertio
 	await expect(clip).toHaveCount(2);
 	await expect(clip.first()).toHaveAttribute("data-end-ms", "1000");
 	await expect(clip.last()).toHaveAttribute("data-start-ms", "1000");
-	await expect(page.locator("[data-webcam-overlay]")).toBeVisible();
-	await expect(page.getByLabel("Loading preview")).toHaveCount(0);
+	// The default feathered frame paints the camera into a canvas and
+	// deliberately hides its video element, including when paused.
+	const camera = page.locator("[data-webcam-overlay]");
+	const painted = page.locator("[data-webcam-motion-blur]");
+	const checkInsertedCamera = async () => {
+		await expect(page.getByLabel("Loading preview")).toHaveCount(0);
+		await expect(camera).toHaveAttribute("data-webcam-ready", "true");
+		await expect(painted).toBeVisible();
+		await expect(painted).toHaveAttribute("data-webcam-frame-style", "soft-blur");
+		await expect
+			.poll(() =>
+				painted.evaluate((canvas: HTMLCanvasElement) => {
+					const context = canvas.getContext("2d");
+					if (!context || !canvas.width || !canvas.height) return false;
+					// This real video fixture has bright colored bars on both
+					// sides. A blank canvas or a shadow alone must not pass.
+					const pixels = [0.37, 0.5, 0.63].map(
+						(fraction) =>
+							context.getImageData(
+								Math.floor(canvas.width * fraction),
+								Math.floor(canvas.height / 2),
+								1,
+								1,
+							).data,
+					);
+					const contrast = Math.max(
+						...[0, 1, 2].map((channel) =>
+							Math.abs(pixels[0][channel] - pixels[2][channel]),
+						),
+					);
+					return pixels[1][3] === 255 && contrast > 100;
+				}),
+			)
+			.toBe(true);
+		await expect
+			.poll(() =>
+				page.locator('video[aria-hidden="true"]').evaluateAll((videos) => {
+					const times = videos.map((video) => (video as HTMLVideoElement).currentTime);
+					return times.length === 2 && times.every((time) => Math.abs(time - 2) < 0.01);
+				}),
+			)
+			.toBe(true);
+	};
+	await checkInsertedCamera();
 	await page.keyboard.press("Meta+z");
 	await expect(clip).toHaveCount(1);
 	await expect(clip).toHaveAttribute("data-end-ms", "6000");
-	await expect(page.locator("[data-webcam-overlay]")).toBeHidden();
+	await expect(camera).toBeHidden();
+	await expect(painted).toBeHidden();
 	await page.keyboard.press("Meta+Shift+z");
 	await expect(clip).toHaveCount(2);
+	await checkInsertedCamera();
 	await expect(panel.getByRole("searchbox")).toHaveCount(0);
 	await expect(panel.locator("[data-recording-path]")).toHaveCount(2);
 	await expect(panel.getByRole("img", { name: "Preview of second.mp4" })).toBeVisible();
@@ -323,18 +367,25 @@ test("generating captions leaves the current media session intact and shows the 
 	});
 	await page.getByRole("radio", { name: "Captions", exact: true }).click();
 	await page.getByRole("button", { name: "Generate Captions", exact: true }).click();
-	await expect(
-		page.getByRole("button", { name: "Edit current caption", exact: true }),
-	).toHaveText("Generated caption is visible");
 	const preview = page.getByRole("button", { name: "Edit current caption", exact: true });
+	const styles = page.getByRole("group", { name: "Caption style", exact: true });
+	const reveal = styles.getByRole("button", { name: "Reveal", exact: true });
+	await expect(reveal).toHaveAttribute("aria-pressed", "true");
+	await expect(preview).toHaveText("Generated");
+	await expect(preview.locator('[data-caption-word-state="active"]')).toHaveText("Generated");
+	// A full-line preset shows upcoming words in its own inactive color.
+	await styles.getByRole("button", { name: "Classic Pill", exact: true }).click();
+	await expect(preview).toHaveText("Generated caption is visible");
 	await expect(preview.getByText("Generated", { exact: true })).toHaveCSS(
 		"color",
 		"rgb(255, 255, 255)",
 	);
 	await expect(preview.getByText("caption", { exact: true })).toHaveCSS(
 		"color",
-		"rgb(163, 163, 163)",
+		"rgb(229, 231, 235)",
 	);
+	await reveal.click();
+	await expect(preview).toHaveText("Generated");
 	await expect(page.locator("html")).not.toHaveAttribute("data-session-reset", "true");
 	await expect(page.locator("html")).toHaveAttribute("data-caption-engine", "parakeet");
 	await expect(page.locator("html")).toHaveAttribute("data-caption-model", "/models/parakeet-v3");
@@ -346,6 +397,10 @@ test("generating captions leaves the current media session intact and shows the 
 				.evaluate((node: HTMLVideoElement) => node.currentTime),
 		)
 		.toBeGreaterThan(0.1);
+	await expect
+		.poll(() => preview.allTextContents(), { intervals: [50, 100, 150], timeout: 8000 })
+		.toEqual(["Generated caption is visible"]);
+	await expect(page.locator("html")).not.toHaveAttribute("data-session-reset", "true");
 	await expect(page.getByText(/Failed to load video/)).toHaveCount(0);
 });
 
@@ -586,9 +641,7 @@ for (const enabled of [true, false]) {
 					: get(key);
 		});
 		await page.evaluate((enabled) => {
-			const prefs = JSON.parse(
-				localStorage.getItem("jshow.editor.preferences.v2") || "{}",
-			);
+			const prefs = JSON.parse(localStorage.getItem("jshow.editor.preferences.v2") || "{}");
 			localStorage.setItem(
 				"jshow.editor.preferences.v2",
 				JSON.stringify({ ...prefs, autoApplyFreshRecordingAutoZooms: enabled }),
