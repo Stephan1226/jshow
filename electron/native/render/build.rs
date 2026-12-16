@@ -45,6 +45,22 @@ fn main() {
         .arg(&object));
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=media");
+    // Rust links with -nodefaultlibs. Pull in the availability check emitted
+    // by Clang for the macOS 15 sRGB encoder property.
+    let runtime = Command::new("xcrun")
+        .args([
+            "--sdk",
+            "macosx",
+            "clang",
+            "-print-file-name=libclang_rt.osx.a",
+        ])
+        .output()
+        .expect("Cannot locate Apple Clang runtime");
+    assert!(runtime.status.success());
+    println!(
+        "cargo:rustc-link-arg={}",
+        String::from_utf8(runtime.stdout).unwrap().trim()
+    );
     for framework in [
         "Foundation",
         "AVFoundation",

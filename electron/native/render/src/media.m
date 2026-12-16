@@ -19,6 +19,7 @@
     id<MTLComputePipelineState> composite;
     id<MTLTexture> background, atlas;
     CVMetalTextureCacheRef cache;
+    NSString *transfer;
     int32_t fps;
     uint32_t width, height;
 }
@@ -181,6 +182,8 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
     float rgb[4] = {((color >> 16) & 255) / 255.f, ((color >> 8) & 255) / 255.f, (color & 255) / 255.f,
                     ceilf(blur * 2)};
     [encoder setBytes:rgb length:sizeof(rgb) atIndex:0];
+    uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];
+    [encoder setBytes:&use709 length:sizeof(use709) atIndex:1];
     dispatchGrid(encoder, prepare, m->width, m->height);
     if (*wallpaper && blur > 0.01f) {
         MPSImageGaussianBlur *filter = [[MPSImageGaussianBlur alloc] initWithDevice:m->device sigma:blur];
@@ -214,10 +217,39 @@ static BOOL prepareReader(Media *m, const char *source, double *endMs) {
     AVAssetTrack *video = tracks.firstObject;
     if (tracks.count != 1 || !CGAffineTransformIsIdentity(video.preferredTransform) ||
         [video hasMediaCharacteristic:AVMediaCharacteristicContainsHDRVideo] ||
+        [video hasMediaCharacteristic:AVMediaCharacteristicContainsAlphaChannel] ||
         fabs(CMTimeGetSeconds(video.timeRange.start)) > 0.05) {
         report(@"Unsupported track count, transform, dynamic range or start time", nil);
         return NO;
     }
+    // The macOS recorder uses sRGB on macOS 15+. Preserve its transfer
+    // function. Never relabel a wide-gamut, HDR or anamorphic source.
+    m->transfer = AVVideoTransferFunction_ITU_R_709_2;
+    if (video.formatDescriptions.count != 1)
+        return NO;
+    CMFormatDescriptionRef format = (__bridge CMFormatDescriptionRef)video.formatDescriptions.firstObject;
+    FourCharCode codec = CMFormatDescriptionGetMediaSubType(format);
+    if (codec != kCMVideoCodecType_H264 && codec != kCMVideoCodecType_HEVC)
+        return NO;
+    CFTypeRef primaries =
+        CMFormatDescriptionGetExtension(format, kCMFormatDescriptionExtension_ColorPrimaries);
+    CFTypeRef transfer =
+        CMFormatDescriptionGetExtension(format, kCMFormatDescriptionExtension_TransferFunction);
+    if (primaries && !CFEqual(primaries, kCVImageBufferColorPrimaries_ITU_R_709_2))
+        return NO;
+    if (transfer && CFEqual(transfer, kCVImageBufferTransferFunction_sRGB)) {
+        if (@available(macOS 15, *)) {
+            m->transfer = AVVideoTransferFunction_IEC_sRGB;
+        } else {
+            return NO;
+        }
+    } else if (transfer && !CFEqual(transfer, kCVImageBufferTransferFunction_ITU_R_709_2)) {
+        return NO;
+    }
+    CMVideoDimensions encoded = CMVideoFormatDescriptionGetDimensions(format);
+    CGSize display = CMVideoFormatDescriptionGetPresentationDimensions(format, true, true);
+    if (fabs(display.width - encoded.width) > 0.01 || fabs(display.height - encoded.height) > 0.01)
+        return NO;
     *endMs = CMTimeGetSeconds(CMTimeRangeGetEnd(video.timeRange)) * 1000.0;
     if (!isfinite(*endMs) || *endMs <= 0)
         return NO;
@@ -253,7 +285,7 @@ static BOOL prepareWriter(Media *m, const char *destination, uint32_t bitrate) {
         AVVideoHeightKey : @(m->height),
         AVVideoColorPropertiesKey : @{
             AVVideoColorPrimariesKey : AVVideoColorPrimaries_ITU_R_709_2,
-            AVVideoTransferFunctionKey : AVVideoTransferFunction_ITU_R_709_2,
+            AVVideoTransferFunctionKey : m->transfer,
             AVVideoYCbCrMatrixKey : AVVideoYCbCrMatrix_ITU_R_709_2
         },
         AVVideoEncoderSpecificationKey :
@@ -384,6 +416,8 @@ void *js_submit(void *context, void *pixel, const float *params) {
         [encoder setTexture:m->atlas atIndex:3];
         [encoder setBytes:params length:20 * sizeof(float) atIndex:0];
         [encoder setBytes:&matrix601 length:sizeof(matrix601) atIndex:1];
+        uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];
+        [encoder setBytes:&use709 length:sizeof(use709) atIndex:2];
         dispatchGrid(encoder, m->composite, m->width / 2, m->height / 2);
         [job->commands commit];
         return (__bridge_retained void *)job;

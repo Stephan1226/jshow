@@ -95,7 +95,15 @@ const _: () = assert!(size_of::<Frame>() == 80);
 
 impl Scene {
     pub fn frame_count(&self) -> u32 {
-        (self.duration_sec * f64::from(self.frame_rate)).ceil() as u32
+        let product = self.duration_sec * f64::from(self.frame_rate);
+        // Dividing 31 by 30 and multiplying back can yield 31.000000000000004.
+        // Snap only within floating-point error; a real partial frame remains.
+        let whole = product.round();
+        if whole >= 1.0 && (product - whole).abs() <= f64::EPSILON * product * 2.0 {
+            whole as u32
+        } else {
+            product.ceil() as u32
+        }
     }
 
     pub fn background(&self) -> Result<u32, &'static str> {
@@ -143,7 +151,11 @@ impl Scene {
             source = s.source_end_ms;
             output = s.output_end_ms;
         }
-        if output > 0.0 && (output - self.duration_sec * 1000.0).abs() > 1.0 {
+        if output > 0.0
+            && ((output - self.duration_sec * 1000.0).abs() > 0.01
+                || self.frame_ms(self.frame_count() - 1) >= output
+                || self.frame_ms(self.frame_count()) < output - 0.000001)
+        {
             return Err("Timeline duration does not match video");
         }
         if !self.zoom_telemetry.is_empty()
@@ -224,20 +236,25 @@ impl Scene {
         f64::from(index) * 1000.0 / f64::from(self.frame_rate)
     }
 
+    pub fn source_end_ms(&self) -> f64 {
+        self.timeline_segments
+            .last()
+            .map_or(self.duration_sec * 1000.0, |s| s.source_end_ms)
+    }
+
     pub fn source_ms(&self, index: u32) -> f64 {
         let time = self.frame_ms(index);
+        if self.timeline_segments.is_empty() {
+            return time;
+        }
+        // Output and source ranges are half-open. Validation ensures every
+        // requested frame has a segment, including the final fractional frame.
         let segment = self
             .timeline_segments
-            .partition_point(|s| s.output_end_ms <= time + 1e-7);
-        match self
-            .timeline_segments
-            .get(segment)
-            .or(self.timeline_segments.last())
-        {
-            Some(s) => (s.source_start_ms + (time - s.output_start_ms) * s.speed)
-                .clamp(s.source_start_ms, s.source_end_ms),
-            None => time,
-        }
+            .partition_point(|s| s.output_end_ms <= time);
+        let s = &self.timeline_segments[segment];
+        (s.source_start_ms + (time - s.output_start_ms).max(0.0) * s.speed)
+            .min(s.source_end_ms - 0.000001)
     }
 
     pub fn frame(&self, index: u32, crop: [f32; 4]) -> Frame {
@@ -355,6 +372,27 @@ mod tests {
             scene(json!({"timelineSegments":timeline}))
                 .validate()
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn never_samples_the_excluded_frame_at_a_cut() {
+        let mut s = scene(json!({"timelineSegments":[
+            {"sourceStartMs":0,"sourceEndMs":1000,"speed":1,"outputStartMs":0,"outputEndMs":1000}
+        ]}));
+        s.validate().unwrap();
+        assert!(s.source_ms(s.frame_count() - 1) < s.source_end_ms());
+        s.duration_sec = 1.0001;
+        assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn exact_frame_count_survives_fractional_seconds() {
+        let exact = scene(json!({"durationSec": 31.0 / 30.0}));
+        assert_eq!(exact.frame_count(), 31);
+        assert_eq!(
+            scene(json!({"durationSec":31.0/30.0+0.000001})).frame_count(),
+            32
         );
     }
 

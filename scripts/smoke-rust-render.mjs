@@ -170,9 +170,182 @@ try {
 		"white stripe survives without crop",
 	);
 
+	// Alternating two-pixel chroma bands expose a second chroma low-pass
+	// filter that can wash out small colored text in screen recordings.
+	const stripes = file("stripes.mp4");
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"nullsrc=s=640x360:r=30:d=1,geq=lum=128:cb='if(mod(X,2),177,78)':cr=128",
+		"-pix_fmt",
+		"yuv420p",
+		"-c:v",
+		"libx264",
+		"-preset",
+		"ultrafast",
+		"-crf",
+		"1",
+		"-colorspace",
+		"bt709",
+		"-color_primaries",
+		"bt709",
+		"-color_trc",
+		"bt709",
+		stripes,
+	);
+	const identity = {
+		...scene,
+		contentWidth: 640,
+		contentHeight: 360,
+		offsetX: 0,
+		offsetY: 0,
+		borderRadius: 0,
+		bitrate: 20_000_000,
+	};
+	const run = (source, name, params = identity) =>
+		spawnSync(helper, [source, file(name + ".mp4"), "", ""], {
+			input: JSON.stringify(params),
+			encoding: "utf8",
+			timeout: 15000,
+		});
+	const fractional = run(media, "thirty-one", { ...identity, durationSec: 31 / 30 });
+	assert.equal(fractional.status, 0, fractional.stderr);
+	assert.equal(fractional.stdout.trim().split("\n").at(-1), "31");
+	const striped = run(stripes, "encoded-stripes");
+	assert.equal(striped.status, 0, striped.stderr);
+	const contrast = (source) => {
+		const raw = convert(
+			"-i",
+			source,
+			"-frames:v",
+			"1",
+			"-pix_fmt",
+			"yuv420p",
+			"-f",
+			"rawvideo",
+			"-",
+		);
+		const middle = 640 * 360 + 320 * 90 + 160;
+		return Math.abs(raw[middle] - raw[middle + 1]);
+	};
+	assert(
+		contrast(file("encoded-stripes.mp4")) > 0.85 * contrast(stripes),
+		"Chroma contrast must be retained",
+	);
+	for (const [name, primaries, transfer] of [
+		["p3", 12, 1],
+		["srgb", 1, 13],
+	]) {
+		const tagged = file(name + ".mp4");
+		convert(
+			"-i",
+			stripes,
+			"-c:v",
+			"copy",
+			"-bsf:v",
+			"h264_metadata=colour_primaries=" +
+				primaries +
+				":transfer_characteristics=" +
+				transfer +
+				":matrix_coefficients=1",
+			tagged,
+		);
+		const result = run(tagged, name + "-output");
+		if (name === "p3" || Number.parseInt(os.release(), 10) < 24) {
+			assert.equal(result.status, 1, "Unsupported gamut or transfer function must fall back");
+		} else {
+			assert.equal(result.status, 0, result.stderr);
+			const trc = execFileSync(
+				ffmpeg + ".ffprobe",
+				[
+					"-v",
+					"error",
+					"-show_entries",
+					"stream=color_transfer",
+					"-of",
+					"csv=p=0",
+					file(name + "-output.mp4"),
+				],
+				{ encoding: "utf8" },
+			);
+			assert.equal(trc.trim(), "iec61966-2-1");
+		}
+	}
+	const gray = run(stripes, "gray", { ...scene, backgroundColor: "#808080", shadowIntensity: 0 });
+	assert.equal(gray.status, 0, gray.stderr);
+	const grayYuv = convert(
+		"-i",
+		file("gray.mp4"),
+		"-frames:v",
+		"1",
+		"-pix_fmt",
+		"yuv420p",
+		"-f",
+		"rawvideo",
+		"-",
+	);
+	// CSS sRGB 128 converts to Y' ~115 when encoded with limited-range Rec.709.
+	assert(
+		Math.abs(grayYuv[0] - 115) <= 4,
+		"Wrong transfer function for CSS background: " + grayYuv[0],
+	);
+	const edge = file("edge.mp4");
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=black:s=640x360:r=30:d=1,drawbox=x=0:y=0:w=160:h=360:color=white:t=fill",
+		"-c:v",
+		"libx264",
+		"-crf",
+		"1",
+		"-pix_fmt",
+		"yuv420p",
+		edge,
+	);
+	const crop = run(edge, "crop", {
+		...identity,
+		sourceCropX: 160,
+		sourceCropY: 0,
+		sourceCropWidth: 32,
+		sourceCropHeight: 360,
+	});
+	assert.equal(crop.status, 0, crop.stderr);
+	const yPlane = convert(
+		"-i",
+		file("crop.mp4"),
+		"-frames:v",
+		"1",
+		"-pix_fmt",
+		"yuv420p",
+		"-f",
+		"rawvideo",
+		"-",
+	);
+	assert(yPlane[180 * 640] < 25, "Bilinear filtering must not read the excluded white edge");
 	const original = await readFile(media);
-	for (const overrides of [{ width: 999 }, { extraOverlay: true }, { durationSec: 3 }]) {
-		const failure = spawnSync(helper, [media, file("bad.mp4"), "", ""], {
+	const invalid = [
+		{ width: 999 },
+		{ extraOverlay: true },
+		{ durationSec: 3 },
+		{ durationSec: 2.016, frameRate: 24 },
+		{
+			durationSec: 0.1,
+			frameRate: 1,
+			timelineSegments: [
+				{
+					sourceStartMs: 0,
+					sourceEndMs: 10000,
+					speed: 100,
+					outputStartMs: 0,
+					outputEndMs: 100,
+				},
+			],
+		},
+	];
+	for (const [i, overrides] of invalid.entries()) {
+		const failure = spawnSync(helper, [media, file("bad-" + i + ".mp4"), "", ""], {
 			input: JSON.stringify({ ...scene, ...overrides }),
 			timeout: 15000,
 			encoding: "utf8",
@@ -181,7 +354,7 @@ try {
 	}
 	assert.deepEqual(await readFile(media), original);
 	console.log(
-		"PASS · Rust/Metal H.264, progress, timestamps, crop, cut, speed, background, corners, shadow, cursor, zoom and invalid requests",
+		"PASS · Rust/Metal H.264, progress, timestamps, crop, cut, speed, background, corners, shadow, cursor, zoom, chroma contrast, sRGB, gamut and invalid requests",
 	);
 } finally {
 	await rm(dir, { recursive: true, force: true });

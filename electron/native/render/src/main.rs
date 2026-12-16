@@ -34,7 +34,9 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
     scene.validate()?;
     let count = scene.frame_count();
     let mut media = Media::open(&scene, &paths)?;
-    if scene.source_ms(count - 1) >= media.end_ms + 0.01 {
+    // UI times are rounded to milliseconds. Check the entire requested
+    // source range, even when a very short segment has only one output frame.
+    if scene.source_end_ms() > media.end_ms + 1.0 || scene.source_ms(count - 1) >= media.end_ms {
         return Err("Timeline exceeds source video".into());
     }
     let mut current = media.read()?.ok_or("Video contains no frames")?;
@@ -51,7 +53,7 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_report = Instant::now();
     for index in 0..count {
         let time = scene.source_ms(index);
-        while next.as_ref().is_some_and(|s| s.pts <= time + 0.001) {
+        while next.as_ref().is_some_and(|s| s.pts <= time + 1e-8) {
             let sample = next.take().unwrap();
             if sample.pts < current.pts || sample.size != size {
                 return Err("Source resolution or timestamp order changed".into());

@@ -11,17 +11,34 @@ struct Frame {
 
 constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
 
+// Artwork, including CSS colors and the premultiplied cursor atlas, is sRGB.
+float3 artwork(float3 srgb, uint use709) {
+    if (!use709) return srgb;
+    float3 linear = select(pow((srgb+0.055)/1.055,2.4),srgb/12.92,srgb <= 0.04045);
+    return select(1.099*pow(linear,0.45)-0.099,4.5*linear,linear < 0.018);
+}
+
+// Clamp to valid texel centers on each plane, not merely the texture edge.
+// Otherwise magnification blends excluded pixels into the edge of a crop.
+float2 cropped(float2 uv, float4 crop, float2 size) {
+    float2 lo = ceil(crop.xy*size-0.001) + 0.5;
+    float2 hi = floor((crop.xy+crop.zw)*size+0.001) - 0.5;
+    float2 mid = (lo + hi) * 0.5;
+    return clamp(uv*size,min(lo,mid),max(hi,mid)) / size;
+}
+
 // The background is static in screen space. Resample / blur it once per export.
 kernel void backdrop(texture2d<float, access::sample> image [[texture(0)]],
                      texture2d<float, access::write> dst [[texture(1)]],
                      constant float4 &color [[buffer(0)]],
+                     constant uint &use709 [[buffer(1)]],
                      uint2 gid [[thread_position_in_grid]]) {
     float2 outputSize = float2(dst.get_width(), dst.get_height());
     float2 imageSize = float2(image.get_width(), image.get_height());
     float2 fit = (outputSize + 2.0 * color.w) / imageSize;
     float2 uv = ((float2(gid) + 0.5) - 0.5 * outputSize) / (imageSize * max(fit.x,fit.y)) + 0.5;
     float4 pixel = image.sample(bilinear,uv);
-    dst.write(float4(pixel.rgb + (1.0 - pixel.a) * color.rgb, 1.0),gid);
+    dst.write(float4(artwork(pixel.rgb + (1.0 - pixel.a) * color.rgb,use709), 1.0),gid);
 }
 
 // The preview draws exponent-four superellipse corners.
@@ -57,9 +74,15 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                       texture2d<float, access::write> outputUV [[texture(5)]],
                       constant Frame &f [[buffer(0)]],
                       constant uint &matrix601 [[buffer(1)]],
+                      constant uint &use709 [[buffer(2)]],
                       uint2 block [[thread_position_in_grid]]) {
+    float2 ySize(luma.get_width(),luma.get_height());
+    float2 uvSize(chroma.get_width(),chroma.get_height());
     float2 halfSize = f.rect.zw * 0.5;
     float2 center = f.rect.xy + halfSize;
+    // Do not upsample and then downsample 4:2:0 chroma on a clean video
+    // block. That would blur fine colored text even at original resolution.
+    bool clean = !matrix601;
     float2 uvSum = 0;
     for (uint i = 0; i < 4; ++i) {
         uint2 gid = block * 2 + uint2(i & 1, i >> 1);
@@ -70,8 +93,8 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
         if (coverage > 0.0) {
             float2 pos = saturate((p-f.rect.xy) / f.rect.zw);
             float2 uv = f.crop.xy + f.crop.zw * pos;
-            float y = (luma.sample(bilinear,uv).r * 255.0 - 16.0) / 219.0;
-            float2 cbcr = (chroma.sample(bilinear,uv).rg * 255.0 - 128.0) / 224.0;
+            float y = (luma.sample(bilinear,cropped(uv,f.crop,ySize)).r * 255.0 - 16.0) / 219.0;
+            float2 cbcr = (chroma.sample(bilinear,cropped(uv,f.crop,uvSize)).rg * 255.0 - 128.0) / 224.0;
             yuv = float3(y,cbcr);
             if (matrix601) {
                 float3 rgb = y + float3(1.402*cbcr.y, -0.344136*cbcr.x-0.714136*cbcr.y, 1.772*cbcr.x);
@@ -79,19 +102,28 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
             }
         }
         if (coverage < 1.0) {
+            clean = false;
             float shade = shadow(d,halfSize,f.effects.x,f.effects.y,f.effects.z);
             yuv = mix(rgb_to_yuv(background.read(gid).rgb * shade),yuv,coverage);
         }
         if (f.pointer.z > 0.0) {
             float2 pos = (p-f.pointer.xy) / f.pointer.zw;
             if (all(pos >= 0.0) && all(pos < 1.0)) {
+                clean = false;
                 float2 uv = (f.atlas.xy + pos*f.atlas.zw) / float2(atlas.get_width(),atlas.get_height());
                 float4 cursor = atlas.sample(bilinear,uv);
-                yuv = yuv*(1.0-cursor.a) + rgb_to_yuv(cursor.rgb);
+                float3 straight = saturate(cursor.rgb / max(cursor.a,0.0001));
+                yuv = yuv*(1.0-cursor.a) + rgb_to_yuv(artwork(straight,use709))*cursor.a;
             }
         }
         outputY.write(float4((16.0 + 219.0*saturate(yuv.x))/255.0),gid);
         uvSum += yuv.yz;
     }
-    outputUV.write(float4((128.0 + 224.0*clamp(uvSum*0.25,-0.5,0.5))/255.0,0,1),block);
+    float2 outChroma = (128.0 + 224.0*clamp(uvSum*0.25,-0.5,0.5))/255.0;
+    if (clean) {
+        float2 center = float2(block)*2.0 + 1.0;
+        float2 uv = f.crop.xy + f.crop.zw * ((center - f.rect.xy) / f.rect.zw);
+        outChroma = chroma.sample(bilinear,cropped(uv,f.crop,uvSize)).rg;
+    }
+    outputUV.write(float4(outChroma,0,1),block);
 }
