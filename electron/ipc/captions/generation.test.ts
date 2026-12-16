@@ -75,6 +75,7 @@ const json = JSON.stringify({
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	mocks.parakeet.mockReset();
 	mocks.access.mockReset().mockResolvedValue(undefined);
 	mocks.managedModel
 		.mockReset()
@@ -367,6 +368,58 @@ it("falls back to linked webcam audio when mic exists and other secondary source
 	).toBe(true);
 });
 
+describe("canceling a caption request", () => {
+	it("skips all preparation once shutdown is committed", async () => {
+		const controller = new AbortController();
+		controller.abort();
+		await expect(
+			generateAutoCaptionsFromVideo(options, controller.signal),
+		).rejects.toMatchObject({ name: "AbortError" });
+		expect(mocks.exec).not.toHaveBeenCalled();
+		expect(mocks.mkdtemp).not.toHaveBeenCalled();
+	});
+
+	it("stops Whisper without retrying and releases the extracted file", async () => {
+		const controller = new AbortController();
+		mocks.exec.mockImplementation(async (file, args, config) => {
+			expect(config.signal).toBe(controller.signal);
+			if (file === whisperPath) {
+				controller.abort();
+				throw new Error("unknown argument -ojf");
+			}
+			return { stderr: "" };
+		});
+		await expect(
+			generateAutoCaptionsFromVideo(options, controller.signal),
+		).rejects.toMatchObject({ name: "AbortError" });
+		expect(whisperCalls()).toHaveLength(1);
+		expect(mocks.rm).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not run silence detection or the second track after the native window returns", async () => {
+		const controller = new AbortController();
+		mocks.companions.mockResolvedValue([
+			{
+				platform: "mac",
+				micPath: "/video.mic.wav",
+				systemPath: "/video.system.wav",
+				usablePaths: ["/video.mic.wav", "/video.system.wav"],
+			},
+		]);
+		mocks.parakeet.mockImplementationOnce(async (_wav, _model, signal) => {
+			expect(signal).toBe(controller.signal);
+			controller.abort();
+			return [];
+		});
+		await expect(
+			generateAutoCaptionsFromVideo({ videoPath: "/video.mp4" }, controller.signal),
+		).rejects.toMatchObject({ name: "AbortError" });
+		expect(mocks.parakeet).toHaveBeenCalledTimes(1);
+		expect(mocks.exec).toHaveBeenCalledTimes(1);
+		expect(mocks.rm).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe("Parakeet caption generation", () => {
 	it("defaults to installed Parakeet and preserves acoustic word timing", async () => {
 		mocks.parakeet.mockResolvedValue([
@@ -385,6 +438,7 @@ describe("Parakeet caption generation", () => {
 		expect(mocks.parakeet).toHaveBeenCalledWith(
 			expect.stringMatching(/\.wav$/),
 			"/parakeet-model",
+			undefined,
 		);
 		expect(whisperCalls()).toHaveLength(0);
 		expect(result.cues[0].words?.map((word) => [word.startMs, word.endMs])).toEqual([
@@ -408,7 +462,7 @@ describe("Parakeet caption generation", () => {
 			engine: "parakeet",
 			parakeetModelPath: "/new-model",
 		});
-		expect(mocks.parakeet).toHaveBeenCalledWith(expect.any(String), "/new-model");
+		expect(mocks.parakeet).toHaveBeenCalledWith(expect.any(String), "/new-model", undefined);
 		expect(whisperCalls()).toHaveLength(0);
 		expect(result.cues).toEqual([]);
 	});

@@ -67,6 +67,62 @@ async function stop(child) {
 	assert(!signal(0), "Speech test group did not stop");
 }
 
+// The main process holds the WAV open for the native decoder loop
+// only. FFmpeg runs in another process and cannot satisfy this check.
+async function quitDuringRecognition(child, profile) {
+	const outcome = new Promise((resolve) =>
+		child.once("exit", (code, signal) => resolve({ code, signal })),
+	);
+
+	await expect
+		.poll(
+			async () => {
+				checkInterrupted();
+				const name = (await readdir(profile)).find((name) =>
+					name.startsWith("jshow-captions-"),
+				);
+				if (!name) return false;
+				const file = path.join(profile, name, "input.wav");
+				try {
+					const { stdout } = await run(
+						"/usr/sbin/lsof",
+						["-a", "-p", String(child.pid), "-Fn", "--", file],
+						{ timeout: 2000 },
+					);
+					return stdout.includes("input.wav");
+				} catch (error) {
+					if (error.code === 1) return false;
+					throw error;
+				}
+			},
+			{ intervals: [25, 50, 100], timeout: 9000 },
+		)
+		.toBe(true);
+	const start = performance.now();
+
+	child.kill("SIGTERM");
+	let timer;
+	try {
+		const status = await Promise.race([
+			outcome,
+			new Promise((_, reject) => {
+				timer = setTimeout(() => reject(Error("quit stuck")), 9000);
+			}),
+		]);
+		const scratch = (await readdir(profile)).filter((name) =>
+			name.startsWith("jshow-captions-"),
+		);
+
+		assert.deepEqual(status, { code: 0, signal: null });
+		assert.deepEqual(scratch, []);
+	} finally {
+		clearTimeout(timer);
+	}
+	console.log("PASS · Quit during active Parakeet recognition and removed the temporary audio", {
+		elapsedMs: Math.round(performance.now() - start),
+	});
+}
+
 const parakeet = process.argv.includes("--parakeet");
 const cachedModel = parakeet && process.env.JSHOW_PARAKEET_SMOKE_MODEL;
 const voice = parakeet ? "Daniel" : "Yuna";
@@ -439,6 +495,12 @@ try {
 		(await readdir(profile)).filter((name) => name.startsWith("jshow-captions-")),
 		[],
 	);
+	if (parakeet && process.argv.includes("--quit")) {
+		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+		await button("Regenerate Captions").click();
+		await quitDuringRecognition(child, profile);
+		assert.deepEqual((await saved())?.autoCaptions, snapshot.autoCaptions);
+	}
 	checkInterrupted();
 	console.log(
 		parakeet

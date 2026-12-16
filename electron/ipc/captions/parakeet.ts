@@ -215,8 +215,11 @@ async function getPcmData(file: fs.FileHandle) {
 export async function transcribeParakeetAudio(
 	wavPath: string,
 	modelPath: string,
+	signal?: AbortSignal,
 ): Promise<CaptionCuePayload[]> {
+	signal?.throwIfAborted();
 	await assertParakeetModelDirectory(modelPath);
+	signal?.throwIfAborted();
 	let sherpa: Sherpa;
 	try {
 		sherpa = nodeRequire("sherpa-onnx-node") as Sherpa;
@@ -240,6 +243,7 @@ export async function transcribeParakeetAudio(
 			modelType: "nemo_transducer",
 		},
 	});
+	signal?.throwIfAborted();
 	const file = await fs.open(wavPath, "r");
 	try {
 		const pcm = await getPcmData(file);
@@ -256,11 +260,13 @@ export async function transcribeParakeetAudio(
 			const { bytesRead } = await file.read(bytes, 0, bytes.length, pcm.offset + start * 2);
 			if (bytesRead !== bytes.length)
 				throw new Error("Caption audio was truncated during transcription.");
+			signal?.throwIfAborted();
 			const samples = new Float32Array(end - start);
 			for (let i = 0; i < samples.length; i++) samples[i] = bytes.readInt16LE(i * 2) / 32768;
 			const stream = recognizer.createStream();
 			stream.acceptWaveform({ sampleRate: 16000, samples });
 			const result = await recognizer.decodeAsync(stream);
+			signal?.throwIfAborted();
 			const chunkWords = parseParakeetWords(result, start / 16);
 			for (const word of chunkWords) {
 				const adjusted = alignParakeetWord(word, samples, start / 16);

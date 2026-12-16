@@ -3,6 +3,7 @@ import { BrowserWindow, dialog, ipcMain } from "electron";
 import { isCaptionModelId } from "../../../src/shared/captionModels";
 import { isTrustedRenderer } from "../../trustedRenderer";
 import { captionAudioStatus } from "../captions/audioStatus";
+import { captionJob } from "../captions/captionJob";
 import {
 	deleteCaptionModel,
 	downloadCaptionModel,
@@ -45,10 +46,9 @@ type OpenVideoFilePickerOptions = {
 
 export function registerCaptionHandlers() {
 	registerWallpaperVideoHandler();
-	let generatingCaptions = false;
 	let deletingModel = false;
 	const deleteModelWhenIdle = async (action: () => Promise<void>) => {
-		if (generatingCaptions || deletingModel)
+		if (captionJob.busy || deletingModel)
 			throw new Error(
 				"Wait for the current caption operation to finish before deleting a model.",
 			);
@@ -78,7 +78,7 @@ export function registerCaptionHandlers() {
 	});
 	ipcMain.handle("delete-caption-model", async (_, modelId: unknown) => {
 		try {
-			if (generatingCaptions)
+			if (captionJob.busy)
 				throw new Error("Wait for caption generation to finish before deleting the model.");
 			if (!isCaptionModelId(modelId)) throw new Error("Unknown caption model.");
 			await deleteModelWhenIdle(() => deleteCaptionModel(modelId));
@@ -124,7 +124,7 @@ export function registerCaptionHandlers() {
 	});
 	ipcMain.handle("delete-parakeet-model", async () => {
 		try {
-			if (generatingCaptions)
+			if (captionJob.busy)
 				throw new Error("Wait for caption generation to finish before deleting the model.");
 			await deleteModelWhenIdle(() => deleteParakeetModel());
 			for (const window of BrowserWindow.getAllWindows()) {
@@ -355,14 +355,15 @@ export function registerCaptionHandlers() {
 	});
 
 	ipcMain.handle("generate-auto-captions", async (_, options: AutoCaptionGenerationOptions) => {
-		if (generatingCaptions || deletingModel)
+		if (captionJob.busy || deletingModel)
 			return {
 				success: false,
 				error: "Wait for the current caption operation to finish.",
 			};
-		generatingCaptions = true;
 		try {
-			const result = await generateAutoCaptionsFromVideo(options);
+			const result = await captionJob.run((signal) =>
+				generateAutoCaptionsFromVideo(options, signal),
+			);
 			return {
 				success: true,
 				cues: result.cues,
@@ -372,15 +373,14 @@ export function registerCaptionHandlers() {
 						: `Generated ${result.cues.length} caption cues from the ${result.audioSourceLabel}.`,
 			};
 		} catch (error) {
-			console.error("Failed to generate auto captions:", error);
+			if (!(error instanceof Error && error.name === "AbortError"))
+				console.error("Failed to generate auto captions:", error);
 			return {
 				success: false,
 				error: String(error),
 				message:
 					error instanceof Error ? error.message : "Failed to generate auto captions",
 			};
-		} finally {
-			generatingCaptions = false;
 		}
 	});
 }
