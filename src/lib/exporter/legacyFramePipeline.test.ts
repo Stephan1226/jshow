@@ -14,9 +14,10 @@ vi.mock("./annotationRenderer", () => ({
 }));
 
 vi.mock("./captionRenderer", () => ({
-	renderCaptions: vi.fn(),
+	prepareDirectCaptions: vi.fn(() => vi.fn()),
 }));
 
+import { prepareDirectCaptions } from "./captionRenderer";
 import { renderFrame } from "./legacyFramePipeline";
 
 type RenderFrameContext = Parameters<typeof renderFrame>[0];
@@ -68,6 +69,8 @@ describe("legacy frame pipeline cursor sizing", () => {
 				height: 1080,
 				videoWidth: 1920,
 				videoHeight: 1080,
+				autoCaptions: [{ id: "a", text: "Caption", startMs: 0, endMs: 1000 }],
+				autoCaptionSettings: { enabled: true },
 				showCursor: true,
 				cursorTelemetry: [{ timeMs: 0, cx: 0.5, cy: 0.5 }],
 			},
@@ -91,5 +94,13 @@ describe("legacy frame pipeline cursor sizing", () => {
 		expect(cursorOverlay.setCameraScale.mock.invocationCallOrder[0]).toBeLessThan(
 			cursorOverlay.update.mock.invocationCallOrder[0],
 		);
+		await renderFrame(
+			context,
+			{ displayWidth: 1920, displayHeight: 1080 } as VideoFrame,
+			250000,
+		);
+		expect(prepareDirectCaptions).toHaveBeenCalledTimes(1);
+		expect(context.drawCaptions).toHaveBeenCalledTimes(2);
+		expect(context.drawCaptions).toHaveBeenLastCalledWith(250);
 	});
 });

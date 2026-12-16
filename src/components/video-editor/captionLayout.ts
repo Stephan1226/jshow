@@ -441,9 +441,51 @@ function buildCaptionLines(options: {
 	return lines;
 }
 
+/** A multi-page cue may start its final page after a nested cue starts.
+ * Sorting pages would change which caption wins. Sweep boundaries instead,
+ * maintaining the first active original index at the root of a min tree. */
+function unorderedIntervalLookup<T extends { startMs: number }>(
+	rows: T[],
+	end: (row: T, index: number) => number,
+) {
+	const events = rows
+		.flatMap((row, index) => {
+			const until = end(row, index);
+			return until > row.startMs
+				? [
+						{ time: row.startMs, index, active: true },
+						{ time: until, index, active: false },
+					]
+				: [];
+		})
+		.sort((a, b) => a.time - b.time);
+	const count = rows.length;
+	const tree = new Uint32Array(2 * count).fill(count);
+	const winners = new Uint32Array(events.length);
+	events.forEach(({ index, active }, i) => {
+		let node = count + index;
+		tree[node] = active ? index : count;
+		while (node > 1) {
+			node >>>= 1;
+			tree[node] = Math.min(tree[node * 2], tree[node * 2 + 1]);
+		}
+		winners[i] = tree[1];
+	});
+	return (time: number) => {
+		// Take the last event at a tied timestamp for half-open intervals.
+		let lo = 0,
+			hi = events.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if (events[mid].time <= time) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo && winners[lo - 1] < count ? winners[lo - 1] : -1;
+	};
+}
+
 /** Find the first active interval, retaining the original overlap priority.
- * Prefix maxima handle nested intervals whose end times are not ordered.
- * Imported projects with out-of-order starts retain the linear lookup. */
+ * Prefix maxima handle nested intervals whose end times are not ordered. */
 function intervalLookup<T extends { startMs: number; endMs: number }>(
 	rows: T[],
 	end = (row: T, _index: number) => row.endMs,
@@ -457,8 +499,7 @@ function intervalLookup<T extends { startMs: number; endMs: number }>(
 			!Number.isFinite(until) ||
 			(i > 0 && rows[i].startMs < rows[i - 1].startMs)
 		) {
-			return (time: number) =>
-				rows.findIndex((row, index) => time >= row.startMs && time < end(row, index));
+			return unorderedIntervalLookup(rows, end);
 		}
 		latest = Math.max(latest, until);
 		ends[i] = latest;

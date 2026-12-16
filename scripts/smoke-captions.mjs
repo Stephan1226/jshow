@@ -245,8 +245,8 @@ try {
 		if (!(await button("Export Video").isVisible())) await button("Export").click();
 		await expect(button("Export Video")).toBeVisible();
 	};
-	const exportClip = async (name, retry = false) => {
-		const file = await saveTo(name + ".mp4");
+	const exportClip = async (name, retry = false, gif = false) => {
+		const file = await saveTo(name + (gif ? ".gif" : ".mp4"));
 		if (retry) {
 			await app.evaluate((_electron, video) => {
 				const fs = process.getBuiltinModule("node:fs/promises");
@@ -262,7 +262,7 @@ try {
 				};
 			}, file);
 		}
-		await button("Export Video").click();
+		await button(gif ? "Export GIF" : "Export Video").click();
 		const activity = page.getByRole("region", { name: "Export", exact: true });
 		if (retry) {
 			const again = activity.getByRole("button", { name: "Save Again", exact: true });
@@ -337,6 +337,13 @@ try {
 	await showExport();
 	await burn.press("Space");
 	await expect(burn).toBeChecked();
+	const switchFormat = async (name) => page.getByRole("row", { name, exact: true }).click();
+	await switchFormat("GIF");
+	await expect(warning).toBeInViewport({ ratio: 1 });
+	const gif = await exportClip("burned", false, true);
+	assert.equal((await readFile(gif)).subarray(0, 3).toString(), "GIF");
+	await button("Export").click();
+	await switchFormat("MP4");
 	await page.keyboard.press("Escape");
 	await expect(button("Export Video")).toHaveCount(0);
 	await page.getByRole("radio", { name: "Captions", exact: true }).click();
@@ -346,9 +353,13 @@ try {
 	await showExport();
 	await expect(warning).toHaveCount(0);
 	const hidden = await exportClip("hidden");
-	const changedPixels = (time, compared = burned) => {
+	await showExport();
+	await switchFormat("GIF");
+	await expect(warning).toHaveCount(0);
+	const hiddenGif = await exportClip("hidden", false, true);
+	const changedPixels = (time, compared = burned, reference = clean) => {
 		const a = frame(compared, time),
-			b = frame(clean, time);
+			b = frame(reference, time);
 		assert.equal(a.length, 640 * 360 * 3);
 		assert.equal(a.length, b.length);
 		let changed = 0;
@@ -365,14 +376,26 @@ try {
 	const active = changedPixels(1.5),
 		inactive = changedPixels(5.2);
 	const hiddenDiff = changedPixels(1.5, hidden);
-	console.log("Changed pixels at 640×360", { active, inactive, hiddenDiff });
+	const gifActive = changedPixels(1.5, gif, hiddenGif),
+		gifInactive = changedPixels(5.2, gif, hiddenGif);
+	console.log("Changed pixels at 640×360", {
+		active,
+		inactive,
+		hiddenDiff,
+		gifActive,
+		gifInactive,
+	});
+	assert(
+		gifActive > 200 && gifActive > gifInactive * 3,
+		"GIF captions must only appear in the active interval",
+	);
 	assert(hiddenDiff < active / 5, "Hidden captions must not be rendered");
 	assert(
 		active > 200 && active > inactive * 3,
 		"Burned and clean MP4s must differ during the cue",
 	);
 	console.log(
-		"PASS · SRT/VTT, burned, hidden and clean MP4, failed sidecar rollback, Save Again and decoded pixels",
+		"PASS · SRT/VTT, burned and hidden GIF, burned, hidden and clean MP4, failed sidecar rollback, Save Again and decoded pixels",
 	);
 
 	assert.deepEqual(errors, []);

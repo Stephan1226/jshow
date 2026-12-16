@@ -526,3 +526,31 @@ it("indexes only the active cue's words and preserves the final equal-time word"
 		expect(sample(index * 1000 + 301)?.activeWordIndex).toBe(index * 3 + 2);
 	}
 });
+
+it("indexes original page order across overlaps, tied starts, and reverse seeks", () => {
+	const cues = [
+		{ id: "wrapped", text: "First\nSecond", startMs: 0, endMs: 4000, exactTiming: true },
+		{ id: "nested", text: "Inside", startMs: 1000, endMs: 2300, exactTiming: true },
+		{ id: "tie", text: "Later", startMs: 2000, endMs: 4400, exactTiming: true },
+		{ id: "last", text: "Last", startMs: 4400, endMs: 4700, exactTiming: true },
+	];
+	const sample = prepareCaptionLayout({
+		cues,
+		settings: { ...LEGACY_CAPTION_SETTINGS, maxRows: 1, animationStyle: "none" },
+		maxWidthPx: 600,
+		measureText: (text) => text.length * 10,
+	});
+	for (const [ms, expected] of [
+		[4000, "Later"],
+		[1999, "First"],
+		[2000, "Second"],
+		[4400, "Last"],
+		[0, "First"],
+		[2200, "Second"],
+		[4700, undefined],
+		[-1, undefined],
+		[3999, "Second"],
+		[1300, "First"],
+	] as const)
+		expect(sample(ms)?.visibleLines[0].words[0].text, ms + " ms").toBe(expected);
+});

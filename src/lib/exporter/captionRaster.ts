@@ -1,8 +1,12 @@
-import { getCaptionFontFamily } from "@/components/video-editor/captionFonts";
+import {
+	ensureCaptionFontLoaded,
+	getCaptionFontFamily,
+} from "@/components/video-editor/captionFonts";
 import { prepareCaptionLayout } from "@/components/video-editor/captionLayout";
 import {
 	drawCaptionBoxBorder,
 	getCaptionBackground,
+	getCaptionDisplayText,
 	getCaptionPreset,
 	getCaptionRasterMargin,
 } from "@/components/video-editor/captionPresets";
@@ -24,6 +28,40 @@ type CaptionConfig = Pick<
 >;
 type CaptionSettings = NonNullable<CaptionConfig["autoCaptionSettings"]>;
 
+function captionFont(settings: CaptionSettings, width: number) {
+	const family = getCaptionFontFamily(settings);
+	const size = getCaptionScaledFontSize(settings.fontSize, width, settings.maxWidth);
+	const preset = getCaptionPreset(settings.style);
+	return {
+		family,
+		size,
+		descriptor: `${preset.italic ? "italic " : ""}${preset.fontWeight} ${size}px ${family}`,
+	};
+}
+
+/** Wait for the selected face and unicode ranges before caching line breaks.
+ * The project can open on a gap, before any preview glyph has been drawn. */
+export async function ensureCaptionRasterFont(config: CaptionConfig) {
+	const { autoCaptions: cues, autoCaptionSettings: settings } = config;
+	if (!settings?.enabled || !cues?.length) return;
+	await ensureCaptionFontLoaded(settings);
+	if (typeof document === "undefined" || !document.fonts?.load) return;
+	const glyphs = new Set("Hg ");
+	for (const cue of cues) {
+		const text = cue.words?.length ? cue.words.map((word) => word.text).join(" ") : cue.text;
+		for (const glyph of getCaptionDisplayText(text, settings.style)) glyphs.add(glyph);
+	}
+	try {
+		await document.fonts.load(
+			captionFont(settings, config.width).descriptor,
+			[...glyphs].join(""),
+		);
+	} catch {
+		// A missing optional web font should still allow an offline export.
+		console.warn("Caption font unavailable, using the browser fallback");
+	}
+}
+
 /** Create once per export after fonts are ready. Settings and dimensions
  * are immutable for the lifetime of an export, never shared across projects. */
 export function prepareCaptionRaster(
@@ -32,12 +70,10 @@ export function prepareCaptionRaster(
 ): (timeMs: number) => CaptionRenderState | null {
 	const { autoCaptions: cues, autoCaptionSettings: settings } = config;
 	if (!settings?.enabled || !cues?.length) return () => null;
-	const fontFamily = getCaptionFontFamily(settings);
-	const fontSize = getCaptionScaledFontSize(settings.fontSize, config.width, settings.maxWidth);
-	const preset = getCaptionPreset(settings.style);
-	measureCtx.font = `${preset.italic ? "italic " : ""}${preset.fontWeight} ${fontSize}px ${fontFamily}`;
-
-	const widths = new Map<string, number>();
+	const { family: fontFamily, size: fontSize, descriptor } = captionFont(settings, config.width);
+	measureCtx.font = descriptor;
+	const widths = new Map<string, number>([[" ", measureCtx.measureText(" ").width]]);
+	const metrics = { baseline: measureCtx.measureText("Hg"), widths };
 	const sample = prepareCaptionLayout({
 		cues,
 		settings,
@@ -84,6 +120,7 @@ export function prepareCaptionRaster(
 		});
 
 		return {
+			metrics,
 			rasterMargin: getCaptionRasterMargin(
 				settings.style,
 				fontSize,
@@ -156,6 +193,7 @@ export function paintCaptionRaster(
 			state.boxWidth / 2,
 			padding.y + state.lineHeight * index,
 			state.layout.hasWordTimings,
+			state.metrics,
 		);
 	});
 	ctx.restore();

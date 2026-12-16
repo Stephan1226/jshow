@@ -47,6 +47,7 @@ export function destroy(
 		| "shadowCtx"
 		| "compositeCanvas"
 		| "compositeCtx"
+		| "drawCaptions"
 		| "backgroundCtx"
 		| "closeBackgroundDecodedFrame"
 		| "backgroundForwardFrameSource"
@@ -94,6 +95,7 @@ export function destroy(
 	context.shadowCanvas = null;
 	context.shadowCtx = null;
 	context.compositeCanvas = null;
+	context.drawCaptions = undefined;
 	context.compositeCtx = null;
 	context.backgroundCtx = null;
 	context.closeBackgroundDecodedFrame();
