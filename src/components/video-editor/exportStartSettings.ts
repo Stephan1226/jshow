@@ -17,6 +17,7 @@ export function resolveExportStartSettings({
 	sourceHeight,
 	exportFormat,
 	includeCaptionSidecar,
+	burnCaptions = true,
 	exportEncodingMode,
 	exportQuality,
 	mp4FrameRate,
@@ -31,6 +32,7 @@ export function resolveExportStartSettings({
 	sourceHeight: number;
 	exportFormat: ExportFormat;
 	includeCaptionSidecar: boolean;
+	burnCaptions?: boolean;
 	exportEncodingMode: ExportEncodingMode;
 	exportQuality: ExportQuality;
 	mp4FrameRate: ExportMp4FrameRate;
@@ -49,6 +51,9 @@ export function resolveExportStartSettings({
 	return {
 		format: exportFormat,
 		includeCaptionSidecar: exportFormat === "mp4" ? includeCaptionSidecar : false,
+		...(exportFormat === "mp4" && includeCaptionSidecar && !burnCaptions
+			? { burnCaptions: false }
+			: {}),
 		encodingMode: exportFormat === "mp4" ? exportEncodingMode : undefined,
 		mp4FrameRate: exportFormat === "mp4" ? mp4FrameRate : undefined,
 		backendPreference: exportFormat === "mp4" ? exportBackendPreference : undefined,

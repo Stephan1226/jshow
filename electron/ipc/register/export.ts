@@ -7,6 +7,7 @@ import { getSystemErrorMap } from "node:util";
 import type { SaveDialogOptions } from "electron";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { nativeT } from "../../nativeI18n";
+import { isTrustedRenderer } from "../../trustedRenderer";
 import {
 	getAvailableExportPath,
 	getSelectedExportPath,
@@ -58,6 +59,9 @@ import {
 	type CaptionSidecarPayload,
 	getCaptionSidecarExtensions,
 	parseCaptionSidecarPayload,
+	serializeSrt,
+	serializeVtt,
+	subtitleFileName,
 	withCaptionSidecarMessage,
 	writeCaptionSidecarsBestEffort,
 } from "./exportCaptionSidecars";
@@ -298,6 +302,35 @@ function getExportSaveDialogDefaultPath(fileName: string, sidecarExtensions: rea
 }
 
 export function registerExportHandlers() {
+	ipcMain.handle("save-caption-file", async (event, title: unknown, data: unknown) => {
+		if (!isTrustedRenderer(event)) return { success: false };
+		try {
+			const payload = parseCaptionSidecarPayload(data);
+			if (!payload || payload.format === "both") return { success: false };
+			const format = payload.format;
+			const fileName = subtitleFileName(title, format);
+			const options: SaveDialogOptions = {
+				defaultPath: await getExportSaveDialogDefaultPath(fileName, []),
+				filters: [{ name: format.toUpperCase(), extensions: [format] }],
+				properties: ["createDirectory", "showOverwriteConfirmation"],
+			};
+			const parent = BrowserWindow.fromWebContents(event.sender);
+			const result = parent
+				? await dialog.showSaveDialog(parent, options)
+				: await dialog.showSaveDialog(options);
+			if (result.canceled || !result.filePath) return { success: false, canceled: true };
+			const selected = result.filePath.toLowerCase().endsWith("." + format)
+				? result.filePath
+				: result.filePath + "." + format;
+			const text = format === "srt" ? serializeSrt(payload.cues) : serializeVtt(payload.cues);
+			const written = await saveExportToAvailablePath(selected, (destination) =>
+				fs.writeFile(destination, text, "utf8"),
+			);
+			return { success: true, path: written };
+		} catch {
+			return { success: false };
+		}
+	});
 	ipcMain.handle(
 		"suggest-export-file-name",
 		async (_event, fileName: unknown, sidecarFormat: unknown) => {

@@ -136,9 +136,9 @@ export default function VideoEditor() {
 	} = useNvidiaCudaExportOptIn({
 		onEnabled: enableModernExportPipeline,
 	});
-	const hasCaptionsForSidecar = autoCaptionSettings.enabled && autoCaptions.length > 0;
+	const hasCaptionsForSidecar = autoCaptionSettings.enabled && captionSidecarCues.length > 0;
 	const captionSidecarPayload =
-		hasCaptionsForSidecar && captionSidecarCues.length > 0 && includeCaptionSidecar
+		hasCaptionsForSidecar && includeCaptionSidecar
 			? {
 					format: "both" as const,
 					cues: captionSidecarCues,

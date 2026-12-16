@@ -94,10 +94,36 @@ export function parseCaptionSidecarPayload(payload: unknown): CaptionSidecarPayl
 	return { format, cues };
 }
 
+export function subtitleFileName(title: unknown, format: "srt" | "vtt") {
+	const stem =
+		typeof title === "string"
+			? title
+					.replace(/[\\/:*?"<>|]/g, "_")
+					.split("")
+					.map((c) => (c.charCodeAt(0) < 32 ? "_" : c))
+					.join("")
+					.trim()
+					.replace(/[. ]+$/, "")
+					.slice(0, 60)
+			: "";
+	return (stem || "jshow") + "." + format;
+}
+
+function textForSubtitle(cue: CaptionSidecarCue, webVtt: boolean) {
+	// An empty line terminates a cue. Escape literal markup so subtitle players
+	// display the edited text, including ampersands and arrow examples.
+	const lines = cue.text
+		.replace(/\r\n?/g, "\n")
+		.trim()
+		.replace(/\n(?:[ \t]*\n)+/g, "\n");
+	const text = lines.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+	return webVtt ? text.replace(/>/g, "&gt;") : text;
+}
+
 export function serializeSrt(cues: CaptionSidecarCue[]): string {
 	return cues
 		.map((cue, index) => {
-			return `${index + 1}\n${toSrtTimestamp(cue.startMs)} --> ${toSrtTimestamp(cue.endMs)}\n${cue.text}`;
+			return `${index + 1}\n${toSrtTimestamp(cue.startMs)} --> ${toSrtTimestamp(Math.max(cue.endMs, Math.round(cue.startMs) + 1))}\n${textForSubtitle(cue, false)}`;
 		})
 		.join("\n\n");
 }
@@ -105,7 +131,7 @@ export function serializeSrt(cues: CaptionSidecarCue[]): string {
 export function serializeVtt(cues: CaptionSidecarCue[]): string {
 	const body = cues
 		.map((cue) => {
-			return `${toVttTimestamp(cue.startMs)} --> ${toVttTimestamp(cue.endMs)}\n${cue.text}`;
+			return `${toVttTimestamp(cue.startMs)} --> ${toVttTimestamp(Math.max(cue.endMs, Math.round(cue.startMs) + 1))}\n${textForSubtitle(cue, true)}`;
 		})
 		.join("\n\n");
 	return `WEBVTT\n\n${body}`;

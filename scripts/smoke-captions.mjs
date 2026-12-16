@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
+import ffmpeg from "ffmpeg-static";
 
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-captions-"));
@@ -143,6 +145,118 @@ try {
 	await expect(editor.locator("textarea").first()).toHaveValue("안녕하세요 just showing");
 	await expect(editor.getByText("00:00:02.150")).toBeVisible();
 	await button("Cancel").click();
+	// Redirect only the save destination. The renderer, encoders, serializer,
+	// IPC and file writes all run in the production build.
+	const saveTo = async (fileName) => {
+		const target = path.join(profile, fileName);
+		await app.evaluate(({ dialog }, target) => {
+			dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
+		}, target);
+		return target;
+	};
+	const checkFile = async (file, expected) => {
+		await expect
+			.poll(() => readFile(file, "utf8").catch(() => ""), { timeout: 10000 })
+			.toContain(expected);
+		const body = await readFile(file, "utf8");
+		assert(body.includes("Hello just showing"));
+		assert(body.includes("안녕하세요 just showing"));
+	};
+	const showExport = async () => {
+		if (!(await button("Export Video").isVisible())) await button("Export").click();
+		await expect(button("Export Video")).toBeVisible();
+	};
+	const exportClip = async (name) => {
+		const file = await saveTo(name + ".mp4");
+		await button("Export Video").click();
+		const activity = page.getByRole("region", { name: "Export", exact: true });
+		await expect(activity.getByText("Export complete", { exact: true })).toBeVisible({
+			timeout: 90000,
+		});
+		await activity.hover();
+		await activity.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(activity).toHaveCount(0);
+		return file;
+	};
+	await showExport();
+	const warning = page.locator("[data-caption-burn-warning]");
+	await expect(warning).toBeInViewport({ ratio: 1 });
+	await expect(button("Export Video")).toBeInViewport({ ratio: 1 });
+	await button("Export Video").hover();
+	await page.screenshot({ path: ".tmp/captions-export.png", animations: "disabled" });
+	for (const format of ["srt", "vtt"]) {
+		await showExport();
+		const file = await saveTo("subtitles." + format);
+		await button(format.toUpperCase()).click();
+		await checkFile(
+			file,
+			format === "srt" ? "00:00:00,350 --> 00:00:01,950" : "00:00:00.350 --> 00:00:01.950",
+		);
+	}
+	await showExport();
+	const burn = page.getByRole("switch", { name: "Burn captions into video", exact: true });
+	const burned = await exportClip("burned");
+	await showExport();
+	await burn.press("Space");
+	await expect(burn).not.toBeChecked();
+	await expect(warning).toHaveCount(0);
+	await expect(
+		page.getByRole("switch", { name: "Export captions file", exact: true }),
+	).toBeChecked();
+	const clean = await exportClip("clean");
+	await checkFile(path.join(profile, "clean.srt"), "00:00:02,150 --> 00:00:04,350");
+	await checkFile(path.join(profile, "clean.vtt"), "00:00:02.150 --> 00:00:04.350");
+	// Compare decoded pixels both inside and after a cue. Lossy H.264 may
+	// change a few pixels, but the caption area should differ only in the cue.
+	const frame = (file, time) =>
+		execFileSync(
+			ffmpeg,
+			[
+				"-v",
+				"error",
+				"-ss",
+				String(time),
+				"-i",
+				file,
+				"-frames:v",
+				"1",
+				"-vf",
+				"scale=640:360",
+				"-pix_fmt",
+				"rgb24",
+				"-f",
+				"rawvideo",
+				"-",
+			],
+			{ maxBuffer: 1024 * 1024 },
+		);
+	const changedPixels = (time) => {
+		const a = frame(burned, time),
+			b = frame(clean, time);
+		assert.equal(a.length, 640 * 360 * 3);
+		assert.equal(a.length, b.length);
+		let changed = 0;
+		for (let i = 0; i < a.length; i += 3)
+			if (
+				Math.abs(a[i] - b[i]) +
+					Math.abs(a[i + 1] - b[i + 1]) +
+					Math.abs(a[i + 2] - b[i + 2]) >
+				160
+			)
+				changed++;
+		return changed;
+	};
+	const active = changedPixels(1.5),
+		inactive = changedPixels(5.2);
+	console.log("Changed pixels at 640×360", { active, inactive });
+	assert(
+		active > 200 && active > inactive * 3,
+		"Burned and clean MP4s must differ during the cue",
+	);
+	console.log(
+		"PASS · Standalone SRT/VTT, burned and clean MP4, synchronized sidecars and decoded pixel contrast",
+	);
+
 	assert.deepEqual(errors, []);
 	console.log(
 		"PASS · Imported, replaced, shifted, saved, switched projects and reopened two captions in Electron",

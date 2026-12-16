@@ -19,6 +19,9 @@ export function useExportSettings(
 	autoCaptions: CaptionCue[],
 	clips: ClipRegion[],
 ) {
+	// Keep the burn-in choice local to this editing session. When it is off,
+	// external files are mandatory without changing the user's normal preference.
+	const [burnCaptions, setBurnCaptions] = useState(true);
 	const [includeCaptionSidecar, setIncludeCaptionSidecar] = useState(
 		preferences.includeCaptionSidecar,
 	);
@@ -92,7 +95,9 @@ export function useExportSettings(
 	);
 
 	return {
-		includeCaptionSidecar,
+		burnCaptions,
+		setBurnCaptions,
+		includeCaptionSidecar: !burnCaptions || includeCaptionSidecar,
 		setIncludeCaptionSidecar,
 		exportQuality,
 		setExportQuality,

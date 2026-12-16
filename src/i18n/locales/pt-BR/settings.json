@@ -383,7 +383,13 @@
 		},
 		"captionSidecar": {
 			"title": "Exportar arquivo de legendas",
-			"hint": "Salve arquivos .srt e .vtt junto ao vídeo exportado."
+			"hint": "Salve arquivos .srt e .vtt junto ao vídeo exportado.",
+			"burn": "Incorporar legendas ao vídeo",
+			"warning": "As legendas farão parte da imagem. Outros apps não poderão editá-las nem desativá-las.",
+			"clean": "O MP4 ficará sem legendas. Edite os arquivos SRT e VTT separados em outro app.",
+			"only": "Só legendas",
+			"saved": "{{name}} salvo",
+			"failure": "Não foi possível salvar as legendas. Tente novamente."
 		},
 		"size": "Tamanho",
 		"optimizeTargetHint": "Busca reduzir o tamanho em 90% diminuindo as cores e a resolução. O tamanho real pode variar.",

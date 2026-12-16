@@ -1,7 +1,9 @@
 import { Card, Description, Input, Label } from "@heroui/react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DownloadSimple as Download, FilmSlate as Film, Image } from "@/components/ui/icons";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 import { useScopedT } from "@/contexts/I18nContext";
 import type {
 	ExportEncodingMode,
@@ -37,6 +39,11 @@ interface ExportSettingsMenuProps {
 	onExperimentalNvidiaCudaExportChange?: (enabled: boolean) => void;
 	nvidiaCudaExportAvailable?: boolean;
 	showCaptionSidecarOption?: boolean;
+	burnCaptions?: boolean;
+	onBurnCaptionsChange?: (enabled: boolean) => void;
+	onSaveCaptionFile?: (
+		format: "srt" | "vtt",
+	) => Promise<{ success: boolean; canceled?: boolean; path?: string }>;
 	includeCaptionSidecar?: boolean;
 	onIncludeCaptionSidecarChange?: (enabled: boolean) => void;
 	mp4OutputDimensions?: Record<ExportQuality, { width: number; height: number }>;
@@ -74,6 +81,9 @@ export function ExportSettingsMenu({
 	onExperimentalNvidiaCudaExportChange,
 	nvidiaCudaExportAvailable = false,
 	showCaptionSidecarOption = false,
+	burnCaptions = true,
+	onBurnCaptionsChange,
+	onSaveCaptionFile,
 	includeCaptionSidecar = false,
 	onIncludeCaptionSidecarChange,
 	mp4OutputDimensions,
@@ -92,6 +102,26 @@ export function ExportSettingsMenu({
 	linkMode = false,
 }: ExportSettingsMenuProps) {
 	const tSettings = useScopedT("settings");
+	const [saving, setSaving] = useState(false);
+	const hasCaptions = showCaptionSidecarOption && !linkMode;
+	const saveFile = async (format: "srt" | "vtt") => {
+		if (!onSaveCaptionFile || saving) return;
+		setSaving(true);
+		try {
+			const result = await onSaveCaptionFile(format);
+			if (result.canceled) return;
+			if (!result.success) throw new Error("Cannot save captions");
+			toast.success(
+				tSettings("export.captionSidecar.saved", undefined, {
+					name: result.path?.split(/[\\/]/).pop() ?? format.toUpperCase(),
+				}),
+			);
+		} catch {
+			toast.error(tSettings("export.captionSidecar.failure"));
+		} finally {
+			setSaving(false);
+		}
+	};
 	const isLegacyModel = exportPipelineModel === "legacy";
 	const invalidCustom =
 		exportFormat === "mp4" &&
@@ -294,27 +324,6 @@ export function ExportSettingsMenu({
 								)}
 							</>
 						)}
-						{showCaptionSidecarOption && !linkMode && (
-							<div>
-								<Switch
-									checked={includeCaptionSidecar}
-									onCheckedChange={onIncludeCaptionSidecarChange}
-								>
-									<Label>
-										{tSettings(
-											"export.captionSidecar.title",
-											"Export captions file",
-										)}
-									</Label>
-								</Switch>
-								<Description>
-									{tSettings(
-										"export.captionSidecar.hint",
-										"Save .srt and .vtt files next to your exported video.",
-									)}
-								</Description>
-							</div>
-						)}
 					</>
 				) : (
 					<>
@@ -363,12 +372,79 @@ export function ExportSettingsMenu({
 						)}
 					</div>
 				)}
+				{hasCaptions && (
+					<div className="space-y-2.5 border-t border-foreground/10 pt-3">
+						{exportFormat === "mp4" && (
+							<>
+								<Switch
+									checked={burnCaptions}
+									onCheckedChange={onBurnCaptionsChange}
+								>
+									<Label>{tSettings("export.captionSidecar.burn")}</Label>
+								</Switch>
+								<div>
+									<Switch
+										checked={includeCaptionSidecar || !burnCaptions}
+										disabled={!burnCaptions}
+										onCheckedChange={onIncludeCaptionSidecarChange}
+									>
+										<Label>{tSettings("export.captionSidecar.title")}</Label>
+									</Switch>
+									<Description>
+										{tSettings("export.captionSidecar.hint")}
+									</Description>
+								</div>
+							</>
+						)}
+						{onSaveCaptionFile && (
+							<div className="flex items-center justify-between gap-2">
+								<span className="text-xs font-medium">
+									{tSettings("export.captionSidecar.only")}
+								</span>
+								<div className="flex gap-1.5">
+									{(["srt", "vtt"] as const).map((format) => (
+										<Button
+											key={format}
+											type="button"
+											size="sm"
+											variant="secondary"
+											disabled={saving}
+											className="h-8 min-w-14 gap-1 px-2 text-xs"
+											onClick={() => void saveFile(format)}
+										>
+											<Download aria-hidden="true" />
+											{format.toUpperCase()}
+										</Button>
+									))}
+								</div>
+							</div>
+						)}
+					</div>
+				)}
 			</Card.Content>
 			{!hideAction && (
-				<Card.Footer className="export-settings-footer">
+				<Card.Footer className="export-settings-footer flex-col items-stretch gap-2.5">
+					{hasCaptions &&
+						(exportFormat === "gif" || burnCaptions ? (
+							<p
+								role="note"
+								data-caption-burn-warning
+								className="rounded-lg border border-amber-500/25 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-200"
+							>
+								{tSettings("export.captionSidecar.warning")}
+							</p>
+						) : (
+							<p
+								role="note"
+								className="rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+							>
+								{tSettings("export.captionSidecar.clean")}
+							</p>
+						))}
+
 					<Button
 						size="lg"
-						disabled={invalidCustom}
+						disabled={invalidCustom || saving}
 						onClick={onExport}
 						className="w-full"
 					>

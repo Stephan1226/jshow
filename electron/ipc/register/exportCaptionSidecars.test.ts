@@ -217,3 +217,13 @@ describe("exportCaptionSidecars", () => {
 		).toBe("Video exported successfully");
 	});
 });
+
+it("retains literal syntax and non-zero times on boundaries rounded to milliseconds", () => {
+	const cues = [{ startMs: 100.6, endMs: 101.1, text: "요약 <b> & 다음 -->" }];
+	expect(serializeVtt(cues)).toContain(
+		"00:00:00.101 --> 00:00:00.102\n요약 &lt;b&gt; &amp; 다음 --&gt;",
+	);
+	expect(serializeSrt(cues)).toContain(
+		"00:00:00,101 --> 00:00:00,102\n요약 &lt;b> &amp; 다음 -->",
+	);
+});

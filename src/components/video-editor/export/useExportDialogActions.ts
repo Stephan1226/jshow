@@ -98,6 +98,7 @@ export function useExportDialogActions({
 				sourceHeight: video.videoHeight,
 				exportFormat,
 				includeCaptionSidecar: hasCaptionsForSidecar && settings.includeCaptionSidecar,
+				burnCaptions: settings.burnCaptions,
 				exportEncodingMode: settings.exportEncodingMode,
 				exportQuality: settings.exportQuality,
 				mp4FrameRate: settings.mp4FrameRate,

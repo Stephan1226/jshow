@@ -383,7 +383,13 @@
 		},
 		"captionSidecar": {
 			"title": "Exporter un fichier de sous-titres",
-			"hint": "Enregistrez les fichiers .srt et .vtt à côté de la vidéo exportée."
+			"hint": "Enregistrez les fichiers .srt et .vtt à côté de la vidéo exportée.",
+			"burn": "Incruster les sous-titres",
+			"warning": "Les sous-titres feront partie de l’image. Vous ne pourrez plus les modifier ni les masquer dans une autre application.",
+			"clean": "Le MP4 sera sans sous-titres. Modifiez les fichiers SRT et VTT séparés dans une autre application.",
+			"only": "Sous-titres seuls",
+			"saved": "{{name}} enregistré",
+			"failure": "Impossible d’enregistrer les sous-titres. Réessayez."
 		},
 		"size": "Taille",
 		"optimizeTargetHint": "Vise une réduction de 90 % en diminuant les couleurs et la résolution. La taille réelle peut varier.",

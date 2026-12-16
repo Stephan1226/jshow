@@ -807,6 +807,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	suggestExportFileName: (fileName: string, sidecarFormat?: "srt" | "vtt" | "both") =>
 		ipcRenderer.invoke("suggest-export-file-name", fileName, sidecarFormat),
+	saveCaptionFile: (
+		title: string,
+		payload: {
+			format: "srt" | "vtt";
+			cues: { startMs: number; endMs: number; text: string }[];
+		},
+	) => ipcRenderer.invoke("save-caption-file", title, payload),
 	saveExportedVideo: (
 		videoData: ArrayBuffer,
 		fileName: string,
