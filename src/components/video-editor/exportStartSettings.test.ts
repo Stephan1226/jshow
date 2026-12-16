@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveExportStartSettings, resolveShareExportSettings } from "./exportStartSettings";
+import { resolveExportStartSettings } from "./exportStartSettings";
 
 const baseOptions = {
 	sourceWidth: 1920,
@@ -76,18 +76,11 @@ describe("resolveExportStartSettings", () => {
 	});
 });
 
-it("preserves the selected quality, encoding and FPS for sharing", () => {
+it("preserves the selected quality, encoding and FPS for local output", () => {
 	const local = resolveExportStartSettings({
 		...baseOptions,
 		mp4FrameRate: 60,
 		exportEncodingMode: "quality",
-	});
-	expect(resolveShareExportSettings(local)).toMatchObject({
-		format: "mp4",
-		quality: "good",
-		encodingMode: "quality",
-		mp4FrameRate: 60,
-		includeCaptionSidecar: false,
 	});
 	expect(local).toMatchObject({
 		encodingMode: "quality",
@@ -104,7 +97,6 @@ it("carries GIF size optimization only for opted-in GIF exports", () => {
 		gifOptimizeSize: true,
 	});
 	expect(settings.gifConfig?.optimizeSize).toBe(true);
-	expect(resolveShareExportSettings(settings).gifConfig).toBeUndefined();
 	expect(
 		resolveExportStartSettings({ ...baseOptions, gifOptimizeSize: true }).gifConfig,
 	).toBeUndefined();

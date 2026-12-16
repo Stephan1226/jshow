@@ -6,8 +6,8 @@ test("a returning signed-out user can complete a pending permission request", as
 	await installDesktopBridge(page, "preview.mp4", { signedIn: false, onboarded: true });
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getAppSetting = (key) =>
-			key === "recordly.onboarding.permissionsRequested" ||
-			key === "recordly.onboarding.v1.seen";
+			key === "jshow.onboarding.permissionsRequested" ||
+			key === "jshow.onboarding.v1.seen";
 	});
 	await page.goto("/?windowType=onboarding");
 	const permissions = page.getByRole("dialog", { name: "Permissions", exact: true });
@@ -22,7 +22,7 @@ test("startup clears a pending permission request when both macOS grants already
 }) => {
 	await installDesktopBridge(page, "preview.mp4", { signedIn: true, onboarded: true });
 	await installDesktopBridgeOverrides(page, () => {
-		const key = "recordly.onboarding.permissionsRequested";
+		const key = "jshow.onboarding.permissionsRequested";
 		const { getAppSetting, setAppSetting } = window.electronAPI;
 		window.electronAPI.getAppSetting = (name) =>
 			name === key ? localStorage.getItem(key) !== "false" : getAppSetting(name);
@@ -38,7 +38,7 @@ test("startup clears a pending permission request when both macOS grants already
 	await page.goto("/?windowType=editor");
 	await expect
 		.poll(() =>
-			page.evaluate(() => localStorage.getItem("recordly.onboarding.permissionsRequested")),
+			page.evaluate(() => localStorage.getItem("jshow.onboarding.permissionsRequested")),
 		)
 		.toBe("false");
 	await expect(page.locator("html")).not.toHaveAttribute("data-permission-window-opened");
@@ -73,7 +73,7 @@ test("a recording permission request opens recovery and can be closed and reopen
 		await permissions.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(page).toHaveURL(/windowType=hud-overlay$/);
 		await expect(permissions).not.toBeVisible();
-		await expect(page.getByRole("dialog", { name: "Welcome to Recordly" })).not.toBeVisible();
+		await expect(page.getByRole("dialog", { name: "Welcome to jshow" })).not.toBeVisible();
 	}
 });
 
@@ -85,15 +85,15 @@ for (const standalone of [false, true]) {
 		await installDesktopBridge(page, "preview.mp4", { signedIn: true, onboarded: true });
 		await installDesktopBridgeOverrides(page, () => {
 			window.electronAPI.getAppSetting = (key) => {
-				if (key === "recordly.onboarding.v1.seen") return true;
-				if (key === "recordly.onboarding.permissionsRequested")
+				if (key === "jshow.onboarding.v1.seen") return true;
+				if (key === "jshow.onboarding.permissionsRequested")
 					return localStorage.getItem("permission-recovery-done") !== "true";
 				return null;
 			};
 			window.electronAPI.setAppSetting = (key, value) => {
-				if (key === "recordly.onboarding.v1.seen")
+				if (key === "jshow.onboarding.v1.seen")
 					document.documentElement.dataset.onboardingRewritten = "true";
-				if (key === "recordly.onboarding.permissionsRequested" && value === false)
+				if (key === "jshow.onboarding.permissionsRequested" && value === false)
 					localStorage.setItem("permission-recovery-done", "true");
 				return true;
 			};
@@ -121,10 +121,10 @@ for (const standalone of [false, true]) {
 		const permissions = page.getByRole("dialog", { name: "Permissions", exact: true });
 		await expect(permissions).toBeVisible({ timeout: 15000 });
 		await expect(
-			permissions.getByRole("heading", { name: "Allow Recordly to record" }),
+			permissions.getByRole("heading", { name: "Allow jshow to record" }),
 		).toBeVisible();
 		await expect(
-			permissions.locator("[data-onboarding-artwork] .recordly-banner-preview"),
+			permissions.locator("[data-onboarding-artwork] .jshow-banner-preview"),
 		).toBeInViewport();
 		await expect(permissions.getByRole("navigation")).toHaveCount(0);
 		await expect(permissions.getByRole("button", { name: "Back to account" })).toHaveCount(0);

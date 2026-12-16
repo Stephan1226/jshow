@@ -11,8 +11,8 @@ for (const existing of [true, false]) {
 			page,
 			({ existing }) => {
 				const key = "test-webcam-project";
-				const path = "/projects/Camera.recordly";
-				const other = "/projects/Other.recordly";
+				const path = "/projects/Camera.jshow";
+				const other = "/projects/Other.jshow";
 				let activePath = path;
 				const videoPath = `${location.origin}/tests/ui/fixtures/filmstrip.mp4`;
 				const makeProject = () => ({

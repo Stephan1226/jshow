@@ -56,7 +56,7 @@ it("uses the Electron default session when there is no proxy override", async ()
 });
 
 it("applies environment proxy rules and answers only the configured proxy's challenge", async () => {
-	vi.stubEnv("HTTPS_PROXY", "http://recordly:local%40test@proxy.test:8899");
+	vi.stubEnv("HTTPS_PROXY", "http://jshow:local%40test@proxy.test:8899");
 	vi.stubEnv(
 		"NO_PROXY",
 		"example.test, .corp.test:443, 192.168.1.5, 10.0.0.0/8, ::1, *.other.test",
@@ -84,7 +84,7 @@ it("applies environment proxy rules and answers only the configured proxy's chal
 	request.emit("login", { ...challenge, host: "other-proxy.test" }, reply);
 	request.emit("login", challenge, reply);
 	request.emit("login", challenge, reply);
-	expect(reply.mock.calls).toEqual([[], [], ["recordly", "local@test"], []]);
+	expect(reply.mock.calls).toEqual([[], [], ["jshow", "local@test"], []]);
 	request.emit("response", Readable.from([]));
 	await download;
 });

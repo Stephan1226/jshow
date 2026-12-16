@@ -48,7 +48,7 @@ const hooks = vi.hoisted(() => {
 	};
 });
 vi.mock("react", async (original) => ({ ...(await original<typeof import("react")>()), ...hooks }));
-vi.mock("@/lib/auth/recordlyAuth", () => ({ hasRecordlySession: async () => true }));
+vi.mock("@/lib/auth/jshowAuth", () => ({ hasJshowSession: async () => true }));
 
 import { useRecorderPreferences } from "./useRecorderPreferences";
 

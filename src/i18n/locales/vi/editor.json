@@ -1,5 +1,4 @@
 {
-	"socials": "Mạng xã hội",
 	"projectRecovered": "Đã khôi phục bản lưu trước",
 	"aspectRatio": {
 		"native": "Gốc",
@@ -19,67 +18,6 @@
 		"more": "Thêm tỷ lệ",
 		"presets": "Mẫu có sẵn",
 		"standard": "Tiêu chuẩn"
-	},
-	"cloud": {
-		"signInRequired": "Đăng nhập vào Recordly trước khi tạo liên kết chia sẻ.",
-		"prepareFailed": "Không thể chuẩn bị chỉnh sửa hiện tại để chia sẻ.",
-		"uploadFailed": "Tải lên đám mây không thành công.",
-		"linkCreated": "Đã tạo liên kết chia sẻ",
-		"linkCopied": "Đã sao chép liên kết",
-		"copyFailed": "Không thể sao chép liên kết. Hãy chọn và sao chép thủ công.",
-		"copied": "Đã sao chép",
-		"copy": "Sao chép",
-		"preparing": "Đang chuẩn bị chỉnh sửa hiện tại…",
-		"createLink": "Tạo liên kết",
-		"heading": "Chia sẻ lên đám mây",
-		"ready": "Video của bạn đã sẵn sàng để chia sẻ.",
-		"openPage": "Mở trang chia sẻ",
-		"notes": "Ghi chú",
-		"publish": "Đăng và tạo liên kết",
-		"createLinkTitle": "Tạo liên kết có thể chia sẻ",
-		"notesPlaceholder": "Thêm ngữ cảnh, hướng dẫn hoặc tóm tắt ngắn cho người xem…",
-		"description": "Đăng bản chỉnh sửa hiện tại lên một trang xem và góp ý của Recordly. Người xem không cần tải tệp.",
-		"uploading": "Đang tải lên · {{progress}}%",
-		"uploadingVideo": "Đang tải video lên…",
-		"googleUnavailable": "Đăng nhập bằng Google chưa được bật. Hiện hãy dùng email hoặc yêu cầu quản trị viên Recordly kết nối Google.",
-		"xUnavailable": "Đăng nhập bằng X chưa được bật. Hiện hãy dùng email hoặc yêu cầu quản trị viên Recordly kết nối X.",
-		"providerUnavailable": "Phương thức đăng nhập này chưa được bật cho Recordly. Hiện hãy dùng email.",
-		"enterEmail": "Trước tiên, hãy nhập địa chỉ email.",
-		"resetSent": "Đã gửi email đặt lại mật khẩu.",
-		"accountHeading": "Tài khoản Recordly của bạn",
-		"signInHeading": "Đăng nhập vào Recordly",
-		"signInShareDescription": "Đăng nhập để đăng video này và quản lý liên kết chia sẻ.",
-		"signInDescription": "Truy cập bản ghi và liên kết chia sẻ của bạn.",
-		"signingOut": "Đang đăng xuất…",
-		"signOut": "Đăng xuất",
-		"signingIn": "Đang đăng nhập…",
-		"signIn": "Đăng nhập",
-		"or": "hoặc",
-		"email": "Email",
-		"password": "Mật khẩu",
-		"forgotPassword": "Quên mật khẩu?",
-		"unavailable": "Đăng nhập đám mây chưa khả dụng trong bản dựng này. Bạn vẫn có thể lưu video vào máy tính.",
-		"createShareLink": "Tạo liên kết chia sẻ",
-		"done": "Xong",
-		"addingVideo": "Đang thêm video…",
-		"preparingFootage": "Đang chuẩn bị video và âm thanh cho dòng thời gian.",
-		"copyLink": "Sao chép liên kết",
-		"shareLink": "Chia sẻ liên kết",
-		"saveLinkFailed": "Đã tạo trang chia sẻ nhưng không lưu được liên kết trên máy",
-		"verifyPlanFailed": "Không xác minh được gói của bạn.",
-		"refreshPlan": "Tải lại thông tin gói",
-		"share": "Chia sẻ",
-		"signInToShare": "Đăng nhập để chia sẻ",
-		"sharingUnavailable": "Bản dựng này chưa hỗ trợ chia sẻ qua Cloud.",
-		"recordingLimit": "Bạn đã có 5 bản ghi trên đám mây. Hãy xóa một bản ghi trong mục Đã chia sẻ trước khi chia sẻ thêm.",
-		"checkStorageFailed": "Không kiểm tra được dung lượng đám mây. Hãy thử lại.",
-		"storageFull": "Bạn đã dùng hết dung lượng đám mây. Hãy xóa một bản ghi trong mục Đã chia sẻ trước khi chia sẻ thêm.",
-		"videoPreview": "Xem trước video đã đăng",
-		"previewUnavailable": "Không có bản xem trước. Liên kết chia sẻ ở bên dưới.",
-		"playPreview": "Phát video xem trước",
-		"title": "Tiêu đề",
-		"checkSignIn": "Kiểm tra đăng nhập",
-		"sessionRejected": "Không xác minh được phiên Cloud. Hãy đăng nhập lại để chia sẻ."
 	},
 	"library": {
 		"videos": "Video"
@@ -184,15 +122,6 @@
 		"adjustStep": "2. Điều chỉnh",
 		"adjustDesc": "Kéo mép vùng màu đỏ để bao chính xác phần bạn muốn cắt."
 	},
-	"feedback": {
-		"trigger": "Phản hồi",
-		"title": "Phản hồi và liên hệ",
-		"description": "Liên hệ trực tiếp hoặc mở một vấn đề nếu có nội dung bị lỗi hoặc còn thiếu.",
-		"emailLabel": "Email",
-		"xLabel": "X",
-		"reportIssue": "Báo lỗi / gửi phản hồi",
-		"openFailed": "Không thể mở liên kết."
-	},
 	"keyboardShortcuts": {
 		"trigger": "Phím tắt",
 		"title": "Phím tắt",
@@ -215,7 +144,7 @@
 		"discardChanges": "Hủy thay đổi",
 		"saveProject": "Lưu dự án",
 		"saveTitle": "Lưu dự án",
-		"saveDescription": "Đặt tên dự án. Dự án sẽ được lưu trong thư mục dự án Recordly.",
+		"saveDescription": "Đặt tên dự án. Dự án sẽ được lưu trong thư mục dự án jshow.",
 		"saveNameLabel": "Tên dự án",
 		"saving": "Đang lưu…",
 		"renameInput": "Tên dự án",
@@ -226,13 +155,9 @@
 		"experimentalBuilds": "Mẹo: Bật quyền truy cập trong cài đặt để thử các bản dựng thử nghiệm",
 		"cursorAppearance": "Mẹo: Bạn có thể tùy chỉnh giao diện con trỏ"
 	},
-	"account": {
-		"title": "Tài khoản",
-		"comingSoon": "Tài khoản sẽ sớm ra mắt"
-	},
 	"nativeCaptureUnavailable": {
 		"title": "Không có gì bị lỗi, nhưng không thể kết xuất lớp phủ con trỏ động.",
-		"description": "Thiết bị của bạn không hỗ trợ tính năng ghi hình gốc. Có thể do nhiều nguyên nhân mà chúng tôi chưa xác định được. Điều này không làm hỏng Recordly, nhưng khiến việc làm mượt con trỏ không khả dụng.",
+		"description": "Thiết bị của bạn không hỗ trợ tính năng ghi hình gốc. Có thể do nhiều nguyên nhân mà chúng tôi chưa xác định được. Điều này không làm hỏng jshow, nhưng khiến việc làm mượt con trỏ không khả dụng.",
 		"confirm": "Được"
 	},
 	"exportStatus": {
@@ -250,7 +175,7 @@
 		"finishingVideo": "Đang hoàn tất video…",
 		"savingVideo": "Đang lưu video…",
 		"errorCopied": "Đã sao chép thông báo lỗi",
-		"nvidiaCudaFallback": "Xuất bằng NVIDIA CUDA thất bại. Recordly đang thử chế độ xuất khác.",
+		"nvidiaCudaFallback": "Xuất bằng NVIDIA CUDA thất bại. jshow đang thử chế độ xuất khác.",
 		"webcamOmitted": "Không đọc được bản ghi webcam, nên bản xuất này không có lớp phủ webcam.",
 		"cursorOmitted": "Không tải được hình ảnh con trỏ, nên bản xuất này không hiển thị con trỏ.",
 		"cursorSubstituted": "Không tải được một số hình ảnh con trỏ, nên một số đoạn của bản xuất này có thể hiển thị con trỏ khác.",
@@ -298,5 +223,9 @@
 			"saveFailed": "Không lưu được mẫu. Hãy kiểm tra cài đặt lưu trữ của trình duyệt rồi thử lại.",
 			"deleteFailed": "Không xóa được mẫu. Hãy kiểm tra cài đặt lưu trữ của trình duyệt rồi thử lại."
 		}
+	},
+	"importing": {
+		"addingVideo": "Đang thêm video…",
+		"preparingFootage": "Đang chuẩn bị video và âm thanh cho dòng thời gian."
 	}
 }

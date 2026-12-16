@@ -105,7 +105,7 @@ async function servePackagedRendererRequest(
 			return;
 		}
 		const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
-		const assetPrefix = "/__recordly_assets/";
+		const assetPrefix = "/__jshow_assets/";
 		const isBundledAsset = requestUrl.pathname.startsWith(assetPrefix);
 		const resolvedFilePath = resolveRequestedFilePath(
 			isBundledAsset ? assetRoot : rootDir,

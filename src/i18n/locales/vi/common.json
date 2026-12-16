@@ -1,7 +1,7 @@
 {
 	"app": {
-		"name": "Recordly",
-		"editorTitle": "Trình chỉnh sửa Recordly",
+		"name": "jshow",
+		"editorTitle": "Trình chỉnh sửa jshow",
 		"subtitle": "Ghi màn hình và chỉnh sửa video",
 		"language": "Ngôn ngữ",
 		"manageRecordings": "Mở thư mục bản ghi"
@@ -38,7 +38,7 @@
 		"send": "Gửi phản hồi",
 		"allowReply": "Trả lời phản hồi của tôi (chia sẻ email)",
 		"sentTitle": "Đã gửi yêu cầu hỗ trợ",
-		"sentDescription": "Yêu cầu của bạn đã được ghi nhận trên Recordly.",
+		"sentDescription": "Yêu cầu của bạn đã được ghi nhận trên jshow.",
 		"replyConfirmation": "Tôi sẽ liên hệ với bạn từ địa chỉ {{senderEmail}}.",
 		"replyUnavailable": "Không thể chia sẻ địa chỉ email của bạn.",
 		"signInRequired": "Đăng nhập để gửi phản hồi.",
@@ -52,7 +52,7 @@
 		"subject": "Chủ đề",
 		"subjectPlaceholder": "Bạn muốn góp ý gì?",
 		"description": "Nội dung",
-		"descriptionPlaceholder": "Recordly đọc mọi phản hồi…",
+		"descriptionPlaceholder": "jshow đọc mọi phản hồi…",
 		"attachFiles": "Đính kèm tệp",
 		"attachFilesWithLimit": "Đính kèm tệp (50 MB)",
 		"removeFile": "Bỏ tệp {{name}}",
@@ -79,20 +79,6 @@
 		"previous": "Thông báo trước",
 		"show": "Hiện thông báo",
 		"next": "Thông báo tiếp theo"
-	},
-	"updates": {
-		"download": "Tải bản cập nhật",
-		"updateAndRestart": "Cập nhật và khởi động lại",
-		"preparing": "Đang chuẩn bị bản cập nhật…",
-		"actionFailed": "Không cập nhật được. Hãy thử lại.",
-		"notification": "Bản cập nhật ứng dụng",
-		"backgroundProgress": "Đang tải Recordly {{version}} trong nền · {{progress}}",
-		"ready": "Recordly {{version}} đã sẵn sàng để cài đặt.",
-		"failed": "Cập nhật chưa hoàn tất. Bạn có thể thử lại.",
-		"available": "Đã có Recordly {{version}}.",
-		"saveFirst": "Hãy lưu công việc rồi khởi động lại khi sẵn sàng.",
-		"later": "Để sau",
-		"downloadingButton": "Đang tải · {{progress}}"
 	},
 	"width": "Chiều rộng",
 	"height": "Chiều cao",

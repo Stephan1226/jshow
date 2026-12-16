@@ -191,7 +191,7 @@ test("floating webcam preview ignores a legacy saved resize preference", async (
 			camera: "granted",
 		});
 		localStorage.setItem(
-			"recordly.webcam-preview-size",
+			"jshow.webcam-preview-size",
 			JSON.stringify({ width: 480, height: 320 }),
 		);
 		window.electronAPI.getRecordingPreferences = async () => ({

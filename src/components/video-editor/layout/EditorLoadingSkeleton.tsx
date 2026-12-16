@@ -66,7 +66,7 @@ export function EditorLoadingSkeleton() {
 					<div className="flex min-h-0 flex-1 px-4 py-3">
 						<div className="loading-preview-stage relative min-h-0 min-w-0 flex-1">
 							<Skeleton className="loading-preview-frame rounded-xl" />
-							<span className="loading-recordly-mark" />
+							<span className="loading-jshow-mark" />
 						</div>
 					</div>
 					<div className="loading-playback">

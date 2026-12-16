@@ -96,7 +96,7 @@ export async function downloadVerifiedCaptionFile(
 async function installedWhisper(id: WhisperId) {
 	const file = WHISPER_CAPTION_FILES[id];
 	const target = directory(id);
-	const marker = JSON.parse(await fs.readFile(path.join(target, "recordly-model.json"), "utf8"));
+	const marker = JSON.parse(await fs.readFile(path.join(target, "jshow-model.json"), "utf8"));
 	if (
 		marker.revision !== WHISPER_MODEL_REVISION ||
 		marker.sha256 !== file.sha256 ||
@@ -166,7 +166,7 @@ export async function downloadCaptionModel(value: unknown, sender: WebContents):
 				},
 			);
 			await fs.writeFile(
-				path.join(staging, "recordly-model.json"),
+				path.join(staging, "jshow-model.json"),
 				JSON.stringify({
 					revision: WHISPER_MODEL_REVISION,
 					sha256: file.sha256,

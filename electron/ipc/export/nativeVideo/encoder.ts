@@ -31,7 +31,7 @@ export async function probeNativeVideoEncoder(
 ) {
 	const outputPath = path.join(
 		app.getPath("temp"),
-		`recordly-export-probe-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`,
+		`jshow-export-probe-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`,
 	);
 	const args = buildNativeVideoExportArgs(
 		encoderName,

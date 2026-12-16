@@ -28,7 +28,7 @@ export class RecordingProcessGuard {
 					return {
 						success: false as const,
 						message:
-							"A recording is already starting or active in this Recordly instance.",
+							"A recording is already starting or active in this jshow instance.",
 					};
 			}
 			this.starting = true;

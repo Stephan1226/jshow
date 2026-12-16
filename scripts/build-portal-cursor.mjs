@@ -16,9 +16,9 @@ if (process.platform !== "linux") {
 const crateDir = path.join(projectRoot, "electron", "native", "portal-cursor");
 const archTag = process.arch === "arm64" ? "linux-arm64" : "linux-x64";
 const outputDir = path.join(projectRoot, "electron", "native", "bin", archTag);
-const binaryName = "recordly-portal-cursor";
+const binaryName = "jshow-portal-cursor";
 const target = path.join(outputDir, binaryName);
-const required = process.env.CI === "true" || process.env.RECORDLY_PORTAL_CURSOR_REQUIRED === "1";
+const required = process.env.CI === "true" || process.env.JSHOW_PORTAL_CURSOR_REQUIRED === "1";
 
 const PKG_CONFIG_MODULES = ["libpipewire-0.3", "gstreamer-1.0", "gstreamer-app-1.0"];
 
@@ -65,7 +65,7 @@ if (diagnostic) {
 	}
 	await rm(target, { force: true });
 	console.warn(
-		`[build-portal-cursor] ${diagnostic}\n[build-portal-cursor] Skipping portal-cursor build; Recordly will fall back to browser capture.`,
+		`[build-portal-cursor] ${diagnostic}\n[build-portal-cursor] Skipping portal-cursor build; jshow will fall back to browser capture.`,
 	);
 	process.exit(0);
 }

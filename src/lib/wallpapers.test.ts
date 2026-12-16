@@ -44,7 +44,7 @@ describe("wallpapers", () => {
 						"wallpaper4.jpg",
 						"wispysky.mp4",
 						"golden-gate-day-no-vignette.png",
-						"recordly-hero.png",
+						"jshow-hero.png",
 					],
 				})),
 			},

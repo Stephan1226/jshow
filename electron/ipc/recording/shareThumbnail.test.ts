@@ -14,7 +14,7 @@ const run = promisify(execFile);
 
 describe("shared recording preview", () => {
 	it("extracts the first frame, preserving aspect ratio and bounding its size", async () => {
-		const dir = await mkdtemp(path.join(tmpdir(), "recordly-poster-test-"));
+		const dir = await mkdtemp(path.join(tmpdir(), "jshow-poster-test-"));
 		try {
 			const video = path.join(dir, "red-then-blue.mp4");
 			await run(ffmpeg!, [

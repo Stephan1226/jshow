@@ -7,7 +7,7 @@ test("dragging a project preview assigns a folder once, persists, and never open
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([
 				{ id: "tutorials", name: "Tutorials", color: "#759bd2", paths: [] },
 				{ id: "favorites", name: "Favorites", color: "#de85ac", paths: [] },
@@ -18,7 +18,7 @@ test("dragging a project preview assigns a folder once, persists, and never open
 			projects: [],
 			entries: [
 				{
-					path: "/projects/demo.recordly",
+					path: "/projects/demo.jshow",
 					name: "Drag demo",
 					updatedAt: 1759000000000,
 					thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,
@@ -47,25 +47,25 @@ test("dragging a project preview assigns a folder once, persists, and never open
 	await preview.dragTo(target);
 	await preview.dragTo(home.locator('[data-project-drop-target="favorites"]'));
 	const stored = await page.evaluate(() =>
-		window.electronAPI.getAppSetting("recordly.project-folders.v1"),
+		window.electronAPI.getAppSetting("jshow.project-folders.v1"),
 	);
 	expect(stored).toMatchObject([
-		{ paths: ["/projects/demo.recordly"] },
-		{ paths: ["/projects/demo.recordly"] },
+		{ paths: ["/projects/demo.jshow"] },
+		{ paths: ["/projects/demo.jshow"] },
 	]);
 	await home.getByRole("button", { name: "Tutorials", exact: true }).click();
 	await expect(preview).toBeVisible();
 	await expect(target).not.toHaveAttribute("data-drag-over");
 	// External text/file data and unknown project paths cannot change folder contents.
 	await target.evaluate((element) => {
-		for (const type of ["text/plain", "application/x-recordly-project"]) {
+		for (const type of ["text/plain", "application/x-jshow-project"]) {
 			const dataTransfer = new DataTransfer();
-			dataTransfer.setData(type, "/projects/unknown.recordly");
+			dataTransfer.setData(type, "/projects/unknown.jshow");
 			element.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer }));
 		}
 	});
 	expect(
-		await page.evaluate(() => window.electronAPI.getAppSetting("recordly.project-folders.v1")),
+		await page.evaluate(() => window.electronAPI.getAppSetting("jshow.project-folders.v1")),
 	).toEqual(stored);
 	await home.getByRole("button", { name: "Home", exact: true }).click();
 	await home.getByRole("button", { name: "Select projects" }).click();

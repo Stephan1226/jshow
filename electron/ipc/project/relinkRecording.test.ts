@@ -24,8 +24,8 @@ let replacement: string;
 let project: Record<string, unknown>;
 const probe = vi.fn();
 beforeEach(async () => {
-	directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-relink-"));
-	target = path.join(directory, "edited.recordly");
+	directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-relink-"));
+	target = path.join(directory, "edited.jshow");
 	replacement = path.join(directory, "moved.mp4");
 	project = {
 		version: 2,

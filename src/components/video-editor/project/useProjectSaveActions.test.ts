@@ -38,7 +38,7 @@ const setters = { setCurrentProjectPath: vi.fn(), setLastSavedSnapshot: vi.fn() 
 const remount = vi.fn();
 afterEach(() => vi.unstubAllGlobals());
 function render(
-	path = "/projects/A.recordly",
+	path = "/projects/A.jshow",
 	projectId = "A",
 	thumbnail = async () => null as string | null,
 	extraProject: Record<string, unknown> = {},
@@ -90,7 +90,7 @@ it("reports a persistent autosave failure once and clears it after recovery", as
 	});
 	bridge.saveProjectFile.mockResolvedValue({
 		success: true,
-		path: "/projects/A.recordly",
+		path: "/projects/A.jshow",
 		projectId: "A",
 	});
 	expect(await actions.saveProject(false, options)).toBe(true);
@@ -108,7 +108,7 @@ it.each(["save", "copy"])("retains history in the %s payload and saved baseline"
 		selectedClipId: "clip-1",
 	});
 	const history = persistEditorHistory(stack);
-	const result = { success: true, path: "/projects/Saved.recordly", projectId: "A" };
+	const result = { success: true, path: "/projects/Saved.jshow", projectId: "A" };
 	bridge.saveProjectFile.mockResolvedValue(result);
 	bridge.saveProjectFileNamed.mockResolvedValue(result);
 	const actions = render(
@@ -144,7 +144,7 @@ it("clears an autosave failure after saving a named copy", async () => {
 	bridge.saveProjectFile.mockResolvedValue({ success: false, message: "Disk full" });
 	bridge.saveProjectFileNamed.mockResolvedValue({
 		success: true,
-		path: "/projects/Copy.recordly",
+		path: "/projects/Copy.jshow",
 		projectId: "copy",
 	});
 	const actions = render(undefined, undefined, undefined, {
@@ -171,7 +171,7 @@ it.each([
 	);
 	const previous = render().saveProject(false, options);
 	await vi.waitFor(() => expect(bridge.saveProjectFile).toHaveBeenCalledOnce());
-	const current = render("/projects/B.recordly", "B");
+	const current = render("/projects/B.jshow", "B");
 	finish();
 	expect(await previous).toBe(false);
 	expect(toast.error).not.toHaveBeenCalled();
@@ -200,12 +200,12 @@ it("does not overwrite another project sharing the source with a queued old save
 	const first = a.saveProject(false, options);
 	const queued = a.saveProject(false, options);
 	await vi.waitFor(() => expect(bridge.saveProjectFile).toHaveBeenCalledOnce());
-	render("/projects/B.recordly", "B");
-	disk.resolve({ success: true, path: "/projects/A.recordly", projectId: "A" });
+	render("/projects/B.jshow", "B");
+	disk.resolve({ success: true, path: "/projects/A.jshow", projectId: "A" });
 	expect(await first).toBe(true);
 	expect(await queued).toBe(false);
 	expect(bridge.saveProjectFile).toHaveBeenCalledOnce();
-	expect(bridge.saveProjectFile.mock.calls[0][2]).toBe("/projects/A.recordly");
+	expect(bridge.saveProjectFile.mock.calls[0][2]).toBe("/projects/A.jshow");
 	expect(setters.setCurrentProjectPath).not.toHaveBeenCalled();
 	expect(setters.setLastSavedSnapshot).not.toHaveBeenCalled();
 	expect(remount).not.toHaveBeenCalled();
@@ -221,7 +221,7 @@ it("does not dispatch a named save after project selection changes during thumbn
 	});
 	const pending = named.handleProjectNameSubmit();
 	await vi.waitFor(() => expect(capture).toHaveBeenCalledOnce());
-	render("/projects/B.recordly", "B");
+	render("/projects/B.jshow", "B");
 	thumbnail.resolve(null);
 	await pending;
 	expect(bridge.saveProjectFileNamed).not.toHaveBeenCalled();
@@ -232,11 +232,11 @@ it("does not dispatch a named save after project selection changes during thumbn
 it("allows a current save and preserves its snapshot and selected path", async () => {
 	bridge.saveProjectFile.mockResolvedValue({
 		success: true,
-		path: "/projects/A.recordly",
+		path: "/projects/A.jshow",
 		projectId: "A",
 	});
 	expect(await render().saveProject(false, options)).toBe(true);
-	expect(setters.setCurrentProjectPath).toHaveBeenCalledWith("/projects/A.recordly");
+	expect(setters.setCurrentProjectPath).toHaveBeenCalledWith("/projects/A.jshow");
 	expect(setters.setLastSavedSnapshot).toHaveBeenCalledWith(
 		expect.objectContaining({ projectId: "A", videoPath: source }),
 	);
@@ -249,9 +249,9 @@ it("invalidates an old save even after switching back to the same project", asyn
 	const a = render();
 	const pending = a.saveProject(false, options);
 	await vi.waitFor(() => expect(bridge.saveProjectFile).toHaveBeenCalledOnce());
-	render("/projects/B.recordly", "B");
+	render("/projects/B.jshow", "B");
 	render();
-	disk.resolve({ success: true, path: "/projects/A.recordly", projectId: "A" });
+	disk.resolve({ success: true, path: "/projects/A.jshow", projectId: "A" });
 	await pending;
 	expect(setters.setCurrentProjectPath).not.toHaveBeenCalled();
 	expect(setters.setLastSavedSnapshot).not.toHaveBeenCalled();
@@ -260,12 +260,12 @@ it("invalidates an old save even after switching back to the same project", asyn
 it("keeps queued saves following the same project's successful rename", async () => {
 	bridge.saveProjectFileNamed.mockResolvedValue({
 		success: true,
-		path: "/projects/Renamed.recordly",
+		path: "/projects/Renamed.jshow",
 		projectId: "A",
 	});
 	bridge.saveProjectFile.mockResolvedValue({
 		success: true,
-		path: "/projects/Renamed.recordly",
+		path: "/projects/Renamed.jshow",
 		projectId: "A",
 	});
 	const a = render(undefined, undefined, undefined, {
@@ -277,13 +277,13 @@ it("keeps queued saves following the same project's successful rename", async ()
 	const queued = a.saveProject(false, options);
 	await rename;
 	expect(await queued).toBe(true);
-	expect(bridge.saveProjectFile.mock.calls[0][2]).toBe("/projects/Renamed.recordly");
+	expect(bridge.saveProjectFile.mock.calls[0][2]).toBe("/projects/Renamed.jshow");
 });
 
 it("does not overwrite a newly saved copy with queued original-project metadata", async () => {
 	bridge.saveProjectFileNamed.mockResolvedValue({
 		success: true,
-		path: "/projects/Copy.recordly",
+		path: "/projects/Copy.jshow",
 		projectId: "copy-id",
 	});
 	const a = render(undefined, undefined, undefined, {

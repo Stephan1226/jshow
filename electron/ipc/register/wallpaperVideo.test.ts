@@ -14,7 +14,7 @@ import { registerWallpaperVideoHandler } from "./wallpaperVideo";
 
 let folder: string;
 beforeEach(async () => {
-	folder = await mkdtemp(path.join(os.tmpdir(), "recordly-wallpaper-"));
+	folder = await mkdtemp(path.join(os.tmpdir(), "jshow-wallpaper-"));
 	mocks.approve.mockClear();
 	registerWallpaperVideoHandler();
 });

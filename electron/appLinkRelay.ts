@@ -3,21 +3,20 @@ import fs from "node:fs/promises";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import path from "node:path";
 
-// Recordly allows several app instances, so on Windows/Linux a browser link such
-// as `recordly://app/open` starts a brand-new process instead of reaching the
+// jshow allows several app instances, so on Windows/Linux a browser link such
+// as `jshow://app/open` starts a brand-new process instead of reaching the
 // running one (macOS delivers `open-url` to the running app instead). Each
 // normal instance therefore exposes a tiny loopback endpoint that only brings
 // its window forward. A link-launched process asks the most recently focused
 // instance to do that and exits without opening a window of its own.
 //
 // Only a focus request travels over this channel: never a URL, auth code or
-// other data. Sign-in callbacks keep using the per-flow relay in authFlowRelay.
 
 const TOKEN = /^[0-9a-f]{32}$/;
 const MAX_RECORD_BYTES = 1024;
 const REQUEST_TIMEOUT_MS = 2000;
 
-/** "recordly" or "recordly-dev"; matches the protocol the app registered. */
+/** "jshow" or "jshow-dev"; matches the protocol the app registered. */
 export type AppLinkProtocol = string;
 
 type InstanceRecord = {
@@ -29,7 +28,7 @@ type InstanceRecord = {
 	focusedAt: number;
 };
 
-/** True for the data-free links that only ask Recordly to come forward. */
+/** True for the data-free links that only ask jshow to come forward. */
 export function isActivationLink(rawUrl: string, protocol: AppLinkProtocol): boolean {
 	if (typeof rawUrl !== "string" || rawUrl.length > 256) return false;
 	try {
@@ -38,7 +37,7 @@ export function isActivationLink(rawUrl: string, protocol: AppLinkProtocol): boo
 			return false;
 		const route = `${url.hostname}${url.pathname}`;
 		// Query strings and fragments are ignored: these routes never carry data.
-		return route === "app/open" || route === "billing/return";
+		return route === "app/open";
 	} catch {
 		return false;
 	}
@@ -155,7 +154,7 @@ export function createAppLinkRelay(options: {
 					request.headers.host === `127.0.0.1:${address.port}` &&
 					// Browsers always send Origin on cross-site POSTs; the launcher never does.
 					!request.headers.origin &&
-					sameToken(request.headers["x-recordly-token"], token);
+					sameToken(request.headers["x-jshow-token"], token);
 				response.writeHead(accepted ? 204 : 404, { "Cache-Control": "no-store" });
 				response.end();
 				if (accepted) onActivate();
@@ -230,7 +229,7 @@ export function createAppLinkRelay(options: {
 					port: target.port,
 					method: "POST",
 					path: "/v1/activate",
-					headers: { "X-Recordly-Token": target.token, "Content-Length": 0 },
+					headers: { "X-jshow-Token": target.token, "Content-Length": 0 },
 					timeout: REQUEST_TIMEOUT_MS,
 				},
 				(response) => {

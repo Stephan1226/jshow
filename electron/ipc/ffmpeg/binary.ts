@@ -17,7 +17,7 @@ const nodeRequire = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
 const binaryProblems = new Map<string, Promise<string | null>>();
 const systemFfmpegCapabilities = new Map<string, Promise<boolean>>();
-const FFMPEG_PATH_OVERRIDE_ENV = "RECORDLY_FFMPEG_PATH";
+const FFMPEG_PATH_OVERRIDE_ENV = "JSHOW_FFMPEG_PATH";
 const BINARY_PROBE_OPTIONS = {
 	timeout: 5000,
 	killSignal: "SIGKILL",
@@ -229,16 +229,16 @@ async function resolveFfmpegPathOverride(excludedPath?: string): Promise<string 
 	return (await probeBinary("ffmpeg", absolute, "override")) === null ? absolute : null;
 }
 
-function supportsRecordlyExports(binaryPath: string): Promise<boolean> {
+function supportsJshowExports(binaryPath: string): Promise<boolean> {
 	const cached = systemFfmpegCapabilities.get(binaryPath);
 	if (cached !== undefined) return cached;
 
-	const check = checkRecordlyExportSupport(binaryPath);
+	const check = checkJshowExportSupport(binaryPath);
 	systemFfmpegCapabilities.set(binaryPath, check);
 	return check;
 }
 
-async function checkRecordlyExportSupport(binaryPath: string): Promise<boolean> {
+async function checkJshowExportSupport(binaryPath: string): Promise<boolean> {
 	const encoderList = await readCommandOutput(binaryPath, ["-hide_banner", "-encoders"]);
 	const encoders = parseAvailableFfmpegEncoders(encoderList ?? "");
 
@@ -265,7 +265,7 @@ export async function getFfmpegBinaryPath(excludedPath?: string): Promise<string
 	if (process.platform === "linux") {
 		const systemBinaries = await findSystemBinaries("ffmpeg", excludedPath);
 		const [system] = systemBinaries;
-		if (system && (await supportsRecordlyExports(system))) return system;
+		if (system && (await supportsJshowExports(system))) return system;
 		return resolveBinaryPath(
 			"ffmpeg",
 			[loadFfmpegStatic()],
@@ -285,7 +285,7 @@ export async function getFfmpegBinaryPath(excludedPath?: string): Promise<string
 export function getFfprobeBinaryPath(): Promise<string> {
 	const sourceBuilt =
 		process.platform === "linux"
-			? path.join(app.getAppPath(), "node_modules", "ffmpeg-static", "ffprobe-recordly")
+			? path.join(app.getAppPath(), "node_modules", "ffmpeg-static", "ffprobe-jshow")
 			: null;
 	return resolveBinaryPath("ffprobe", [sourceBuilt, loadFfprobeStatic()], async () =>
 		probeSystemBinaries("ffprobe", await findSystemBinaries("ffprobe")),

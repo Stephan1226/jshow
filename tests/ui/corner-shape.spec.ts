@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge } from "./bridge";
 
-test("Recordly uses squircle corners for surfaces and respects explicit round controls", async ({
+test("jshow uses squircle corners for surfaces and respects explicit round controls", async ({
 	page,
 }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await installDesktopBridge(page, "preview.mp4", { signedIn: false, onboarded: false });
 	await page.goto("/?windowType=onboarding&onboardingPreview=1");
-	const popup = page.getByRole("dialog", { name: "Welcome to Recordly" });
+	const popup = page.getByRole("dialog", { name: "Welcome to jshow" });
 	await expect(popup).toBeVisible();
 	const artwork = popup.locator("[data-onboarding-artwork]");
 	await expect(artwork).toHaveCSS("corner-top-left-shape", /^(squircle|superellipse\(2\))$/);
@@ -32,7 +32,7 @@ test("Recordly uses squircle corners for surfaces and respects explicit round co
 		};
 		const compensatedRadius = parseFloat(getComputedStyle(tile).borderTopLeftRadius);
 		const squircleCutout = measure();
-		tile.style.setProperty("--recordly-corner-radius-scale", "1");
+		tile.style.setProperty("--jshow-corner-radius-scale", "1");
 		tile.style.setProperty("corner-shape", "round");
 		const originalRadius = parseFloat(getComputedStyle(tile).borderTopLeftRadius);
 		const roundCutout = measure();

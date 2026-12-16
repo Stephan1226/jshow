@@ -1,4 +1,4 @@
-// Adapted from Recordly PRs #1142/#1143 by sam hoang (@samhvw8).
+// Adapted from jshow PRs #1142/#1143 by sam hoang (@samhvw8).
 import { randomUUID } from "node:crypto";
 import type { FileHandle } from "node:fs/promises";
 import fs from "node:fs/promises";

@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { RecordlyDemoVideo } from "@/components/ui/RecordlyDemoVideo";
+import { JshowDemoVideo } from "@/components/ui/JshowDemoVideo";
 import "@/index.css";
 
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>
-		<RecordlyDemoVideo />
+		<JshowDemoVideo />
 	</StrictMode>,
 );

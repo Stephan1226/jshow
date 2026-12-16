@@ -27,7 +27,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("./appSettingsStore", () => ({
 	readAppSetting: vi.fn((key: string) =>
-		key === "recordly.application.showInDock" ? state.showInDock : state.hideWhileRecording,
+		key === "jshow.application.showInDock" ? state.showInDock : state.hideWhileRecording,
 	),
 	writeAppSetting: vi.fn(),
 }));

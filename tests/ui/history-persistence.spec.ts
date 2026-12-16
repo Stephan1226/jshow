@@ -6,7 +6,7 @@ test("undo and redo survive project switching and a renderer restart", async ({ 
 	await installDesktopBridge(page, "filmstrip.mp4");
 	await installDesktopBridgeOverrides(page, () => {
 		const storageKey = "test-history-project";
-		const path = "/projects/History.recordly";
+		const path = "/projects/History.jshow";
 		let activePath = path;
 		const read = () => JSON.parse(localStorage.getItem(storageKey) || "null");
 		const save = async (data: unknown) => {
@@ -39,7 +39,7 @@ test("undo and redo survive project switching and a renderer restart", async ({ 
 					isInProjectsDirectory: true,
 				},
 				{
-					path: "/projects/Other.recordly",
+					path: "/projects/Other.jshow",
 					name: "Other",
 					updatedAt: Date.now(),
 					thumbnailPath: null,

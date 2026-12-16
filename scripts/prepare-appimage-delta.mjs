@@ -45,7 +45,7 @@ async function embedUpdateInformation(file, originalInfo, updateInformation) {
 }
 
 export default async function prepareAppImageDelta(event) {
-	if (process.env.RECORDLY_APPIMAGE_DELTA !== "1" || !event.file?.endsWith(".AppImage")) return;
+	if (process.env.JSHOW_APPIMAGE_DELTA !== "1" || !event.file?.endsWith(".AppImage")) return;
 	const publish = [event.packager.config.publish]
 		.flat()
 		.find((configuration) => configuration?.provider === "github");

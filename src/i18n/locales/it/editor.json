@@ -1,5 +1,4 @@
 {
-	"socials": "Social",
 	"projectRecovered": "È stata recuperata la versione salvata precedente",
 	"aspectRatio": {
 		"native": "Originale",
@@ -19,67 +18,6 @@
 		"more": "Altre proporzioni",
 		"presets": "Preimpostazioni",
 		"standard": "Standard"
-	},
-	"cloud": {
-		"uploadingVideo": "Caricamento del video…",
-		"signInRequired": "Accedi a Recordly prima di creare un link condiviso.",
-		"prepareFailed": "Impossibile preparare il montaggio attuale per la condivisione.",
-		"uploadFailed": "Caricamento sul cloud non riuscito.",
-		"linkCreated": "Link di condivisione creato",
-		"linkCopied": "Link copiato",
-		"copyFailed": "Impossibile copiare il link. Selezionalo e copialo manualmente.",
-		"copied": "Copiato",
-		"copy": "Copia",
-		"preparing": "Preparazione del montaggio attuale…",
-		"createLink": "Crea link",
-		"heading": "Condividi sul cloud",
-		"ready": "Il video è pronto per la condivisione.",
-		"openPage": "Apri pagina condivisa",
-		"notes": "Note",
-		"publish": "Pubblica e crea link",
-		"createLinkTitle": "Crea un link condivisibile",
-		"notesPlaceholder": "Aggiungi contesto, istruzioni o un breve riepilogo per gli spettatori…",
-		"description": "Pubblica il montaggio attuale su una pagina Recordly per visualizzarlo e commentarlo. Non è necessario scaricarlo.",
-		"uploading": "Caricamento · {{progress}}%",
-		"googleUnavailable": "L’accesso con Google non è ancora abilitato. Usa l’e-mail o chiedi all’amministratore di Recordly di collegare Google.",
-		"xUnavailable": "L’accesso con X non è ancora abilitato. Usa l’e-mail o chiedi all’amministratore di Recordly di collegare X.",
-		"providerUnavailable": "Questo metodo di accesso non è ancora abilitato. Usa l’e-mail.",
-		"enterEmail": "Inserisci prima il tuo indirizzo e-mail.",
-		"resetSent": "E-mail per reimpostare la password inviata.",
-		"accountHeading": "Il tuo account Recordly",
-		"signInHeading": "Accedi a Recordly",
-		"signInShareDescription": "Accedi per pubblicare questo video e gestirne il link condiviso.",
-		"signInDescription": "Accedi alle tue registrazioni e ai link condivisi.",
-		"signingOut": "Disconnessione…",
-		"signOut": "Esci",
-		"signingIn": "Accesso…",
-		"signIn": "Accedi",
-		"or": "oppure",
-		"email": "E-mail",
-		"password": "Password",
-		"forgotPassword": "Password dimenticata?",
-		"unavailable": "L’accesso al cloud non è ancora disponibile in questa versione. Puoi comunque salvare i video sul computer.",
-		"createShareLink": "Crea link di condivisione",
-		"done": "Fine",
-		"addingVideo": "Aggiunta del video…",
-		"preparingFootage": "Preparazione di video e audio per la timeline.",
-		"copyLink": "Copia link",
-		"shareLink": "Link di condivisione",
-		"saveLinkFailed": "La condivisione è stata creata, ma non è stato possibile salvarne il link in locale",
-		"verifyPlanFailed": "Impossibile verificare il tuo piano.",
-		"refreshPlan": "Aggiorna piano",
-		"share": "Condividi",
-		"signInToShare": "Accedi per condividere",
-		"sharingUnavailable": "La condivisione cloud non è ancora disponibile in questa versione.",
-		"recordingLimit": "Hai 5 registrazioni nel cloud. Eliminane una da Condivisi prima di condividerne un’altra.",
-		"checkStorageFailed": "Impossibile verificare lo spazio nel cloud. Riprova.",
-		"storageFull": "Lo spazio nel cloud è esaurito. Elimina una registrazione da Condivisi prima di condividerne un’altra.",
-		"videoPreview": "Anteprima del video pubblicato",
-		"previewUnavailable": "Anteprima non disponibile. Il link di condivisione è qui sotto.",
-		"playPreview": "Riproduci anteprima del video",
-		"title": "Titolo",
-		"checkSignIn": "Verifica accesso",
-		"sessionRejected": "Impossibile verificare la sessione cloud. Accedi di nuovo per condividere."
 	},
 	"library": {
 		"videos": "Video"
@@ -184,15 +122,6 @@
 		"adjustStep": "2. Regola",
 		"adjustDesc": "Trascina i bordi della regione rossa per coprire esattamente ciò che vuoi tagliare."
 	},
-	"feedback": {
-		"trigger": "Commenti",
-		"title": "Feedback e contatti",
-		"description": "Contattaci direttamente o apri una segnalazione se qualcosa non funziona o manca.",
-		"emailLabel": "E-mail",
-		"xLabel": "X",
-		"reportIssue": "Segnala problema / invia feedback",
-		"openFailed": "Apertura del link non riuscita."
-	},
 	"keyboardShortcuts": {
 		"trigger": "Scorciatoie",
 		"title": "Scorciatoie da tastiera",
@@ -215,7 +144,7 @@
 		"discardChanges": "Ignora modifiche",
 		"saveProject": "Salva progetto",
 		"saveTitle": "Salva progetto",
-		"saveDescription": "Assegna un nome al progetto. Verrà salvato nella cartella dei progetti Recordly.",
+		"saveDescription": "Assegna un nome al progetto. Verrà salvato nella cartella dei progetti jshow.",
 		"saveNameLabel": "Nome del progetto",
 		"saving": "Salvataggio…",
 		"renameInput": "Nome del progetto",
@@ -226,13 +155,9 @@
 		"experimentalBuilds": "Suggerimento: Attiva l’accesso alle build sperimentali nelle impostazioni",
 		"cursorAppearance": "Suggerimento: Puoi personalizzare l’aspetto del cursore"
 	},
-	"account": {
-		"title": "Account",
-		"comingSoon": "Account in arrivo"
-	},
 	"nativeCaptureUnavailable": {
 		"title": "Niente è rotto, ma non sarà possibile renderizzare un overlay del cursore animato.",
-		"description": "Il tuo dispositivo non supporta la cattura nativa. Le cause possono essere varie e non ancora identificate. Recordly funziona comunque, ma non è possibile applicare lo smoothing del cursore.",
+		"description": "Il tuo dispositivo non supporta la cattura nativa. Le cause possono essere varie e non ancora identificate. jshow funziona comunque, ma non è possibile applicare lo smoothing del cursore.",
 		"confirm": "Ok"
 	},
 	"exportStatus": {
@@ -250,7 +175,7 @@
 		"savingGif": "Salvataggio GIF…",
 		"encodingGif": "Completamento GIF…",
 		"errorCopied": "Errore copiato",
-		"nvidiaCudaFallback": "L'esportazione con NVIDIA CUDA non è riuscita. Recordly sta provando un altro metodo di esportazione.",
+		"nvidiaCudaFallback": "L'esportazione con NVIDIA CUDA non è riuscita. jshow sta provando un altro metodo di esportazione.",
 		"webcamOmitted": "Non è stato possibile leggere la registrazione della webcam, quindi questa esportazione non include l’overlay della webcam.",
 		"cursorOmitted": "Non è stato possibile caricare le immagini del cursore, quindi questa esportazione non mostra il cursore.",
 		"cursorSubstituted": "Non è stato possibile caricare alcune immagini del cursore, quindi in alcune parti di questa esportazione potrebbe comparire un cursore diverso.",
@@ -298,5 +223,9 @@
 			"saveFailed": "Impossibile salvare questa preimpostazione. Controlla le impostazioni di archiviazione del browser e riprova.",
 			"deleteFailed": "Impossibile eliminare questa preimpostazione. Controlla le impostazioni di archiviazione del browser e riprova."
 		}
+	},
+	"importing": {
+		"addingVideo": "Aggiunta del video…",
+		"preparingFootage": "Preparazione di video e audio per la timeline."
 	}
 }

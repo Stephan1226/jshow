@@ -74,7 +74,7 @@ describe("exportCaptionSidecars", () => {
 	});
 
 	it("writes requested caption sidecars when the filesystem succeeds", async () => {
-		const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-sidecar-test-"));
+		const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-sidecar-test-"));
 		const videoPath = path.join(tempDir, "clip.mp4");
 
 		try {
@@ -100,7 +100,7 @@ describe("exportCaptionSidecars", () => {
 		"srt",
 		"vtt",
 	] as const)("preserves an existing %s sidecar and reports a warning", async (format) => {
-		const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-sidecar-collision-"));
+		const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-sidecar-collision-"));
 		try {
 			const sidecar = path.join(dir, `clip.${format}`);
 			await fs.writeFile(sidecar, "original captions");
@@ -119,7 +119,7 @@ describe("exportCaptionSidecars", () => {
 		"srt",
 		"vtt",
 	] as const)("still writes the other format when an existing %s sidecar blocks one write", async (existingFormat) => {
-		const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-sidecar-partial-"));
+		const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-sidecar-partial-"));
 		try {
 			const existing = path.join(dir, `clip.${existingFormat}`);
 			const available = path.join(dir, `clip.${existingFormat === "srt" ? "vtt" : "srt"}`);
@@ -157,7 +157,7 @@ describe("exportCaptionSidecars", () => {
 	});
 
 	it("allows only one concurrent caption writer to create a new sidecar", async () => {
-		const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-sidecar-race-"));
+		const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-sidecar-race-"));
 		try {
 			const results = await Promise.all(
 				["first", "second"].map((text) =>
@@ -181,7 +181,7 @@ describe("exportCaptionSidecars", () => {
 	it.skipIf(process.platform === "win32")(
 		"does not follow or replace an existing caption symlink",
 		async () => {
-			const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-sidecar-symlink-"));
+			const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-sidecar-symlink-"));
 			try {
 				const target = path.join(dir, "unrelated.txt");
 				const sidecar = path.join(dir, "clip.srt");

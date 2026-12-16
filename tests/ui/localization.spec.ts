@@ -47,7 +47,7 @@ test("the language field keeps its box while the highlight slides between option
 }) => {
 	await installDesktopBridge(page);
 	await page.addInitScript(() => {
-		localStorage.setItem("recordly.locale", "en");
+		localStorage.setItem("jshow.locale", "en");
 		const animate = Element.prototype.animate;
 		Element.prototype.animate = function (...args) {
 			const animation = animate.apply(this, args);
@@ -89,7 +89,7 @@ test("language stays active when the native preference could not be saved", asyn
 			return locale !== "de";
 		};
 	});
-	await page.addInitScript(() => localStorage.setItem("recordly.locale", "en"));
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "en"));
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	await page.locator(".settings-language-trigger").click();
@@ -132,7 +132,7 @@ for (const [index, locale] of SUPPORTED_LOCALES.entries()) {
 				return true;
 			};
 		});
-		await page.addInitScript(() => localStorage.setItem("recordly.locale", "en"));
+		await page.addInitScript(() => localStorage.setItem("jshow.locale", "en"));
 		await page.goto("/?windowType=editor");
 		await page.getByRole("button", { name: "Settings", exact: true }).click();
 		// The selector itself remains stable while all surrounding text changes.
@@ -162,7 +162,7 @@ for (const [index, locale] of SUPPORTED_LOCALES.entries()) {
 				return translate("common.actions.cancel");
 			}),
 		).toBe(common.actions.cancel);
-		expect(await page.evaluate(() => localStorage.getItem("recordly.locale"))).toBe(locale);
+		expect(await page.evaluate(() => localStorage.getItem("jshow.locale"))).toBe(locale);
 		await expect(page.getByText(common.app.language, { exact: true }).first()).toBeVisible();
 		await expect(
 			page
@@ -207,7 +207,7 @@ for (const [index, locale] of SUPPORTED_LOCALES.entries()) {
 		await expect(upgrade).toBeVisible();
 		await expect(upgrade.getByText(upgradeLabel, { exact: true })).toBeVisible();
 		await upgrade.click();
-		const pricing = page.getByRole("dialog", { name: "Recordly Plus", exact: true });
+		const pricing = page.getByRole("dialog", { name: "jshow Plus", exact: true });
 		await expect(pricing).toBeVisible();
 		const pricingHeading = pricing.getByRole("heading", { level: 2 });
 		await expect(pricingHeading).toBeVisible();
@@ -253,11 +253,11 @@ test("language changes synchronize between windows and survive reload", async ({
 	await installDesktopBridge(other);
 	await other.goto("/?windowType=editor");
 	await expect(page.locator("html")).toHaveAttribute("lang", "en");
-	await other.evaluate(() => localStorage.setItem("recordly.locale", "zh-TW"));
+	await other.evaluate(() => localStorage.setItem("jshow.locale", "zh-TW"));
 	await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
 	await page.reload();
 	await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
-	await other.evaluate(() => localStorage.removeItem("recordly.locale"));
+	await other.evaluate(() => localStorage.removeItem("jshow.locale"));
 	await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
@@ -266,7 +266,7 @@ test("a fresh renderer origin restores the native saved app language", async ({ 
 	await installDesktopBridgeOverrides(page, () => {
 		const getSetting = window.electronAPI.getAppSetting;
 		window.electronAPI.getAppSetting = (key) =>
-			key === "recordly.locale" ? "zh-TW" : getSetting(key);
+			key === "jshow.locale" ? "zh-TW" : getSetting(key);
 	});
 	await page.goto("/?windowType=editor");
 	await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");

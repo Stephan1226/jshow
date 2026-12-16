@@ -28,7 +28,7 @@ it.each([
 	"https://foreign.test/",
 	"http://127.0.0.1:43821/",
 	"http://127.0.0.1:43820/foreign.html",
-	"file://foreign/recordly/dist/index.html",
+	"file://foreign/jshow/dist/index.html",
 	"file:///other/index.html",
 	"http://user:pass@127.0.0.1:43820/",
 	"data:text/html,hello",

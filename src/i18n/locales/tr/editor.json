@@ -1,5 +1,4 @@
 {
-	"socials": "Sosyal Medya",
 	"projectRecovered": "Önceki kaydedilen sürüm kurtarıldı",
 	"aspectRatio": {
 		"native": "Özgün",
@@ -19,67 +18,6 @@
 		"more": "Daha fazla oran",
 		"presets": "Hazır Ayarlar",
 		"standard": "Standart"
-	},
-	"cloud": {
-		"signInRequired": "Paylaşılan bir bağlantı oluşturmadan önce Recordly'ye giriş yapın.",
-		"prepareFailed": "Geçerli düzenleme paylaşım için hazırlanamadı.",
-		"uploadFailed": "Buluta yükleme başarısız oldu.",
-		"linkCreated": "Paylaşım bağlantısı oluşturuldu",
-		"linkCopied": "Bağlantı kopyalandı",
-		"copyFailed": "Bağlantı kopyalanamadı. Seçip manuel olarak kopyalayın.",
-		"copied": "Kopyalandı",
-		"copy": "Kopyala",
-		"preparing": "Geçerli düzenleme hazırlanıyor…",
-		"createLink": "Bağlantı oluştur",
-		"heading": "Bulutta paylaşın",
-		"ready": "Videonuz paylaşıma hazır.",
-		"openPage": "Paylaşım sayfasını aç",
-		"notes": "Notlar",
-		"publish": "Yayınla ve bağlantı oluştur",
-		"createLinkTitle": "Paylaşılabilir bağlantı oluştur",
-		"notesPlaceholder": "İzleyiciler için bağlam, talimatlar veya kısa bir özet ekleyin…",
-		"description": "Geçerli düzenlemeyi bir Recordly görüntüleme ve geri bildirim sayfasında yayınlayın. İndirme gerekmez.",
-		"uploading": "Yükleniyor · %{{progress}}",
-		"uploadingVideo": "Video yükleniyor…",
-		"googleUnavailable": "Google ile giriş henüz etkinleştirilmedi. Şimdilik e-posta kullanın veya Recordly yöneticinizden Google'ı bağlamasını isteyin.",
-		"xUnavailable": "X ile giriş henüz etkinleştirilmedi. Şimdilik e-posta kullanın veya Recordly yöneticinizden X'i bağlamasını isteyin.",
-		"providerUnavailable": "Bu giriş yöntemi henüz Recordly için etkinleştirilmedi. Şimdilik e-posta kullanın.",
-		"enterEmail": "Önce e-posta adresinizi girin.",
-		"resetSent": "Şifre sıfırlama e-postası gönderildi.",
-		"accountHeading": "Recordly hesabınız",
-		"signInHeading": "Recordly'ye Giriş Yapın",
-		"signInShareDescription": "Bu videoyu yayınlamak ve paylaşılan bağlantısını yönetmek için giriş yapın.",
-		"signInDescription": "Kayıtlarınıza ve paylaşılan bağlantılarınıza erişin.",
-		"signingOut": "Çıkış yapılıyor…",
-		"signOut": "Çıkış yap",
-		"signingIn": "Giriş yapılıyor…",
-		"signIn": "Giriş yap",
-		"or": "veya",
-		"email": "E-posta",
-		"password": "Şifre",
-		"forgotPassword": "Şifrenizi mi unuttunuz?",
-		"unavailable": "Bulut girişi bu derlemede henüz kullanılamıyor. Videoları bilgisayarınıza kaydetmeye devam edebilirsiniz.",
-		"createShareLink": "Paylaşım bağlantısı oluştur",
-		"done": "Bitti",
-		"addingVideo": "Video ekleniyor…",
-		"preparingFootage": "Zaman çizelgeniz için görüntüler ve sesler hazırlanıyor.",
-		"copyLink": "Bağlantıyı kopyala",
-		"shareLink": "Bağlantıyı paylaş",
-		"saveLinkFailed": "Paylaşım oluşturuldu ancak bağlantısı yerel olarak kaydedilemedi",
-		"verifyPlanFailed": "Planınız doğrulanamadı.",
-		"refreshPlan": "Planı yenile",
-		"share": "Paylaş",
-		"signInToShare": "Paylaşmak için giriş yapın",
-		"sharingUnavailable": "Bulut paylaşımı bu derlemede henüz kullanılamıyor.",
-		"recordingLimit": "5 bulut kaydınız var. Başka bir kayıt paylaşmadan önce Paylaşılanlar bölümünden birini silin.",
-		"checkStorageFailed": "Bulut depolama alanı kontrol edilemedi. Tekrar deneyin.",
-		"storageFull": "Bulut depolama kotanız doldu. Yenisini paylaşmadan önce Paylaşılanlar bölümünden bir kayıt silin.",
-		"videoPreview": "Yayınlanan video önizlemesi",
-		"previewUnavailable": "Önizleme kullanılamıyor. Paylaşım bağlantınız aşağıdadır.",
-		"playPreview": "Video önizlemesini oynat",
-		"title": "Başlık",
-		"checkSignIn": "Girişi kontrol et",
-		"sessionRejected": "Bulut oturumunuz doğrulanamadı. Paylaşmak için tekrar giriş yapın."
 	},
 	"library": {
 		"videos": "Videolar"
@@ -184,15 +122,6 @@
 		"adjustStep": "2. Ayarla",
 		"adjustDesc": "Tam olarak kesmek istediğiniz alanı kapsayacak şekilde kırmızı bölgenin kenarlarını sürükleyin."
 	},
-	"feedback": {
-		"trigger": "Geri Bildirim",
-		"title": "Geri bildirim ve iletişim",
-		"description": "Bir sorunla karşılaşırsanız veya bir özellik eksikse doğrudan bize ulaşın ya da bildirin.",
-		"emailLabel": "E-posta",
-		"xLabel": "X",
-		"reportIssue": "Sorun bildir / geri bildirim gönder",
-		"openFailed": "Bağlantı açılamadı."
-	},
 	"keyboardShortcuts": {
 		"trigger": "Kısayollar",
 		"title": "Klavye Kısayolları",
@@ -215,7 +144,7 @@
 		"discardChanges": "Değişiklikleri yoksay",
 		"saveProject": "Projeyi kaydet",
 		"saveTitle": "Projeyi Kaydet",
-		"saveDescription": "Bu projeye bir ad verin. Recordly Projeleri klasörünüze kaydedilecektir.",
+		"saveDescription": "Bu projeye bir ad verin. jshow Projeleri klasörünüze kaydedilecektir.",
 		"saveNameLabel": "Proje adı",
 		"saving": "Kaydediliyor...",
 		"renameInput": "Proje adı",
@@ -226,13 +155,9 @@
 		"experimentalBuilds": "İpucu: Ayarlardan erişimi açarak deneysel derlemeleri deneyin",
 		"cursorAppearance": "İpucu: İmleç görünümünüzü özelleştirebilirsiniz"
 	},
-	"account": {
-		"title": "Hesap",
-		"comingSoon": "Hesap yakında geliyor"
-	},
 	"nativeCaptureUnavailable": {
 		"title": "Her şey yolunda, ancak animasyonlu bir imleç kaplaması oluşturulamayacak.",
-		"description": "Cihazınız yerel ekran yakalamayı desteklemiyor. Bu durum henüz tespit edemediğimiz çeşitli nedenlerden kaynaklanabilir. Bu durum Recordly'nin çalışmasını engellemez ancak imleç yumuşatmayı imkansız kılar.",
+		"description": "Cihazınız yerel ekran yakalamayı desteklemiyor. Bu durum henüz tespit edemediğimiz çeşitli nedenlerden kaynaklanabilir. Bu durum jshow'nin çalışmasını engellemez ancak imleç yumuşatmayı imkansız kılar.",
 		"confirm": "Tamam"
 	},
 	"exportStatus": {
@@ -250,7 +175,7 @@
 		"finishingVideo": "Video tamamlanıyor…",
 		"savingVideo": "Video kaydediliyor…",
 		"errorCopied": "Hata kopyalandı",
-		"nvidiaCudaFallback": "NVIDIA CUDA ile dışa aktarma başarısız oldu. Recordly başka bir dışa aktarma yolu deniyor.",
+		"nvidiaCudaFallback": "NVIDIA CUDA ile dışa aktarma başarısız oldu. jshow başka bir dışa aktarma yolu deniyor.",
 		"webcamOmitted": "Web kamerası kaydı okunamadı, bu nedenle bu dışa aktarma web kamerası katmanını içermiyor.",
 		"cursorOmitted": "İmleç görselleri yüklenemedi, bu nedenle bu dışa aktarmada imleç görünmüyor.",
 		"cursorSubstituted": "Bazı imleç görselleri yüklenemedi, bu nedenle bu dışa aktarmanın bazı bölümlerinde farklı bir imleç görünebilir.",
@@ -298,5 +223,9 @@
 			"saveFailed": "Bu hazır ayar kaydedilemedi. Tarayıcı depolama ayarlarınızı kontrol edip tekrar deneyin.",
 			"deleteFailed": "Bu hazır ayar silinemedi. Tarayıcı depolama ayarlarınızı kontrol edip tekrar deneyin."
 		}
+	},
+	"importing": {
+		"addingVideo": "Video ekleniyor…",
+		"preparingFootage": "Zaman çizelgeniz için görüntüler ve sesler hazırlanıyor."
 	}
 }

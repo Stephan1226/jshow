@@ -75,7 +75,7 @@ export function useAutoCaptionController({
 	activeSourceRef.current = { videoSourcePath, videoPath };
 
 	const [captionModelId, setCaptionModelId] = useState<CaptionModelId>(() => {
-		const saved = window.electronAPI.getAppSetting?.("recordly.captions.model");
+		const saved = window.electronAPI.getAppSetting?.("jshow.captions.model");
 		return isCaptionModelId(saved) ? saved : "parakeet-v3";
 	});
 	const selectedModelRef = useRef(captionModelId);
@@ -153,7 +153,7 @@ export function useAutoCaptionController({
 			setWhisperModelDownloadStatus("idle");
 			setWhisperModelDownloadProgress(0);
 			setCaptionModelId(modelId);
-			window.electronAPI.setAppSetting?.("recordly.captions.model", modelId);
+			window.electronAPI.setAppSetting?.("jshow.captions.model", modelId);
 		},
 		[
 			captionModelId,

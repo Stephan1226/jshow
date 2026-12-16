@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 /**
  * Package names that provide clang and the PipeWire/GStreamer pkg-config
- * files recordly-portal-cursor builds against, per distribution family.
+ * files jshow-portal-cursor builds against, per distribution family.
  */
 export const PORTAL_CURSOR_INSTALL_COMMANDS = {
 	debian: "sudo apt-get install -y pkg-config libpipewire-0.3-dev libspa-0.2-dev libclang-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev",
@@ -83,7 +83,7 @@ function readOsRelease() {
 /**
  * Builds the message shown when the helper cannot be built. It names what is
  * missing, gives the install command for the host distribution (or every known
- * one when the distribution is unrecognised), and says what Recordly loses
+ * one when the distribution is unrecognised), and says what jshow loses
  * without the helper, since the fallback is otherwise easy to miss in a long
  * npm install log.
  */
@@ -118,7 +118,7 @@ export function buildPortalCursorInstallInstructions({
 			: ["Install Rust (cargo) from https://rustup.rs:", `  ${RUSTUP_COMMAND}`];
 
 	return [
-		"Missing build dependencies for recordly-portal-cursor.",
+		"Missing build dependencies for jshow-portal-cursor.",
 		missing.length > 0 ? `Not found: ${missing.join("; ")}.` : null,
 		...rustStep,
 		family

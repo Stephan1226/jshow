@@ -16,7 +16,7 @@ export function getElectronDevArgs(): string[] {
 	return args;
 }
 
-/** Restore the launch metadata changed by earlier Recordly dev runs. */
+/** Restore the launch metadata changed by earlier jshow dev runs. */
 export function prepareElectronDevRuntime(projectRoot: string): void {
 	if (process.platform !== "darwin") return;
 	const require = createRequire(path.join(projectRoot, "package.json"));

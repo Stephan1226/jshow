@@ -1,8 +1,5 @@
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BillingProvider, useOptionalBilling } from "@/components/billing/BillingProvider";
-import { SplitPricingModal } from "@/components/billing/SplitPricingModal";
-import { getShareResolution } from "@/components/video-editor/cloud/shareResolution";
 import { ExportSettingsMenu } from "@/components/video-editor/ExportSettingsMenu";
 import { loadEditorPreferences } from "@/components/video-editor/editorPreferences";
 import { useExportDialogActions } from "@/components/video-editor/export/useExportDialogActions";
@@ -33,7 +30,6 @@ Object.defineProperty(window, "VideoEncoder", {
 });
 
 function Fixture() {
-	const billing = useOptionalBilling();
 	// This fixture exercises a deliberate 60 FPS request, independent of app defaults.
 	const [preferences] = useState(() => ({
 		...loadEditorPreferences(),
@@ -67,31 +63,27 @@ function Fixture() {
 		mp4FrameRate: settings.mp4FrameRate,
 		gifSizePreset: "original",
 	});
-	const { handleStartExportFromDropdown, prepareExportForShare, handleRetrySaveExport } =
-		useExportDialogActions({
-			videoPath: "file:///fixture/source.mp4",
-			videoPlaybackRef,
-			hasCaptionsForSidecar: params.has("captions"),
-			settings,
-			session,
-			recordSuccessfulExport: () => undefined,
-			handleExport: async (request, options) => {
-				setExportRequest({ ...request, destination: options?.destination });
-				try {
-					const output = await dimensions.ensureSupportedMp4SourceDimensions(
-						request.mp4FrameRate ?? 60,
-						request.quality,
-						options?.destination === "share"
-							? getShareResolution(params.has("free") ? "free" : "pro")
-							: undefined,
-					);
-					setResult(`${output.width} × ${output.height}`);
-				} catch (error) {
-					setResult(error instanceof Error ? error.message : String(error));
-				}
-				return undefined;
-			},
-		});
+	const { handleStartExportFromDropdown, handleRetrySaveExport } = useExportDialogActions({
+		videoPath: "file:///fixture/source.mp4",
+		videoPlaybackRef,
+		hasCaptionsForSidecar: params.has("captions"),
+		settings,
+		session,
+		recordSuccessfulExport: () => undefined,
+		handleExport: async (request) => {
+			setExportRequest({ ...request, destination: "download" });
+			try {
+				const output = await dimensions.ensureSupportedMp4SourceDimensions(
+					request.mp4FrameRate ?? 60,
+					request.quality,
+				);
+				setResult(`${output.width} × ${output.height}`);
+			} catch (error) {
+				setResult(error instanceof Error ? error.message : String(error));
+			}
+			return undefined;
+		},
+	});
 	return (
 		<div className="dark mx-auto mt-8 w-[420px] bg-background p-4 text-foreground">
 			<ExportSettingsMenu
@@ -119,12 +111,6 @@ function Fixture() {
 			<output data-testid="export-settings-result">{JSON.stringify(exportRequest)}</output>
 			{params.has("captions") && (
 				<>
-					<output data-testid="caption-plan">
-						{billing?.loading
-							? "loading"
-							: (billing?.status?.billing.plan ?? "unverified")}
-					</output>
-					<button onClick={() => void billing?.refresh()}>Refresh caption plan</button>
 					<button
 						onClick={() => {
 							session.pendingExportSaveRef.current = {
@@ -140,24 +126,14 @@ function Fixture() {
 					>
 						Retry caption save
 					</button>
-					<SplitPricingModal onSignIn={() => undefined} />
 				</>
 			)}
-			<button type="button" onClick={() => void prepareExportForShare()}>
-				Prepare shared video
-			</button>
 		</div>
 	);
 }
 
 createRoot(document.getElementById("root")!).render(
 	<I18nProvider>
-		{params.has("captions") ? (
-			<BillingProvider>
-				<Fixture />
-			</BillingProvider>
-		) : (
-			<Fixture />
-		)}
+		<Fixture />
 	</I18nProvider>,
 );

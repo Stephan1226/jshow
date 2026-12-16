@@ -16,7 +16,7 @@ describe.skipIf(process.platform !== "darwin")("native audio continuity", () => 
 		terminalFailure: boolean;
 	};
 	beforeAll(() => {
-		directory = mkdtempSync(join(tmpdir(), "recordly-audio-continuity-"));
+		directory = mkdtempSync(join(tmpdir(), "jshow-audio-continuity-"));
 		const source = readFileSync(
 			new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),
 			"utf8",

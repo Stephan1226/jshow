@@ -219,7 +219,7 @@ export async function exportNativeStaticLayout(
 		return null;
 	}
 	const startedAt = getNowMs();
-	const sessionId = `recordly-static-layout-${Date.now()}-${Math.random()
+	const sessionId = `jshow-static-layout-${Date.now()}-${Math.random()
 		.toString(36)
 		.slice(2, 8)}`;
 	const previousEncodeBackend = session.metrics.encodeBackend;

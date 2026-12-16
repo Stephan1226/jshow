@@ -185,7 +185,7 @@ test("an import cannot replace another project that uses the same recording", as
 	await installDesktopBridgeOverrides(page, () => {
 		const videoPath = `${location.origin}/tests/ui/fixtures/filmstrip.mp4`;
 		const outputPath = "/recordings/combined.mp4";
-		const secondPath = "/projects/Second.recordly";
+		const secondPath = "/projects/Second.jshow";
 		const project = (projectId: string, endMs: number) => ({
 			version: 2,
 			projectId,
@@ -194,7 +194,7 @@ test("an import cannot replace another project that uses the same recording", as
 		});
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/First.recordly",
+			path: "/projects/First.jshow",
 			project: project("first", 6000),
 		});
 		window.electronAPI.saveProjectFile = async (_data, _name, path) => ({
@@ -382,7 +382,7 @@ test("dashboard project list scrolls vertically with long names", async ({ page 
 			success: true,
 			projects: [],
 			entries: Array.from({ length: 30 }, (_, i) => ({
-				path: `/projects/${i}.recordly`,
+				path: `/projects/${i}.jshow`,
 				name: `An extremely long project name that should never force sideways scrolling ${i}`,
 				updatedAt: Date.now(),
 				thumbnailPath: null,
@@ -581,16 +581,16 @@ for (const enabled of [true, false]) {
 		await installDesktopBridgeOverrides(page, () => {
 			const get = window.electronAPI.getAppSetting;
 			window.electronAPI.getAppSetting = (key) =>
-				key === "recordly.editor.preferences.v2"
+				key === "jshow.editor.preferences.v2"
 					? JSON.parse(localStorage.getItem(key) ?? "{}")
 					: get(key);
 		});
 		await page.evaluate((enabled) => {
 			const prefs = JSON.parse(
-				localStorage.getItem("recordly.editor.preferences.v2") || "{}",
+				localStorage.getItem("jshow.editor.preferences.v2") || "{}",
 			);
 			localStorage.setItem(
-				"recordly.editor.preferences.v2",
+				"jshow.editor.preferences.v2",
 				JSON.stringify({ ...prefs, autoApplyFreshRecordingAutoZooms: enabled }),
 			);
 		}, enabled);

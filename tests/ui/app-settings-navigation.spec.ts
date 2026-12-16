@@ -22,7 +22,7 @@ test("Editor Settings opens General with wireframe previews and preserves the th
 		"Motion",
 		"Shortcuts",
 		"Account",
-		...(process.env.RECORDLY_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
+		...(process.env.JSHOW_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
 	]);
 	await expect(settings.getByRole("radio")).toHaveCount(3);
 	await expect(
@@ -105,7 +105,7 @@ test("Updates shows version, checks status and preserves channel on failure", as
 	await settings.getByRole("tab", { name: "General", exact: true }).click();
 	await expect(settings.getByText("1.4.0", { exact: true })).toBeVisible();
 	await settings.getByRole("button", { name: "Check for updates", exact: true }).click();
-	await expect(settings.getByRole("status")).toHaveText("Recordly is up to date.");
+	await expect(settings.getByRole("status")).toHaveText("jshow is up to date.");
 	const toggle = settings.getByRole("switch", { name: "Experimental updates", exact: true });
 	await toggle.focus();
 	await toggle.press("Space");
@@ -146,7 +146,7 @@ test("dashboard profile deep links work repeatedly after internal category chang
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
 	const choose = async (entry: string) => {
-		await home.getByRole("button", { name: "Recordly account", exact: true }).click();
+		await home.getByRole("button", { name: "jshow account", exact: true }).click();
 		await page
 			.getByRole("dialog", { name: "Account menu", exact: true })
 			.getByRole("button", { name: entry, exact: true })
@@ -202,7 +202,7 @@ test("Updates recovers from failed checks and failed channel loading", async ({ 
 
 test("Appearance and permission states use the selected application language", async ({ page }) => {
 	await installDesktopBridge(page);
-	await page.addInitScript(() => localStorage.setItem("recordly.locale", "ko"));
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "설정", exact: true }).click();
 	const settings = page.getByRole("dialog", { name: "설정", exact: true });

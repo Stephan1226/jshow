@@ -62,7 +62,7 @@ test("project library refresh failure preserves loaded projects until retry succ
 				success: true,
 				entries: [
 					{
-						path: "/projects/demo.recordly",
+						path: "/projects/demo.jshow",
 						name: "Demo project",
 						updatedAt: Date.now(),
 						thumbnailPath: null,

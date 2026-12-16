@@ -7,7 +7,7 @@ test("preview zoom keeps rendering while a modern MP4 export is active", async (
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/export-preview.recordly",
+			path: "/projects/export-preview.jshow",
 			project: {
 				version: 2,
 				videoPath: `${location.origin}/tests/ui/fixtures/preview.mp4`,
@@ -48,8 +48,8 @@ test("preview zoom keeps rendering while a modern MP4 export is active", async (
 	await expect(annotation).toBeVisible({ timeout: 20_000 });
 	const initialWidth = (await annotation.boundingBox())!.width;
 
-	await page.getByRole("button", { name: "Publish", exact: true }).click();
-	await page.getByRole("row", { name: "Save to device", exact: true }).click();
+	await page.getByRole("button", { name: "Export", exact: true }).click();
+
 	await page.getByRole("button", { name: "Export Video", exact: true }).click();
 	await expect(page.locator("html")).toHaveAttribute("data-encoder-waiting", "true");
 	await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -66,7 +66,7 @@ test("new text and masks stay inside the visible preview during a corner-focused
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/zoom-annotations.recordly",
+			path: "/projects/zoom-annotations.jshow",
 			project: {
 				version: 2,
 				videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,

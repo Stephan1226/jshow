@@ -6,7 +6,7 @@ import { encodeComposedThumbnail } from "./composedThumbnail";
 import { hasFreshProjectThumbnail } from "./thumbnailFreshness";
 
 it("rejects legacy, stale, missing and broken previews while accepting a fresh current-size or larger PNG", async () => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-preview-"));
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-preview-"));
 	const file = path.join(dir, "preview.png");
 	try {
 		expect(await hasFreshProjectThumbnail(file, 0)).toBe(false);
@@ -34,12 +34,12 @@ it("rejects legacy, stale, missing and broken previews while accepting a fresh c
 		expect(await hasFreshProjectThumbnail(file, Date.now() + 10000)).toBe(false);
 		const cursorless = Buffer.from(composed);
 		cursorless.fill(0, 41);
-		Buffer.from("RecordlyThumbnail\0composed-cover-v2").copy(cursorless, 41);
+		Buffer.from("JshowThumbnail\0composed-cover-v2").copy(cursorless, 41);
 		await fs.writeFile(file, cursorless);
 		expect(await hasFreshProjectThumbnail(file, 0)).toBe(false);
 		const legacy = Buffer.from(composed);
 		legacy.fill(0, 41);
-		Buffer.from("RecordlyThumbnail\0composed-v1").copy(legacy, 41);
+		Buffer.from("JshowThumbnail\0composed-v1").copy(legacy, 41);
 		await fs.writeFile(file, legacy);
 		expect(await hasFreshProjectThumbnail(file, 0)).toBe(false);
 		await fs.writeFile(file, "broken");

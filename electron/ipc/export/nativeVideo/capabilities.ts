@@ -26,9 +26,9 @@ export async function resolveExperimentalWindowsGpuExporterPath() {
 		return null;
 	}
 
-	const executableNames = ["recordly-gpu-export.exe", "gpu-export-probe.exe"];
+	const executableNames = ["jshow-gpu-export.exe", "gpu-export-probe.exe"];
 	const candidates: string[] = [];
-	const configuredPath = process.env.RECORDLY_WINDOWS_GPU_EXPORT_EXE;
+	const configuredPath = process.env.JSHOW_WINDOWS_GPU_EXPORT_EXE;
 	if (configuredPath) {
 		candidates.push(configuredPath);
 	}
@@ -227,7 +227,7 @@ export async function resolveExperimentalNvidiaCudaExportScriptPath() {
 	}
 
 	const candidates: string[] = [];
-	const configuredPath = process.env.RECORDLY_NVIDIA_CUDA_EXPORT_SCRIPT;
+	const configuredPath = process.env.JSHOW_NVIDIA_CUDA_EXPORT_SCRIPT;
 	if (configuredPath) {
 		candidates.push(configuredPath);
 	}
@@ -280,7 +280,7 @@ export async function resolveExperimentalNvidiaCudaExportScriptPath() {
 }
 
 export function resolveExperimentalNvidiaCudaNodeCommand() {
-	const configuredNodePath = process.env.RECORDLY_NVIDIA_CUDA_NODE_EXE;
+	const configuredNodePath = process.env.JSHOW_NVIDIA_CUDA_NODE_EXE;
 	if (configuredNodePath) {
 		return {
 			command: configuredNodePath,

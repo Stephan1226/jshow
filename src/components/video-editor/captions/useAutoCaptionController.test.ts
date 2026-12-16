@@ -222,7 +222,7 @@ it("persists a multilingual model selection and routes generation to Whisper", a
 	window.electronAPI.setAppSetting = vi.fn(() => true);
 	test.render().handleCaptionModelChange("whisper-base");
 	expect(window.electronAPI.setAppSetting).toHaveBeenCalledWith(
-		"recordly.captions.model",
+		"jshow.captions.model",
 		"whisper-base",
 	);
 	test.params.downloadedWhisperModelPath = "/installed/ggml-base.bin";

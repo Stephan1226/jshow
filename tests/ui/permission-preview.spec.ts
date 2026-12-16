@@ -38,7 +38,7 @@ for (const width of [390, 760]) {
 			};
 		});
 		await page.goto("/?windowType=onboarding&onboardingPreview=1");
-		const onboarding = page.getByRole("dialog", { name: "Welcome to Recordly" });
+		const onboarding = page.getByRole("dialog", { name: "Welcome to jshow" });
 		const next = onboarding.getByRole("button", { name: "Next", exact: true });
 		const start = onboarding.getByRole("button", { name: "Start recording", exact: true });
 		await expect(next).toBeVisible({ timeout: 30000 });
@@ -77,7 +77,7 @@ for (const width of [390, 760]) {
 		await expect(start).toBeDisabled();
 		await expect(onboarding.getByText(/^If the drag panel doesn't appear/)).toHaveCount(0);
 		await expect(page.getByRole("dialog")).toHaveCount(1);
-		await expect(page.getByText("Drop Recordly here to add it.")).toHaveCount(0);
+		await expect(page.getByText("Drop jshow here to add it.")).toHaveCount(0);
 		await expect(onboarding.getByRole("status", { name: /Allowed/ })).toHaveCount(0);
 		await onboarding.screenshot({
 			path: test.info().outputPath(`native-permission-preview-${width}.png`),
@@ -101,7 +101,7 @@ test("dev simulation resets granted rows and uses their normal Allow buttons", a
 	});
 	await page.clock.install();
 	await page.goto("/?windowType=onboarding&onboardingPreview=1");
-	const onboarding = page.getByRole("dialog", { name: "Welcome to Recordly" });
+	const onboarding = page.getByRole("dialog", { name: "Welcome to jshow" });
 	const next = onboarding.getByRole("button", { name: "Next", exact: true });
 	const start = onboarding.getByRole("button", { name: "Start recording", exact: true });
 	await next.click();
@@ -145,7 +145,7 @@ productionTest("confetti falls over the full window from above", async ({ page }
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getAppSetting = (key) =>
-			key === "recordly.onboarding.permissionsRequested" ? true : null;
+			key === "jshow.onboarding.permissionsRequested" ? true : null;
 	});
 	await page.goto("/?windowType=onboarding");
 	const rain = page.locator("[data-permissions-confetti]");

@@ -1,43 +1,13 @@
 import type { Page } from "@playwright/test";
-import { installSupabaseAuth } from "./auth";
-
-type NativeAuthRequest =
-	| { action: "migrate"; items: Record<string, string> }
-	| { action: "get" | "remove"; key: string }
-	| { action: "set"; key: string; value: string };
 declare global {
 	interface Window {
-		__recordlyTestAuthStorage: (
-			request: NativeAuthRequest,
-		) => Promise<string | null | undefined>;
-		__recordlyTestBridgeReady?: boolean;
-		__recordlyTestBridgeOverrides?: (() => void)[];
+		__jshowTestBridgeReady?: boolean;
+		__jshowTestBridgeOverrides?: (() => void)[];
 	}
 }
-export async function installDesktopBridge(
-	page: Page,
-	videoFixture = "preview.mp4",
-	auth: { signedIn: boolean; onboarded?: boolean } = { signedIn: true },
-) {
-	await installSupabaseAuth(page, auth);
-	// Model main-process session storage outside the renderer so reloads retain
-	// auth, logout stays logged out, and legacy seeded fixtures migrate once.
-	const nativeAuth = new Map<string, string>();
-	let migrated = false;
-	await page.exposeBinding("__recordlyTestAuthStorage", (_source, request: NativeAuthRequest) => {
-		if (request.action === "migrate") {
-			if (!migrated) {
-				for (const [key, value] of Object.entries(request.items))
-					nativeAuth.set(key, value);
-				migrated = true;
-			}
-		} else if (request.action === "get") return nativeAuth.get(request.key) ?? null;
-		else if (request.action === "set") nativeAuth.set(request.key, request.value);
-		else nativeAuth.delete(request.key);
-		return undefined;
-	});
+export async function installDesktopBridge(page: Page, videoFixture = "preview.mp4") {
 	await page.addInitScript(
-		({ videoFixture, onboarded }) => {
+		({ videoFixture }) => {
 			let applicationPreferences = {
 				success: true,
 				showInDock: true,
@@ -48,13 +18,12 @@ export async function installDesktopBridge(
 			};
 			const success = async () => ({ success: true });
 			const subscribe = () => () => undefined;
-			const folderKey = "recordly.project-folders.v1";
+			const folderKey = "jshow.project-folders.v1";
 			const nativeFolderKey = "test-native-project-folders";
 			const getAppSetting = (key: string) => {
-				if (key === "recordly.onboarding.v1.seen") return onboarded ?? null;
 				if (key === folderKey)
 					return JSON.parse(sessionStorage.getItem(nativeFolderKey) || "null");
-				if (key !== "recordly.editor.preferences.v2") return null;
+				if (key !== "jshow.editor.preferences.v2") return null;
 
 				const defaultPreferences = { autoApplyFreshRecordingAutoZooms: false };
 				try {
@@ -80,27 +49,6 @@ export async function installDesktopBridge(
 			};
 			Object.assign(window, {
 				electronAPI: {
-					authStorageAvailable: async () => true,
-					authStorageMigrate: async (items: Record<string, string>) => {
-						await window.__recordlyTestAuthStorage({
-							action: "migrate",
-							items,
-						});
-					},
-					authStorageGetItem: async (key: string) =>
-						(await window.__recordlyTestAuthStorage({ action: "get", key })) as
-							| string
-							| null,
-					authStorageSetItem: async (key: string, value: string) => {
-						await window.__recordlyTestAuthStorage({
-							action: "set",
-							key,
-							value,
-						});
-					},
-					authStorageRemoveItem: async (key: string) => {
-						await window.__recordlyTestAuthStorage({ action: "remove", key });
-					},
 					getAppSetting,
 					getAppSettingWithStatus: (key: string) => {
 						const value = getAppSetting(key);
@@ -126,7 +74,6 @@ export async function installDesktopBridge(
 						document.documentElement.dataset.hideHud = String(enabled);
 						return { success: true, enabled };
 					},
-					previewUpdateToast: async () => ({ success: true }),
 					setRecordingsRemoved: async () => ({ success: true, value: null }),
 					getRecordingThumbnail: async () => ({
 						success: false,
@@ -143,13 +90,6 @@ export async function installDesktopBridge(
 					) => {
 						applicationPreferences = { ...applicationPreferences, ...patch };
 						return applicationPreferences;
-					},
-					getExperimentalUpdatesEnabled: async () => false,
-					getAutomaticUpdateDownloadsEnabled: async () =>
-						localStorage.getItem("test-automatic-updates") === "true",
-					setAutomaticUpdateDownloadsEnabled: async (enabled: boolean) => {
-						localStorage.setItem("test-automatic-updates", String(enabled));
-						return { success: true, enabled };
 					},
 					showRecordingPermissions: async () => {
 						document.documentElement.dataset.permissionsOpened = "true";
@@ -181,7 +121,7 @@ export async function installDesktopBridge(
 						window.addEventListener("test-window-chrome", listener);
 						return () => window.removeEventListener("test-window-chrome", listener);
 					},
-					getAppVersion: async () => "1.4.0",
+					getAppVersion: async () => "3.0.0",
 					getProjectsDirectory: async () => ({
 						success: true,
 						path: "/projects",
@@ -195,21 +135,11 @@ export async function installDesktopBridge(
 						camera: "denied",
 					}),
 					openMediaPermissionPreferences: success,
-					getUpdateStatusSummary: async () => ({
-						status: "idle",
-						currentVersion: "1.4.0",
-						availableVersion: null,
-					}),
 					checkForAppUpdates: success,
-					setExperimentalUpdatesEnabled: async (enabled: boolean) => ({
-						success: true,
-						enabled,
-					}),
 					getProjectPreview: async () => ({
 						success: false,
 						error: "Preview unavailable",
 					}),
-					getAnnouncements: async () => ({ success: true, announcements: [] }),
 					loadCurrentProjectFile: async () => ({ success: false }),
 					createProjectFile: async () => {
 						document.documentElement.dataset.projectCreates = String(
@@ -217,7 +147,7 @@ export async function installDesktopBridge(
 						);
 						return {
 							success: true,
-							path: "/projects/Untitled Project.recordly",
+							path: "/projects/Untitled Project.jshow",
 							projectId: "test-project",
 						};
 					},
@@ -285,13 +215,6 @@ export async function installDesktopBridge(
 					finishRecordingImport: success,
 					setCurrentRecordingSession: success,
 					setHasUnsavedChanges: success,
-					onAuthCallbackUrl: (callback: (url: string) => void) => {
-						const listener = (event: Event) =>
-							callback((event as CustomEvent<string>).detail);
-						window.addEventListener("recordly-test-auth-callback", listener);
-						return () =>
-							window.removeEventListener("recordly-test-auth-callback", listener);
-					},
 					onProjectThumbnailReady: subscribe,
 					getPendingAuthCallbackUrl: async () => null,
 					ackAuthCallbackUrl: success,
@@ -346,29 +269,16 @@ export async function installDesktopBridge(
 						document.documentElement.dataset.countdownCancelled = "true";
 						return { success: true };
 					},
-					getCurrentUpdateToastPayload: async () => ({
-						version: "1.4.1",
-						detail: "A new version of Recordly is available.",
-						phase: "available",
-						delayMs: 60000,
-						isPreview: true,
-					}),
-					onUpdateToastStateChanged: subscribe,
-					onCloudShareProgress: subscribe,
-					dismissUpdateToast: async () => {
-						document.documentElement.dataset.updateDismissed = "true";
-						return { success: true };
-					},
 					// Earlier init scripts may have installed only partial overrides.
 					...(window.electronAPI as Partial<Window["electronAPI"]> | undefined),
 				},
 			});
-			const overrides = window.__recordlyTestBridgeOverrides ?? [];
-			window.__recordlyTestBridgeOverrides = [];
-			window.__recordlyTestBridgeReady = true;
+			const overrides = window.__jshowTestBridgeOverrides ?? [];
+			window.__jshowTestBridgeOverrides = [];
+			window.__jshowTestBridgeReady = true;
 			for (const applyOverride of overrides) applyOverride();
 		},
-		{ videoFixture, onboarded: auth.onboarded ?? true },
+		{ videoFixture },
 	);
 }
 
@@ -381,8 +291,8 @@ export async function installDesktopBridgeOverrides<T = undefined>(
 	await page.addInitScript({
 		content: `(() => {
 			const applyOverride = () => (${setup.toString()})(${JSON.stringify(arg) ?? "undefined"});
-			if (window.__recordlyTestBridgeReady) applyOverride();
-			else (window.__recordlyTestBridgeOverrides ??= []).push(applyOverride);
+			if (window.__jshowTestBridgeReady) applyOverride();
+			else (window.__jshowTestBridgeOverrides ??= []).push(applyOverride);
 		})();`,
 	});
 }

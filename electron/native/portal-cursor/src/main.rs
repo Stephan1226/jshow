@@ -10,7 +10,7 @@ use ashpd::desktop::{ResponseError, screencast::CursorMode};
 use clap::Parser;
 use cli::{Cli, PositionSpaceArg};
 use pipewire_capture::{CaptureConfig, Command};
-use recordly_portal_cursor::{geometry, token};
+use jshow_portal_cursor::{geometry, token};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -340,7 +340,7 @@ fn spawn_video_recorder(
 async fn forward_stdin_commands(sender: &pipewire::channel::Sender<Command>) {
     let (stdin_tx, mut stdin_rx) = tokio::sync::mpsc::unbounded_channel::<StdinCommand>();
     std::thread::Builder::new()
-        .name("recordly-stdin-commands".into())
+        .name("jshow-stdin-commands".into())
         .spawn(move || {
             let stdin = std::io::stdin();
             for line in stdin.lock().lines().map_while(Result::ok) {
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn detects_colliding_video_and_telemetry_paths() {
-        let dir = std::env::temp_dir().join(format!("recordly-paths-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("jshow-paths-{}", std::process::id()));
         assert!(paths_collide(
             &dir.join("capture.webm"),
             &dir.join("capture.webm")
@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     fn rejects_telemetry_paths_colliding_with_video_or_system_audio() {
-        let dir = std::env::temp_dir().join(format!("recordly-outputs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("jshow-outputs-{}", std::process::id()));
         let video = dir.join("capture.webm");
         let audio = dir.join("capture.system.wav");
         let telemetry = dir.join("capture.webm.cursor.json");

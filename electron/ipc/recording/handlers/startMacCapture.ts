@@ -4,7 +4,7 @@ import { app, desktopCapturer, dialog, shell, systemPreferences } from "electron
 import { getHudCaptureExcludedProcessIds } from "../../../../src/lib/hudCaptureProtection";
 import { nativeT } from "../../../nativeI18n";
 import { getHudOverlayCaptureProtectionEnabled } from "../../../windows";
-import { ALLOW_RECORDLY_WINDOW_CAPTURE } from "../../constants";
+import { ALLOW_JSHOW_WINDOW_CAPTURE } from "../../constants";
 import {
 	ensureNativeCaptureHelperBinary,
 	getNativeCaptureHelperBinaryPath,
@@ -56,14 +56,14 @@ export async function startMacCapture(
 		const appName = normalizeDesktopSourceName(String(source?.appName ?? ""));
 		const ownAppName = normalizeDesktopSourceName(app.getName());
 		if (
-			!ALLOW_RECORDLY_WINDOW_CAPTURE &&
+			!ALLOW_JSHOW_WINDOW_CAPTURE &&
 			source?.id?.startsWith("window:") &&
 			appName &&
-			(appName === ownAppName || appName === "recordly")
+			(appName === ownAppName || appName === "jshow")
 		) {
 			return {
 				success: false,
-				message: "Cannot record Recordly windows. Please select another app window.",
+				message: "Cannot record jshow windows. Please select another app window.",
 			};
 		}
 

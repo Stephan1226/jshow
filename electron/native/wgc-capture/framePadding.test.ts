@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 it.skipIf(process.platform === "win32")(
 	"native padding covers static recording gaps exactly with one sample",
 	() => {
-		const directory = mkdtempSync(join(tmpdir(), "recordly-frame-padding-"));
+		const directory = mkdtempSync(join(tmpdir(), "jshow-frame-padding-"));
 		try {
 			const file = join(directory, "test.cpp");
 			const binary = join(directory, "test");

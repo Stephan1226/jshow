@@ -50,7 +50,7 @@ for (const scenario of [
 			({ samples, focusMotion }) => {
 				const getAppSetting = window.electronAPI.getAppSetting;
 				window.electronAPI.getAppSetting = (key) =>
-					key === "recordly.editor.preferences.v2"
+					key === "jshow.editor.preferences.v2"
 						? { ...focusMotion, autoApplyFreshRecordingAutoZooms: false }
 						: getAppSetting(key);
 				window.electronAPI.getCurrentRecordingSession = async () => ({
@@ -154,7 +154,7 @@ for (const scenario of [
 			({ speed, duration, click, focusMotion }) => {
 				window.electronAPI.loadCurrentProjectFile = async () => ({
 					success: true,
-					path: "/projects/trimmed.recordly",
+					path: "/projects/trimmed.jshow",
 					project: {
 						version: 2,
 						videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,

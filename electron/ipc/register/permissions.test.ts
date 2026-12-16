@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-	app: { isPackaged: true, getAppPath: () => "/recordly" },
+	app: { isPackaged: true, getAppPath: () => "/jshow" },
 	handlers: new Map<string, (...args: unknown[]) => unknown>(),
 	status: vi.fn(),
 	accessibility: vi.fn(),
@@ -98,19 +98,10 @@ it("uses the native macOS prompt for the selected missing permission", async () 
 });
 
 it.each([
-	"mailto:support@recordly.dev",
-	"mailto:youngchen3442@gmail.com",
-])("opens the fixed contact address %s in the default mail client", async (url) => {
-	expect(await mocks.handlers.get("open-external-url")!(undefined, url)).toEqual({
-		success: true,
-	});
-	expect(mocks.open).toHaveBeenCalledExactlyOnceWith(url);
-});
-
-it.each([
+	"mailto:example@example.com",
 	"mailto:other@example.com",
-	"mailto:support@recordly.dev?bcc=other@example.com",
-	"mailto:support@recordly.dev.evil.test",
+	"mailto:support@jshow.dev?bcc=other@example.com",
+	"mailto:support@jshow.dev.evil.test",
 	"mailto:youngchen3442@gmail.com?bcc=other@example.com",
 	"mailto:youngchen3442@gmail.com.evil.test",
 	"file:///tmp/example",

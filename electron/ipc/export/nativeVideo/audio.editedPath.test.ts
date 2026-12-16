@@ -26,7 +26,7 @@ import {
 import { muxNativeVideoExportAudio } from "./audio";
 
 beforeEach(async () => {
-	state.directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-edited-audio-"));
+	state.directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-edited-audio-"));
 	state.getFfmpeg.mockReset().mockResolvedValue("synthetic-ffmpeg");
 	state.mux.mockReset().mockImplementation(async (_ffmpeg, args: string[]) => {
 		await fs.writeFile(args.at(-1)!, "muxed");

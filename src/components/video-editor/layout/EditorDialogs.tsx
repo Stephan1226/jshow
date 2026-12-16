@@ -48,16 +48,11 @@ interface EditorDialogsProps {
 	projectErrorRecordingSource?: string;
 	onLocateRecording?: () => void;
 	locatingRecording?: boolean;
-	onDashboardSignIn: () => void;
 	onDeleteProjects: (
 		paths: string[],
 		options?: { includeSources?: boolean; protectedSources?: string[] },
 	) => Promise<string[]>;
 	onRenameProject: (path: string, name: string) => Promise<string>;
-	onShareProject: (path: string) => Promise<void>;
-	accountLabel?: string;
-	accountId?: string;
-	authToken?: string;
 	dashboardInitialSection?: "projects" | "settings";
 	editorTitle?: string;
 	headerLeftControlsPaddingClass?: string;
@@ -93,13 +88,8 @@ export function EditorDialogs({
 	projectErrorRecordingSource,
 	onLocateRecording,
 	locatingRecording,
-	onDashboardSignIn,
 	onDeleteProjects,
 	onRenameProject,
-	onShareProject,
-	accountLabel,
-	accountId,
-	authToken,
 	dashboardInitialSection,
 	editorTitle,
 	headerLeftControlsPaddingClass,
@@ -127,7 +117,7 @@ export function EditorDialogs({
 							<DialogDescription className="text-muted-foreground">
 								{t(
 									"editor.project.saveDescription",
-									"Name this project. It will be saved in your Recordly Projects folder.",
+									"Name this project. It will be saved in your jshow Projects folder.",
 								)}
 							</DialogDescription>
 						</DialogHeader>
@@ -147,7 +137,7 @@ export function EditorDialogs({
 									aria-label={t("editor.project.saveNameLabel", "Project name")}
 								/>
 								<span className="shrink-0 px-3 text-xs font-medium text-muted-foreground/70">
-									{".recordly"}
+									{".jshow"}
 								</span>
 							</Card>
 						</div>
@@ -227,13 +217,8 @@ export function EditorDialogs({
 				errorRecordingSource={projectErrorRecordingSource}
 				onLocateRecording={onLocateRecording}
 				locatingRecording={locatingRecording}
-				onSignIn={onDashboardSignIn}
 				onDeleteProjects={onDeleteProjects}
 				onRenameProject={onRenameProject}
-				onShareProject={onShareProject}
-				accountLabel={accountLabel}
-				accountId={accountId}
-				authToken={authToken}
 				initialSection={dashboardInitialSection}
 				onImportFile={handleImportMediaOrProject}
 				onOpenProject={handleOpenProjectFromLibrary}
@@ -254,7 +239,7 @@ export function EditorDialogs({
 						<DialogDescription className="text-muted-foreground">
 							{t(
 								"editor.nativeCaptureUnavailable.description",
-								"Your device does not support native capture. This could be for a variety of reasons we haven’t figured out yet. This doesn’t break Recordly, but it does make cursor smoothing impossible.",
+								"Your device does not support native capture. This could be for a variety of reasons we haven’t figured out yet. This doesn’t break jshow, but it does make cursor smoothing impossible.",
 							)}
 						</DialogDescription>
 					</DialogHeader>

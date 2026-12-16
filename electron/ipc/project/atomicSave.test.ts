@@ -17,8 +17,8 @@ describe("writeProjectFileAtomically", () => {
 	let projectPath: string;
 
 	beforeEach(async () => {
-		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-atomic-project-"));
-		projectPath = path.join(tempDir, "demo.recordly");
+		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-atomic-project-"));
+		projectPath = path.join(tempDir, "demo.jshow");
 	});
 
 	afterEach(async () => {
@@ -156,7 +156,7 @@ describe("writeProjectFileAtomically", () => {
 		await fs.writeFile(getLegacyProjectBackupPath(projectPath), '{"revision":0}');
 		await writeProjectFileAtomically(projectPath, '{"revision":2}');
 		expect((await fs.readdir(tempDir)).filter((name) => !name.startsWith("."))).toEqual([
-			"demo.recordly",
+			"demo.jshow",
 		]);
 		expect(await fs.readFile(await getProjectBackupPath(projectPath), "utf-8")).toBe(
 			'{"revision":1}',
@@ -164,8 +164,8 @@ describe("writeProjectFileAtomically", () => {
 	});
 
 	it("uses distinct recovery paths for identical project names in different directories", async () => {
-		expect(await getProjectBackupPath(path.join(tempDir, "a", "demo.recordly"))).not.toBe(
-			await getProjectBackupPath(path.join(tempDir, "b", "demo.recordly")),
+		expect(await getProjectBackupPath(path.join(tempDir, "a", "demo.jshow"))).not.toBe(
+			await getProjectBackupPath(path.join(tempDir, "b", "demo.jshow")),
 		);
 	});
 
@@ -174,8 +174,8 @@ describe("writeProjectFileAtomically", () => {
 		const aliasDir = path.join(tempDir, "alias");
 		await fs.mkdir(realDir);
 		await fs.symlink(realDir, aliasDir, process.platform === "win32" ? "junction" : "dir");
-		const realProject = path.join(realDir, "demo.recordly");
-		const aliasProject = path.join(aliasDir, "demo.recordly");
+		const realProject = path.join(realDir, "demo.jshow");
+		const aliasProject = path.join(aliasDir, "demo.jshow");
 		await writeProjectFileAtomically(realProject, '{"revision":1}');
 		await writeProjectFileAtomically(realProject, '{"revision":2}');
 		expect(await getProjectBackupPath(aliasProject)).toBe(
@@ -194,8 +194,8 @@ describe("writeProjectFileAtomically", () => {
 	});
 
 	it("matches the filesystem case policy without merging distinct case-sensitive files", async () => {
-		const upper = path.join(tempDir, "Case.recordly");
-		const lower = path.join(tempDir, "case.recordly");
+		const upper = path.join(tempDir, "Case.jshow");
+		const lower = path.join(tempDir, "case.jshow");
 		await fs.writeFile(upper, '{"revision":1}');
 		const lowerExists = await fs.access(lower).then(
 			() => true,
@@ -215,11 +215,11 @@ describe("writeProjectFileAtomically", () => {
 		const alias = path.join(tempDir, "alias");
 		await fs.mkdir(actual);
 		await fs.symlink(actual, alias, process.platform === "win32" ? "junction" : "dir");
-		const target = path.join(actual, "demo.recordly");
+		const target = path.join(actual, "demo.jshow");
 		await writeProjectFileAtomically(target, '{"revision":1}');
 		await Promise.all([
 			writeProjectFileAtomically(target, '{"revision":2}'),
-			writeProjectFileAtomically(path.join(alias, "demo.recordly"), '{"revision":3}'),
+			writeProjectFileAtomically(path.join(alias, "demo.jshow"), '{"revision":3}'),
 		]);
 		expect(await fs.readFile(target, "utf-8")).toBe('{"revision":3}');
 		expect(await fs.readFile(await getProjectBackupPath(target), "utf-8")).toBe(
@@ -230,7 +230,7 @@ describe("writeProjectFileAtomically", () => {
 	it.skipIf(process.platform === "win32")(
 		"replaces a leaf symlink without changing its target or backup identity",
 		async () => {
-			const target = path.join(tempDir, "target.recordly");
+			const target = path.join(tempDir, "target.jshow");
 			await fs.writeFile(target, '{"revision":1}');
 			await fs.symlink(target, projectPath);
 			const backup = await getProjectBackupPath(projectPath);
@@ -246,8 +246,8 @@ describe("writeProjectFileAtomically", () => {
 		const key = process.platform === "win32" ? projectPath.toLowerCase() : projectPath;
 		const oldBackup = path.join(
 			path.dirname(key),
-			".recordly-recovery",
-			`${createHash("sha256").update(key).digest("hex")}.recordly`,
+			".jshow-recovery",
+			`${createHash("sha256").update(key).digest("hex")}.jshow`,
 		);
 		await fs.mkdir(path.dirname(oldBackup), { recursive: true });
 		await fs.writeFile(oldBackup, '{"revision":1}');
@@ -413,7 +413,7 @@ describe("writeProjectFileAtomically", () => {
 			});
 		vi.spyOn(fs, "stat").mockResolvedValue(parentStats);
 		const first = writeProjectFileAtomically(
-			path.join(alias, "demo.recordly"),
+			path.join(alias, "demo.jshow"),
 			'{"revision":2}',
 		);
 		const second = writeProjectFileAtomically(projectPath, '{"revision":3}');
@@ -435,7 +435,7 @@ describe("writeProjectFileAtomically", () => {
 	});
 
 	it("releases admission after identity failure without poisoning the next write", async () => {
-		const other = path.join(tempDir, "other.recordly");
+		const other = path.join(tempDir, "other.jshow");
 		const denied = Object.assign(new Error("Identity access denied"), { code: "EACCES" });
 		vi.spyOn(fs, "realpath").mockRejectedValueOnce(denied);
 		const failed = writeProjectFileAtomically(projectPath, '{"revision":1}');
@@ -447,7 +447,7 @@ describe("writeProjectFileAtomically", () => {
 	});
 
 	it("admits another project while an earlier project's disk commit is pending", async () => {
-		const other = path.join(tempDir, "other.recordly");
+		const other = path.join(tempDir, "other.jshow");
 		await writeProjectFileAtomically(projectPath, '{"revision":1}');
 		await writeProjectFileAtomically(other, '{"revision":1}');
 		const release = deferred();
@@ -477,7 +477,7 @@ describe("writeProjectFileAtomically", () => {
 		}
 	});
 	it("releases unrelated admissions when a filesystem identity never resolves", async () => {
-		const other = path.join(tempDir, "other.recordly");
+		const other = path.join(tempDir, "other.jshow");
 		await writeProjectFileAtomically(projectPath, '{"revision":1}');
 		await writeProjectFileAtomically(other, '{"revision":1}');
 		const canonicalParent = await fs.realpath(tempDir);
@@ -508,7 +508,7 @@ describe("writeProjectFileAtomically", () => {
 		"resolve",
 		"reject",
 	])("never writes after a timed-out identity later %ss", async (completion) => {
-		const other = path.join(tempDir, "other.recordly");
+		const other = path.join(tempDir, "other.jshow");
 		await writeProjectFileAtomically(projectPath, '{"revision":1}');
 		await writeProjectFileAtomically(other, '{"revision":1}');
 		const backup = await getProjectBackupPath(projectPath);

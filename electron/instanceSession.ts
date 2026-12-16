@@ -31,7 +31,7 @@ function hasLiveOwner(ownerPath: string): boolean {
 export type ShareSafeStorageKeyResult = "primary" | "no-primary-key" | "unchanged" | "shared";
 
 /** Keys this profile used before adopting the primary key; kept so nothing is lost for good. */
-export const REPLACED_KEYS_FILE = "recordly-replaced-safe-storage-keys.json";
+export const REPLACED_KEYS_FILE = "jshow-replaced-safe-storage-keys.json";
 
 function readPrimaryKey(primarySessionPath: string): string | null {
 	try {
@@ -156,5 +156,5 @@ export function reserveInstanceSession(userDataPath: string, primarySessionPath:
 			},
 		};
 	}
-	throw new Error("No free Recordly session profile is available.");
+	throw new Error("No free jshow session profile is available.");
 }

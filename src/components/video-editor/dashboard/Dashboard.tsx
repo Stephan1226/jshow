@@ -1,14 +1,10 @@
 import { Card, Modal } from "@heroui/react";
 import { useEffect } from "react";
-import { RecordlyAccountMenu } from "@/components/auth/RecordlyAccountMenu";
-import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { Button } from "@/components/ui/button";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { beginAppOperation, recordAppDiagnostic } from "@/lib/feedback/diagnostics";
 import { AppFrameHeader } from "../layout/AppFrameHeader";
-import { AppUpdateButton } from "../layout/AppUpdateButton";
-import { DashboardAnnouncements } from "./DashboardAnnouncements";
 import { DashboardFilters } from "./DashboardFilters";
 import { DashboardGrid } from "./DashboardGrid";
 import { DashboardLibraryActions } from "./DashboardLibraryActions";
@@ -23,7 +19,7 @@ export function Dashboard(props: DashboardProps) {
 	const { open } = props;
 	useEffect(() => {
 		if (!open) return;
-		const kind = /^(projects|raw|shared|settings)$/.test(section) ? section : "folder";
+		const kind = /^(projects|raw|settings)$/.test(section) ? section : "folder";
 		recordAppDiagnostic(`Home section shown kind=${kind}`);
 		const operation = beginAppOperation("home.show-section");
 		operation.step(kind);
@@ -53,19 +49,11 @@ export function Dashboard(props: DashboardProps) {
 										{model.activeFolder?.name ??
 											(model.section === "settings"
 												? uiText("ui.settings")
-												: model.section === "shared"
-													? uiText("ui.sharedLinks")
-													: uiText("ui.library"))}
+												: uiText("ui.library"))}
 									</span>
 								</div>
 								<div className="sliding-highlight-group flex items-center gap-3">
 									<SlidingHighlight items=".button--ghost" />
-									<UpgradeButton
-										label={uiText("billing.upgradeButtonLabel", "Upgrade")}
-										variant="secondary"
-										size="sm"
-										className="h-9 gap-1.5"
-									/>
 									{props.editorTitle && (
 										<Button
 											variant="ghost"
@@ -85,25 +73,13 @@ export function Dashboard(props: DashboardProps) {
 											</span>
 										</Button>
 									)}
-									<RecordlyAccountMenu
-										compact
-										placement="header"
-										triggerLabel={uiText("ui.recordlyAccount")}
-										className="size-9 rounded-full"
-										onSignIn={props.onSignIn}
-										onSettings={model.openSettings}
-									/>
-									<AppUpdateButton />
 								</div>
 							</AppFrameHeader>
 							<div className="flex min-h-0 flex-1">
 								<DashboardSidebar {...view} />
 								<Card className="app-frame-surface my-3 mr-3 flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-3xl bg-surface p-0 shadow-sm">
-									{model.section !== "settings" && model.section !== "shared" && (
+									{model.section !== "settings" && (
 										<>
-											<DashboardAnnouncements
-												config={props.announcementConfig}
-											/>
 											<DashboardToolbar
 												{...view}
 												title={model.activeFolder?.name}

@@ -548,7 +548,7 @@ describe("ModernVideoExporter native fallback routing", () => {
 		exporterInternals(exporter).session.effectiveDurationSec = 10;
 		exporterInternals(exporter).session.metrics.runtimeDiagnostics = {
 			appVersion: "1.4.0",
-			userAgent: "RecordlyTest/1.0 Electron/43.1.0",
+			userAgent: "JshowTest/1.0 Electron/43.1.0",
 			logicalProcessors: 12,
 			deviceMemoryGb: 8,
 			hardware: {
@@ -589,9 +589,9 @@ describe("ModernVideoExporter native fallback routing", () => {
 		expect(report).toContain("Failure code: VIDEO_DECODE_ENCODING_ERROR");
 		expect(report).toContain("Failure stage: Input video decoding");
 		expect(report).toContain("Output: 1200x570 @ 60 FPS; 8.00 Mbps; mode=default");
-		expect(report).toContain("Recordly version: 1.4.0");
+		expect(report).toContain("jshow version: 1.4.0");
 		expect(report).toContain(
-			"Browser user agent (compatibility string): RecordlyTest/1.0 Electron/43.1.0",
+			"Browser user agent (compatibility string): JshowTest/1.0 Electron/43.1.0",
 		);
 		expect(report).toContain(
 			"System: win32 (Electron process=x64); kernel release=10.0.26100; model=Custom PC",

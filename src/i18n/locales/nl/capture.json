@@ -31,7 +31,7 @@
 	"screens": "Schermen",
 	"windows": "Vensters",
 	"refresh": "Vernieuwen",
-	"updateLabel": "Recordly-update",
+	"updateLabel": "jshow-update",
 	"downloadingUpdate": "Update downloaden",
 	"transferred": "{{transferred}} van {{total}}",
 	"speed": "{{speed}}/s",

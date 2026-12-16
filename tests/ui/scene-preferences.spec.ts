@@ -12,9 +12,9 @@ async function installSceneBridge(
 	await installDesktopBridgeOverrides(
 		page,
 		({ preferences, captureSourceKind }) => {
-			const key = "recordly.editor.preferences.v2";
+			const key = "jshow.editor.preferences.v2";
 			window.electronAPI.getAppSetting = (name) =>
-				name === "recordly.onboarding.v1.seen"
+				name === "jshow.onboarding.v1.seen"
 					? true
 					: JSON.parse(localStorage.getItem(name) ?? "null");
 			window.electronAPI.setAppSetting = (name, value) => {
@@ -32,7 +32,7 @@ async function installSceneBridge(
 				if (!new URLSearchParams(location.search).has("older")) return { success: false };
 				return {
 					success: true,
-					path: "/projects/older.recordly",
+					path: "/projects/older.jshow",
 					project: {
 						version: 2,
 						videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4?project=older`,
@@ -63,7 +63,7 @@ async function openScene(page: Page, url: string) {
 
 async function storedPreferences(page: Page) {
 	return page.evaluate(() =>
-		JSON.parse(localStorage.getItem("recordly.editor.preferences.v2") ?? "{}"),
+		JSON.parse(localStorage.getItem("jshow.editor.preferences.v2") ?? "{}"),
 	);
 }
 
@@ -117,7 +117,7 @@ test("existing scene presets can be applied from the toolbar", async ({ page }) 
 	await installSceneBridge(page);
 	await page.addInitScript(() => {
 		localStorage.setItem(
-			"recordly.editor.presets",
+			"jshow.editor.presets",
 			JSON.stringify([
 				{
 					id: "legacy-scene",
@@ -148,7 +148,7 @@ test("saved presets keep distinct backgrounds through switching and reload", asy
 	const toolbar = page.getByRole("button", { name: "Open presets", exact: true });
 	const background = page.locator("[data-preview-background]");
 	const readSavedPresets = () =>
-		page.evaluate(() => localStorage.getItem("recordly.editor.presets"));
+		page.evaluate(() => localStorage.getItem("jshow.editor.presets"));
 	const save = async (name: string) => {
 		await toolbar.click();
 		await page.getByRole("button", { name: "Save current as new", exact: true }).click();

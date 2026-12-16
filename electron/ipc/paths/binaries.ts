@@ -90,7 +90,7 @@ export function getBundledWhisperExecutableCandidates(): string[] {
 }
 
 export function getNativeCaptureHelperBinaryPath(): string {
-	return path.join(app.getPath("userData"), "native-tools", "recordly-screencapturekit-helper");
+	return path.join(app.getPath("userData"), "native-tools", "jshow-screencapturekit-helper");
 }
 
 export function getSystemCursorHelperSourcePath(): string {
@@ -98,7 +98,7 @@ export function getSystemCursorHelperSourcePath(): string {
 }
 
 export function getSystemCursorHelperBinaryPath(): string {
-	return path.join(app.getPath("userData"), "native-tools", "recordly-system-cursors");
+	return path.join(app.getPath("userData"), "native-tools", "jshow-system-cursors");
 }
 
 export function getNativeCursorMonitorSourcePath(): string {
@@ -106,7 +106,7 @@ export function getNativeCursorMonitorSourcePath(): string {
 }
 
 export function getNativeCursorMonitorBinaryPath(): string {
-	return path.join(app.getPath("userData"), "native-tools", "recordly-native-cursor-monitor");
+	return path.join(app.getPath("userData"), "native-tools", "jshow-native-cursor-monitor");
 }
 
 export function getNativeWindowListSourcePath(): string {
@@ -114,7 +114,7 @@ export function getNativeWindowListSourcePath(): string {
 }
 
 export function getNativeWindowListBinaryPath(): string {
-	return path.join(app.getPath("userData"), "native-tools", "recordly-window-list");
+	return path.join(app.getPath("userData"), "native-tools", "jshow-window-list");
 }
 
 export function getWindowsCaptureExePath(): string {
@@ -127,7 +127,7 @@ export function getCursorMonitorExePath(): string {
 
 export function getLinuxPortalCaptureBinaryPath(): string {
 	const prebundledPath = getPrebundledNativeHelperPath(
-		"recordly-portal-cursor",
+		"jshow-portal-cursor",
 		getNativeArchTag("linux"),
 	);
 	if (existsSync(prebundledPath)) {
@@ -139,7 +139,7 @@ export function getLinuxPortalCaptureBinaryPath(): string {
 		"portal-cursor",
 		"target",
 		"release",
-		"recordly-portal-cursor",
+		"jshow-portal-cursor",
 	);
 	if (existsSync(devPath)) {
 		return devPath;
@@ -270,7 +270,7 @@ export async function ensureNativeCaptureHelperBinary(): Promise<string> {
 		getNativeCaptureHelperSourcePath(),
 		getNativeCaptureHelperBinaryPath(),
 		"native ScreenCaptureKit helper",
-		"recordly-screencapturekit-helper",
+		"jshow-screencapturekit-helper",
 	);
 }
 
@@ -280,16 +280,16 @@ export async function ensureNativeWindowListBinary(): Promise<string> {
 		getNativeWindowListSourcePath(),
 		getNativeWindowListBinaryPath(),
 		"native ScreenCaptureKit window list helper",
-		"recordly-window-list",
+		"jshow-window-list",
 	);
 }
 
 export async function ensurePermissionDragHelperBinary(): Promise<string> {
 	return ensureSwiftHelperBinary(
 		resolveUnpackedAppPath("electron", "native", "PermissionDragHelper.swift"),
-		path.join(app.getPath("userData"), "native-tools", "recordly-permission-drag-helper"),
+		path.join(app.getPath("userData"), "native-tools", "jshow-permission-drag-helper"),
 		"native permission drag helper",
-		"recordly-permission-drag-helper",
+		"jshow-permission-drag-helper",
 	);
 }
 
@@ -299,6 +299,6 @@ export async function ensureNativeCursorMonitorBinary(): Promise<string> {
 		getNativeCursorMonitorSourcePath(),
 		getNativeCursorMonitorBinaryPath(),
 		"native cursor monitor helper",
-		"recordly-native-cursor-monitor",
+		"jshow-native-cursor-monitor",
 	);
 }

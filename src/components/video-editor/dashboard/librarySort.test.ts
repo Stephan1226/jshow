@@ -11,7 +11,7 @@ import {
 } from "./librarySort";
 
 const entry = (name: string, updatedAt: number): ProjectLibraryEntry => ({
-	path: `/projects/${name}.recordly`,
+	path: `/projects/${name}.jshow`,
 	name,
 	updatedAt,
 	thumbnailPath: null,

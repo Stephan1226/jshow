@@ -74,7 +74,7 @@
 	@supports (corner-shape: squircle) {
 		/* A squircle needs 1.84× the arc radius to match its 45-degree cutout. */
 		* {
-			--recordly-corner-radius-scale: 1.84;
+			--jshow-corner-radius-scale: 1.84;
 			corner-shape: squircle;
 		}
 
@@ -100,7 +100,7 @@
 				.tabs__list-container__scroll-prev,
 				.tabs__list-container__scroll-next
 			) {
-			--recordly-corner-radius-scale: 1;
+			--jshow-corner-radius-scale: 1;
 			corner-shape: round;
 		}
 	}

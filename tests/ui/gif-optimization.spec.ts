@@ -195,10 +195,10 @@ for (const plan of ["free", "pro", "loading", "unavailable"] as const) {
 				{ timeout: 20000 },
 			)
 			.toBe(true);
-		await page.getByRole("button", { name: "Publish", exact: true }).click();
+		await page.getByRole("button", { name: "Export", exact: true }).click();
 		const fileSize = page.getByRole("status", { name: "Estimated file size", exact: true });
 		await expect(fileSize).toHaveCount(0);
-		await page.getByRole("row", { name: "Save to device", exact: true }).click();
+
 		await expect(fileSize).toHaveCount(0);
 		await page.getByRole("row", { name: "GIF", exact: true }).click();
 		const checkbox = page.getByRole("checkbox", { name: "Optimize size" });
@@ -221,7 +221,7 @@ for (const plan of ["free", "pro", "loading", "unavailable"] as const) {
 			await page.screenshot({ path: "test-results/gif-estimate-editor.png" });
 		await page.getByRole("button", { name: "Export GIF", exact: true }).click();
 		const activity = page.getByRole("region", { name: "Export", exact: true });
-		const pricing = page.getByRole("dialog", { name: "Recordly Plus", exact: true });
+		const pricing = page.getByRole("dialog", { name: "jshow Plus", exact: true });
 		await expect(page.locator(".editor-export-card p[title]")).toHaveAttribute(
 			"title",
 			/ 2\.gif$/,
@@ -257,7 +257,7 @@ for (const plan of ["free", "pro", "loading", "unavailable"] as const) {
 			await expect(page.locator("html")).toHaveAttribute("data-saved-gif-count", "1");
 			await activity.hover();
 			await activity.getByRole("button", { name: "Close", exact: true }).click();
-			await page.getByRole("button", { name: "Publish", exact: true }).click();
+			await page.getByRole("button", { name: "Export", exact: true }).click();
 			await page.getByRole("button", { name: "Export GIF", exact: true }).click();
 			await expect(page.locator("html")).toHaveAttribute("data-saved-gif-count", "2", {
 				timeout: 60000,

@@ -276,7 +276,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn serializes_the_recordly_schema() {
+    fn serializes_the_jshow_schema() {
         let samples = vec![
             Sample::new(0, 0.5, 0.5).with_cursor_type("arrow"),
             Sample::new(33, 0.25, 0.75)
@@ -425,7 +425,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |duration| duration.as_nanos());
         let dir =
-            std::env::temp_dir().join(format!("recordly-telemetry-{}-{nanos}", std::process::id()));
+            std::env::temp_dir().join(format!("jshow-telemetry-{}-{nanos}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let sibling_tmp = dir.join("capture.cursor.json.tmp");
         fs::write(&sibling_tmp, "preserve-me\n").unwrap();
@@ -449,7 +449,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |duration| duration.as_nanos());
         let dir = std::env::temp_dir().join(format!(
-            "recordly-telemetry-max-{}-{nanos}",
+            "jshow-telemetry-max-{}-{nanos}",
             std::process::id()
         ));
         fs::create_dir_all(&dir).unwrap();

@@ -12,15 +12,15 @@ test("Home reveals a loaded project grid immediately and batches share settings 
 		window.electronAPI.getEditorStartupView = () => "home";
 		window.electronAPI.getCurrentVideoPath = async () => ({ success: false });
 		window.electronAPI.getAppSettingWithStatus = (key) => {
-			if (key !== "recordly.project-share-links.v1") return readSetting(key);
+			if (key !== "jshow.project-share-links.v1") return readSetting(key);
 			const doc = document.documentElement;
 			doc.dataset.shareReads = String(Number(doc.dataset.shareReads ?? 0) + 1);
 			return {
 				success: true,
 				found: true,
 				value: {
-					"/projects/0.recordly": { url: "https://example.com/shared", sharedAt: 2 },
-					"/projects/1.recordly": {
+					"/projects/0.jshow": { url: "https://example.com/shared", sharedAt: 2 },
+					"/projects/1.jshow": {
 						url: "https://example.com/private",
 						sharedAt: 2,
 						accountId: "another-account",
@@ -37,7 +37,7 @@ test("Home reveals a loaded project grid immediately and batches share settings 
 			return {
 				success: true,
 				entries: Array.from({ length: 24 }, (_, index) => ({
-					path: `/projects/${index}.recordly`,
+					path: `/projects/${index}.jshow`,
 					name: `Home project ${index}`,
 					updatedAt: 1,
 					thumbnailPath: null,

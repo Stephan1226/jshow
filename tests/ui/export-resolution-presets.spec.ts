@@ -58,7 +58,7 @@ test("an unsupported fixed preset reports an error instead of silently exporting
 test("4K and QHD exports are available without a Plus subscription", async ({ page }) => {
 	await page.goto("/tests/ui/export-resolution-presets.html?free");
 	await expect(
-		page.getByText("Commercial use requires an active Recordly Plus subscription.", {
+		page.getByText("Commercial use requires an active jshow Plus subscription.", {
 			exact: true,
 		}),
 	).toHaveCount(0);
@@ -113,7 +113,7 @@ test("custom exports above QHD are available without a Plus subscription", async
 	await expect(page.getByTestId("export-result")).toHaveText("3840 × 2160");
 });
 
-test("download and sharing honor the visible FPS and active encoding mode", async ({ page }) => {
+test("local exports honor the visible FPS and active encoding mode", async ({ page }) => {
 	await page.goto("/tests/ui/export-resolution-presets.html");
 	await expect(page.getByRole("grid", { name: "Resolution", exact: true })).toBeVisible();
 	await expect(page.getByRole("row", { name: "Balanced", exact: true })).toHaveCount(0);
@@ -134,10 +134,6 @@ test("download and sharing honor the visible FPS and active encoding mode", asyn
 	await page.getByText("Advanced", { exact: true }).click();
 	await expect(encoding).toHaveCount(0);
 	await expect(page.getByRole("grid", { name: "Resolution", exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Prepare shared video", exact: true }).click();
-	await expect(request).toContainText('"destination":"share"');
-	await expect(request).toContainText('"encodingMode":"balanced"');
-	await expect(request).toContainText('"mp4FrameRate":30');
 	await page.getByText("Advanced", { exact: true }).click();
 	await page.getByRole("button", { name: "Export Video", exact: true }).click();
 	await expect(request).toContainText('"destination":"download"');

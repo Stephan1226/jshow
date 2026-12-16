@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 it.skipIf(process.platform !== "darwin")(
 	"retries stream failures, ignores stale callbacks and respects cancellation",
 	() => {
-		const directory = mkdtempSync(join(tmpdir(), "recordly-stream-recovery-"));
+		const directory = mkdtempSync(join(tmpdir(), "jshow-stream-recovery-"));
 		try {
 			const source = readFileSync(
 				new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),

@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 	buildExportArgs: vi.fn(),
 	cachedEncoder: null as typeof import("../../state").cachedNativeVideoEncoder,
 }));
-vi.mock("electron", () => ({ app: { getPath: () => path.resolve("/recordly-temp") } }));
+vi.mock("electron", () => ({ app: { getPath: () => path.resolve("/jshow-temp") } }));
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
 vi.mock("node:fs/promises", () => ({
 	default: { mkdir: mocks.mkdir, rm: mocks.rm, stat: mocks.stat },
@@ -39,7 +39,7 @@ vi.mock("../../state", () => ({
 }));
 vi.mock("./constants", () => ({
 	execFileAsync: async () => ({ stdout: "synthetic encoder list" }),
-	NVIDIA_CUDA_ALLOW_AUDIO_EXPORT_ENV: "RECORDLY_TEST_CUDA",
+	NVIDIA_CUDA_ALLOW_AUDIO_EXPORT_ENV: "JSHOW_TEST_CUDA",
 }));
 vi.mock("./stream", () => ({ removeTemporaryExportFile: mocks.remove }));
 vi.mock("./audio", () => ({ muxNativeVideoExportAudio: vi.fn() }));
@@ -145,7 +145,7 @@ describe("native static-layout paths", () => {
 	});
 
 	it.each([
-		"recordly-session_01.v2",
+		"jshow-session_01.v2",
 		undefined,
 	])("keeps safe and generated session paths under temp (%s)", async (sessionId) => {
 		const output = vi.fn();
@@ -153,9 +153,9 @@ describe("native static-layout paths", () => {
 			exportNativeStaticLayoutVideo("ffmpeg", { ...options, sessionId }, undefined, output),
 		).rejects.toThrow("source preparation reached");
 		const directory = mocks.mkdir.mock.calls[0][0] as string;
-		expect(path.dirname(directory)).toBe(path.resolve("/recordly-temp"));
+		expect(path.dirname(directory)).toBe(path.resolve("/jshow-temp"));
 		expect(path.basename(directory)).toMatch(
-			sessionId ? /^recordly-session_01\.v2$/ : /^recordly-static-layout-/,
+			sessionId ? /^jshow-session_01\.v2$/ : /^jshow-static-layout-/,
 		);
 		expect(output).toHaveBeenCalledWith(`${directory}.mp4`);
 		expect(mocks.rm).toHaveBeenCalledWith(directory, {
@@ -178,7 +178,7 @@ describe("native static-layout paths", () => {
 
 	it("removes a retained mux output if cancelled while removing chunks", async () => {
 		const sessionId = "static-late-cancel";
-		const outputPath = path.resolve("/recordly-temp", `${sessionId}-final.mp4`);
+		const outputPath = path.resolve("/jshow-temp", `${sessionId}-final.mp4`);
 		mocks.stat.mockResolvedValue({ size: 100 });
 		mocks.source.mockResolvedValue({ inputPath: options.inputPath, elapsedMs: 0 });
 		vi.mocked(muxNativeVideoExportAudio).mockResolvedValue({ outputPath, metrics: {} });
@@ -349,8 +349,8 @@ it("reports a failed CUDA attempt before continuing the same export on D3D11", a
 				experimentalNvidiaCudaExport: true,
 			},
 			session: { terminating: false, currentProcess: null },
-			chunkDirectory: "/recordly-temp/session",
-			videoOnlyPath: "/recordly-temp/session.mp4",
+			chunkDirectory: "/jshow-temp/session",
+			videoOnlyPath: "/jshow-temp/session.mp4",
 			metrics: {
 				chunkCount: 0,
 				chunkDurationSec: 1,
@@ -379,8 +379,8 @@ it.each([
 			cursorTelemetry: cursor ? [{ timeMs: 0, cx: 1, cy: 1 }] : [],
 		},
 		session: { terminating: false, currentProcess: null },
-		chunkDirectory: "/recordly-temp/session",
-		videoOnlyPath: "/recordly-temp/session.mp4",
+		chunkDirectory: "/jshow-temp/session",
+		videoOnlyPath: "/jshow-temp/session.mp4",
 		metrics: {
 			chunkCount: 1,
 			chunkDurationSec: 1,

@@ -7,33 +7,17 @@ import { useExportStatusViewModel } from "@/components/video-editor/export/useEx
 import { EditorExportMenu } from "@/components/video-editor/layout/EditorExportMenu";
 import { I18nProvider, useI18n } from "@/contexts/I18nContext";
 import type { ExportProgress } from "@/lib/exporter";
-import { fixturePlusStatus } from "./fixturePlusStatus";
 import "@/index.css";
+import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 
 window.electronAPI = {
 	getAppSetting: () => null,
 	setAppSetting: async () => undefined,
 	getAppVersion: async () => "1.4.0",
-	getAnnouncements: async () => ({
-		settings: {},
-		announcements: [
-			{
-				id: "promotion",
-				title: "Promotional announcement",
-				body: "Extra announcement content",
-				audience: "editor",
-				priority: 100,
-				presentation: "export",
-			},
-		],
-	}),
-	onCloudShareProgress: () => () => undefined,
-	cloudBilling: async () => fixturePlusStatus(),
-	cloudShareCancel: async () => ({ success: true }),
+	getPlatform: async () => "darwin",
 } as unknown as typeof window.electronAPI;
 
 const query = new URLSearchParams(location.search);
-let cancelPreparation: (() => void) | undefined;
 
 function Fixture() {
 	const { t } = useI18n();
@@ -51,11 +35,10 @@ function Fixture() {
 		return () => window.removeEventListener("export-fixture-progress", receiveProgress);
 	}, [exportSession.setExportProgress]);
 	useEffect(() => {
-		exportSettings.setPublishDestination(query.has("link") ? "link" : "local");
 		exportSettings.setExportPipelineModel(query.has("legacy") ? "legacy" : "modern");
 		if (query.has("gif")) exportSettings.setExportFormat("gif");
 		exportSession.setShowExportDropdown(true);
-		exportSession.setIsExporting(!query.has("link"));
+		exportSession.setIsExporting(true);
 		exportSession.setIsOptimizingGif(query.has("optimizing"));
 		exportSession.setExportProgress({
 			phase: query.has("preparing")
@@ -77,7 +60,6 @@ function Fixture() {
 			nativeStaticLayoutSkipReasons: ["camera overlay enabled"],
 		});
 	}, [
-		exportSettings.setPublishDestination,
 		exportSettings.setExportPipelineModel,
 		exportSettings.setExportFormat,
 		exportSession.setShowExportDropdown,
@@ -137,7 +119,6 @@ function Fixture() {
 					document.documentElement.dataset.cancelled = "true";
 					exportSession.setIsExporting(false);
 					exportSession.setShowExportDropdown(false);
-					cancelPreparation?.();
 				}}
 				handleRetrySaveExport={() => undefined}
 				handleStartExportFromDropdown={() => undefined}
@@ -146,17 +127,6 @@ function Fixture() {
 					document.documentElement.dataset.recordNew = "true";
 				}}
 				projectTitle="Fixture"
-				authToken={query.has("signed-out") ? undefined : "fixture"}
-				accountId={query.has("signed-out") ? undefined : "fixture-account"}
-				prepareExportForShare={async () => {
-					exportSession.setIsExporting(true);
-					// Hold preparation so the real share flow can display and cancel progress.
-					return new Promise<string | undefined>((resolve) => {
-						cancelPreparation = () => resolve(undefined);
-					});
-				}}
-				onRequestShareSignIn={() => undefined}
-				shareRequestNonce={0}
 			/>
 		</main>
 	);
@@ -164,6 +134,8 @@ function Fixture() {
 
 createRoot(document.getElementById("root")!).render(
 	<I18nProvider>
-		<Fixture />
+		<ShortcutsProvider>
+			<Fixture />
+		</ShortcutsProvider>
 	</I18nProvider>,
 );

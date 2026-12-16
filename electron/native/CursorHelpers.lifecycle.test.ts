@@ -10,7 +10,7 @@ describe.skipIf(process.platform !== "darwin")("native cursor helpers", () => {
 	let monitor: string;
 	let assets: string;
 	beforeAll(() => {
-		directory = mkdtempSync(join(tmpdir(), "recordly-cursor-helpers-"));
+		directory = mkdtempSync(join(tmpdir(), "jshow-cursor-helpers-"));
 		monitor = join(directory, "monitor");
 		assets = join(directory, "assets");
 		for (const [source, output] of [

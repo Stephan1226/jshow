@@ -118,7 +118,7 @@ test("project dashboard fits long names and editor overlays dismiss with current
 			success: true,
 			projects: [],
 			entries: Array.from({ length: 5 }, (_, i) => ({
-				path: `/projects/${i}.recordly`,
+				path: `/projects/${i}.jshow`,
 				name: `A very long project name with many words ${i}`,
 				updatedAt: Date.now(),
 				thumbnailPath: null,
@@ -144,8 +144,8 @@ test("project dashboard fits long names and editor overlays dismiss with current
 	await projects.getByRole("button", { name: "Resume Untitled Project", exact: true }).click();
 	await expect(projects).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Open presets", exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Publish", exact: true }).click();
-	await page.getByRole("row", { name: "Save to device", exact: true }).click();
+	await page.getByRole("button", { name: "Export", exact: true }).click();
+
 	await expect(page.getByRole("grid", { name: "Format", exact: true })).toBeVisible();
 	await page.mouse.click(20, 300);
 	await expect(page.getByRole("grid", { name: "Format", exact: true })).toHaveCount(0);

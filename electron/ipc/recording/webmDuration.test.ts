@@ -68,7 +68,7 @@ describe.runIf(await hasFfmpeg())("writeWebmDuration", () => {
 	let dir: string;
 
 	beforeEach(async () => {
-		dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-webm-duration-"));
+		dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-webm-duration-"));
 	});
 
 	afterEach(async () => {
@@ -112,7 +112,7 @@ describe.runIf(await hasFfmpeg())("finishWebmRecording", () => {
 	let dir: string;
 
 	beforeEach(async () => {
-		dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-webm-finish-"));
+		dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-webm-finish-"));
 	});
 
 	afterEach(async () => {

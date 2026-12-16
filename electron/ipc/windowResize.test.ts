@@ -135,9 +135,9 @@ describe("resizeCaptureWindow", () => {
 		const [command, args, options] = mocks.exec.mock.calls[0];
 		expect(command).toBe("powershell.exe");
 		expect(options.env).toMatchObject({
-			RECORDLY_RESIZE_WINDOW_ID: "101",
-			RECORDLY_RESIZE_WIDTH: "1280",
-			RECORDLY_RESIZE_HEIGHT: "720",
+			JSHOW_RESIZE_WINDOW_ID: "101",
+			JSHOW_RESIZE_WIDTH: "1280",
+			JSHOW_RESIZE_HEIGHT: "720",
 		});
 		expect(args[3]).toContain("SetWindowPos");
 		expect(args[3]).toContain("0x0016"); // SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE.

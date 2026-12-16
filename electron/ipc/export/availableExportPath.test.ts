@@ -7,7 +7,7 @@ import { getAvailableExportPath, saveExportToAvailablePath } from "./availableEx
 const tempDirs: string[] = [];
 
 async function makeTempDir() {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-export-name-"));
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-export-name-"));
 	tempDirs.push(dir);
 	return dir;
 }

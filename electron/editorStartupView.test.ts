@@ -5,7 +5,7 @@ it("shows Home for an empty app session", () => {
 	expect(resolveEditorStartupView({})).toBe("home");
 });
 for (const source of [
-	{ projectPath: "/projects/demo.recordly" },
+	{ projectPath: "/projects/demo.jshow" },
 	{ videoPath: "/recordings/demo.mp4" },
 	{ recordingVideoPath: "/recordings/fresh.mp4" },
 	{ devInput: "/fixtures/demo.mp4" },

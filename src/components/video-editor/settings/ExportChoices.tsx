@@ -1,6 +1,5 @@
 import { Label, Tag, TagGroup } from "@heroui/react";
 import type { ReactNode } from "react";
-import { PlusBadge } from "@/components/billing/PlusBadge";
 import { SlidingTagList } from "@/components/ui/choice-group";
 export function ExportChoices<T extends string | number>({
 	label,
@@ -17,7 +16,6 @@ export function ExportChoices<T extends string | number>({
 		label: ReactNode;
 		textValue?: string;
 		description?: string;
-		plus?: boolean;
 	}[];
 	onChange?: (value: T) => void;
 	columns?: number;
@@ -62,7 +60,6 @@ export function ExportChoices<T extends string | number>({
 							<span className="flex w-full flex-col items-center justify-center gap-0.5 text-center">
 								<span className="flex items-center justify-center gap-1.5">
 									{option.label}
-									{option.plus && <PlusBadge />}
 								</span>
 								{option.description && (
 									<span className="whitespace-nowrap text-xs tabular-nums opacity-70">

@@ -48,9 +48,9 @@ describe("shouldForceLinuxEgl", () => {
 		).toBe(false);
 	});
 	it("retains an explicit native EGL opt-in", () => {
-		expect(shouldForceLinuxEgl({ RECORDLY_FORCE_EGL: "1" })).toBe(true);
-		expect(shouldForceLinuxEgl({ RECORDLY_FORCE_EGL: " true " })).toBe(true);
-		expect(shouldForceLinuxEgl({ RECORDLY_FORCE_EGL: "0" })).toBe(false);
+		expect(shouldForceLinuxEgl({ JSHOW_FORCE_EGL: "1" })).toBe(true);
+		expect(shouldForceLinuxEgl({ JSHOW_FORCE_EGL: " true " })).toBe(true);
+		expect(shouldForceLinuxEgl({ JSHOW_FORCE_EGL: "0" })).toBe(false);
 	});
 });
 
@@ -108,18 +108,18 @@ describe("getGpuSwitches", () => {
 describe("getGpuBlocklistOverrideSwitches", () => {
 	it("respects Chromium's GPU blocklist by default", () => {
 		expect(getGpuBlocklistOverrideSwitches({})).toEqual([]);
-		expect(getGpuBlocklistOverrideSwitches({ RECORDLY_IGNORE_GPU_BLOCKLIST: "0" })).toEqual([]);
+		expect(getGpuBlocklistOverrideSwitches({ JSHOW_IGNORE_GPU_BLOCKLIST: "0" })).toEqual([]);
 	});
 
 	it("forces the GPU path only when explicitly requested", () => {
 		for (const value of ["1", "true", " TRUE "]) {
 			expect(
-				getGpuBlocklistOverrideSwitches({ RECORDLY_IGNORE_GPU_BLOCKLIST: value }),
+				getGpuBlocklistOverrideSwitches({ JSHOW_IGNORE_GPU_BLOCKLIST: value }),
 			).toEqual(["ignore-gpu-blocklist", "enable-unsafe-webgpu", "enable-gpu-rasterization"]);
 		}
 	});
 
 	it("keeps the GPU path for headless smoke-export benchmarks", () => {
-		expect(getGpuBlocklistOverrideSwitches({ RECORDLY_SMOKE_EXPORT: "1" })).toHaveLength(3);
+		expect(getGpuBlocklistOverrideSwitches({ JSHOW_SMOKE_EXPORT: "1" })).toHaveLength(3);
 	});
 });

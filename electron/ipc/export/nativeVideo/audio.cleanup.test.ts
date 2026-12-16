@@ -37,7 +37,7 @@ import { muxExportedVideoAudioBuffer, muxNativeVideoExportAudio } from "./audio"
 import { exportNativeStaticLayoutVideo } from "./staticLayout";
 
 beforeEach(async () => {
-	state.directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-mux-cleanup-"));
+	state.directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-mux-cleanup-"));
 	state.mux.mockReset();
 });
 afterEach(async () => {

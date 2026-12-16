@@ -15,12 +15,10 @@ import {
 	systemPreferences,
 	Tray,
 } from "electron";
-import { hasCompletedOnboarding } from "../src/shared/onboarding";
 import { activateFromDesktopIcon } from "./appActivation";
-import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
+import { createAppLinkRelay, shouldForwardPlainLaunch } from "./appLinkRelay";
 import { initializeInstanceSession, RECORDINGS_DIR } from "./appPaths";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
-import { createAuthCallbackController } from "./authCallback";
 import { showCursor } from "./cursorHider";
 import {
 	desktopPresenceNeedsTray,
@@ -61,34 +59,11 @@ import {
 	isInternalRendererTarget,
 	shouldHardenWebContentsType,
 } from "./navigationPolicy";
-import { getOnboardingInstallStamp } from "./onboardingIntro";
 import { shouldGrantDisplayCapture, shouldGrantMediaPermission } from "./permissionPolicy";
-import { createReleaseVersionCatalog } from "./releaseVersions";
 import { ensurePackagedRendererServer, getPackagedRendererBaseUrl } from "./rendererServer";
 import { createSaveBeforeCloseController } from "./saveBeforeClose";
 import { isTrustedRenderer } from "./trustedRenderer";
-import { getUpdatePresentation } from "./updatePresentation";
-import {
-	checkForAppUpdates,
-	deferUpdateReminder,
-	dismissUpdateToast,
-	downloadAvailableUpdate,
-	getAutomaticUpdateDownloadsEnabled,
-	getCurrentUpdateToastPayload,
-	getExperimentalUpdatesEnabled,
-	isOfficialRelease,
-	getUpdaterLogPath,
-	getUpdateStatusSummary,
-	previewNativeUpdateDialog,
-	previewUpdateToast,
-	requestUpdateRestart,
-	setAutomaticUpdateDownloadsEnabled,
-	setExperimentalUpdatesEnabled,
-	setupAutoUpdates,
-	showUpdateNotificationOnOpen,
-	skipAvailableUpdateVersion,
-	supportsExperimentalUpdates,
-} from "./updater";
+import { checkForUpdates, registerUpdateHandlers } from "./updates";
 import {
 	beginHudCaptureProtection,
 	cancelHiddenHudRestoreOnActivation,
@@ -100,8 +75,6 @@ import {
 	getHudOverlayWindow,
 	getOnboardingWindow,
 	getStartupOnboardingWindow,
-	getUpdateToastWindow,
-	hideUpdateToastWindow,
 	isHudHiddenByUser,
 	isHudOverlayMousePassthroughSupported,
 	reassertHudOverlayMousePassthrough as reassertHudOverlayMouseState,
@@ -110,13 +83,11 @@ import {
 	setHudOverlayRecordingActive,
 	shouldRestoreHiddenHudOnActivation,
 	showOnboardingWindow,
-	showUpdateToastWindow,
 } from "./windows";
 
 const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
-const IS_SMOKE_EXPORT = process.env.RECORDLY_SMOKE_EXPORT === "1";
+const IS_SMOKE_EXPORT = process.env.JSHOW_SMOKE_EXPORT === "1";
 let startupWindowsReady = false;
-let firstRunIntroStarted = false;
 let devOnboardingShown = false;
 initializeInstanceSession();
 
@@ -270,7 +241,7 @@ ipcMain.handle("set-app-locale", (event, locale: unknown) => {
 	const onboarding = getOnboardingWindow();
 	if (onboarding && !onboarding.isDestroyed()) onboarding.setTitle(nativeT("welcome"));
 	try {
-		return writeAppSetting("recordly.locale", locale);
+		return writeAppSetting("jshow.locale", locale);
 	} catch (error) {
 		console.warn("Could not save app locale:", error);
 		return false;
@@ -302,21 +273,12 @@ let isCreatingEditorWindow = false;
 // Multiple app instances are supported. Recording handlers acquire the OS
 // instance lock only while a recording is starting or capturing.
 
-const authCallbacks = createAuthCallbackController({
-	isDev: IS_DEV,
-	// recordly:// hand-offs depend on the browser's "Open app?" prompt, which can
-	// silently do nothing on Windows. macOS keeps its working open-url route.
-	loopbackReturn: process.platform !== "darwin",
-	focusApp: () => bringAppForward(),
-});
-// Lets a browser link (e.g. "Open in Recordly") that launched a new process on
-// Windows/Linux bring the running instance forward instead of a new window.
+// Existing Windows/Linux instances can receive subsequent desktop launches.
 const appLinks = createAppLinkRelay({
 	directory: path.join(app.getPath("userData"), "app-links"),
-	protocol: authCallbacks.protocol,
+	protocol: "jshow",
 });
 
-/** Bring Recordly forward after a sign-in return or an "Open in Recordly" link. */
 function bringAppForward() {
 	if (isAppQuitting) return;
 	focusOrCreateMainWindow();
@@ -335,14 +297,6 @@ function bringAppForward() {
 /** True when a running instance accepted this launch's activation link. */
 async function forwardActivationLink(): Promise<boolean> {
 	if (process.platform === "darwin") return false;
-	if (findActivationLink(process.argv, authCallbacks.protocol)) return appLinks.forward();
-	// In a source checkout the OS starts `recordly-dev://` links without the dev
-	// server environment, so look for the running development app explicitly.
-	if (!app.isPackaged && findActivationLink(process.argv, "recordly-dev"))
-		return createAppLinkRelay({
-			directory: path.join(app.getPath("appData"), "Recordly-dev", "app-links"),
-			protocol: "recordly-dev",
-		}).forward();
 	// Repeated clicks on the shortcut bring the running app forward instead of
 	// opening another instance with its own recording controls.
 	if (
@@ -356,30 +310,10 @@ async function forwardActivationLink(): Promise<boolean> {
 		// The relay only listens once startup finishes, so clicks during another
 		// launch's startup find nobody. Electron's lock settles that race: the first
 		// launch keeps it and later ones exit, raising "second-instance" there.
-		return !app.requestSingleInstanceLock({ recordlyDesktopLaunch: true });
+		return !app.requestSingleInstanceLock({ jshowDesktopLaunch: true });
 	}
 	return false;
 }
-
-app.on("open-url", (event, rawUrl) => {
-	try {
-		const url = new URL(rawUrl);
-		if (
-			url.protocol !== `${authCallbacks.protocol}:` ||
-			url.hostname !== "billing" ||
-			url.pathname !== "/return" ||
-			url.username ||
-			url.password ||
-			url.search ||
-			url.hash
-		)
-			return;
-		event.preventDefault();
-		if (app.isReady()) focusOrCreateMainWindow();
-	} catch {
-		// Ignore malformed URLs; no callback can grant a billing entitlement.
-	}
-});
 
 function closeEditorWindowBypassingUnsavedPrompt(window: BrowserWindow | null) {
 	if (!window || window.isDestroyed()) {
@@ -400,7 +334,7 @@ function closeEditorWindowToHud(window: BrowserWindow | null) {
 
 	// The HUD renderer normally remains hidden while the editor is open so
 	// recording finalization can continue. Restore that HUD before destroying
-	// the editor, keeping Recordly in its ready-to-record state on the taskbar.
+	// the editor, keeping jshow in its ready-to-record state on the taskbar.
 	window.hide();
 	if (mainWindow === window) {
 		mainWindow = null;
@@ -463,14 +397,6 @@ function getRecordingTrayIcon() {
 }
 
 function showHudOverlayFromTray() {
-	const updateToast = getUpdateToastWindow();
-	if (updateToast?.isVisible()) {
-		updateToast.show();
-		updateToast.moveTop();
-		updateToast.focus();
-		return true;
-	}
-
 	const hud = getHudOverlayWindow();
 	if (!hud) {
 		return false;
@@ -512,10 +438,6 @@ ipcMain.on("set-export-in-progress", (event, active: unknown) => {
 	}
 });
 
-function canRestartForUpdate() {
-	return !desktopRecordingActive && !editorHasUnsavedChanges && exportingRenderers.size === 0;
-}
-
 function createWindow() {
 	if (!startupWindowsReady) return;
 
@@ -542,15 +464,15 @@ function createWindow() {
 
 	if (app.isPackaged) {
 		showOnboardingWindow({
-			intro: claimFirstRunIntro(),
+			intro: false,
 			startup: true,
-			permissionsOnly: hasCompletedOnboarding(readAppSetting),
+			permissionsOnly: true,
 		});
 		return;
 	}
 
 	// Dev restarts happen constantly; only preview onboarding when asked to.
-	if (IS_DEV && process.env.RECORDLY_DEV_ONBOARDING === "1" && !devOnboardingShown) {
+	if (IS_DEV && process.env.JSHOW_DEV_ONBOARDING === "1" && !devOnboardingShown) {
 		devOnboardingShown = true;
 		showOnboardingWindow({ preview: true }).once("closed", () => {
 			if (!isAppQuitting) createRecordingControls();
@@ -584,28 +506,6 @@ function createRecordingControls() {
 	}
 }
 
-function claimFirstRunIntro() {
-	if (firstRunIntroStarted || (process.platform !== "darwin" && process.platform !== "win32"))
-		return false;
-	firstRunIntroStarted = true;
-	const introStartedKey = "recordly.onboarding.introStarted";
-	let installation: string | true = true;
-	try {
-		// Replacing the app can keep its version and user profile. Track the
-		// installed executable so the next launch gets the reveal in that case too.
-		installation = getOnboardingInstallStamp(process.execPath, app.getVersion());
-	} catch (error) {
-		console.warn("[onboarding] Could not identify the installed app", error);
-	}
-	if (readAppSetting(introStartedKey) === installation) return false;
-	try {
-		writeAppSetting(introStartedKey, installation);
-	} catch (error) {
-		console.warn("[onboarding] Could not save reveal progress", error);
-	}
-	return true;
-}
-
 function focusOrCreateMainWindow() {
 	if (!startupWindowsReady) return;
 	const onboarding = getOnboardingWindow();
@@ -613,14 +513,6 @@ function focusOrCreateMainWindow() {
 		focusOnboardingWindow();
 		return;
 	}
-	const updateToast = getUpdateToastWindow();
-	if (updateToast?.isVisible()) {
-		updateToast.show();
-		updateToast.moveTop();
-		updateToast.focus();
-		return;
-	}
-
 	if (!mainWindow || mainWindow.isDestroyed()) {
 		const existingHud = getHudOverlayWindow();
 		if (existingHud && !existingHud.isDestroyed()) {
@@ -780,11 +672,19 @@ function setupApplicationMenu() {
 		{
 			label: nativeT("help"),
 			submenu: [
+				{ label: nativeT("checkUpdates"), click: () => void checkForUpdates(true) },
 				{
-					label: nativeT("checkUpdates"),
-					click: () => {
-						void checkForAppUpdates(getUpdateDialogWindow, { manual: true });
-					},
+					label: "jshow · AGPLv3",
+					click: () =>
+						void shell.openPath(
+							app.isPackaged
+								? path.join(process.resourcesPath, "licenses", "LICENSE.md")
+								: path.join(app.getAppPath(), "LICENSE.md"),
+						),
+				},
+				{
+					label: "jshow · Source code",
+					click: () => void shell.openExternal("https://github.com/Stephan1226/jshow"),
 				},
 			],
 		},
@@ -806,10 +706,7 @@ function activateDesktopEntryPoint() {
 	activateFromDesktopIcon({
 		stopRecording: stopRecordingFromDesktopIcon,
 		getPriorityWindow: () => {
-			const onboarding = getOnboardingWindow();
-			if (onboarding) return onboarding;
-			const updateToast = getUpdateToastWindow();
-			return updateToast?.isVisible() ? updateToast : null;
+			return getOnboardingWindow();
 		},
 		getHudWindow: getHudOverlayWindow,
 		restoreHiddenHud: shouldRestoreHiddenHudOnActivation(),
@@ -818,12 +715,6 @@ function activateDesktopEntryPoint() {
 		},
 		showMain: focusOrCreateMainWindow,
 	});
-	if (app.isReady() && !desktopRecordingActive && !getOnboardingWindow()) {
-		notifyAboutUpdateOnOpen = true;
-		if (!showUpdateNotificationOnOpen(getUpdateDialogWindow, sendUpdateToastToWindows)) {
-			void checkForAppUpdates(getUpdateDialogWindow);
-		}
-	}
 }
 
 function createTray() {
@@ -889,201 +780,6 @@ function syncDockIcon() {
 		app.dock.setIcon(dockIcon);
 	}
 }
-
-let notifyAboutUpdateOnOpen = true;
-
-function sendUpdateToastToWindows(
-	channel: "update-toast-state",
-	payload: ReturnType<typeof getCurrentUpdateToastPayload>,
-) {
-	const hud = getHudOverlayWindow();
-	const editorVisible = Boolean(
-		mainWindow &&
-			mainWindow !== hud &&
-			!mainWindow.isDestroyed() &&
-			mainWindow.isVisible() &&
-			!mainWindow.isMinimized(),
-	);
-	for (const window of BrowserWindow.getAllWindows()) {
-		if (!window.isDestroyed() && window !== getUpdateToastWindow()) {
-			window.webContents.send(channel, payload);
-		}
-	}
-	const presentation = getUpdatePresentation({
-		phase: payload?.phase,
-		recording: desktopRecordingActive,
-		editorVisible,
-		notifyOnOpen: notifyAboutUpdateOnOpen,
-		platform: process.platform,
-		notificationVisible: getUpdateToastWindow()?.isVisible() ?? false,
-		automaticDownloads: getAutomaticUpdateDownloadsEnabled(),
-	});
-	if (!payload && getUpdateStatusSummary().status === "up-to-date") {
-		notifyAboutUpdateOnOpen = false;
-	}
-	if (presentation === "notification" || presentation === "native") {
-		notifyAboutUpdateOnOpen = false;
-	}
-	if (presentation === "silent" || presentation === "inline") {
-		hideUpdateToastWindow();
-		return true;
-	}
-	if (presentation === "native") {
-		return false;
-	}
-
-	if (!payload) {
-		const existingWindow = getUpdateToastWindow();
-		if (existingWindow) {
-			existingWindow.webContents.send(channel, null);
-		}
-		hideUpdateToastWindow();
-		return true;
-	}
-
-	const toastWindow = showUpdateToastWindow();
-	const sendPayload = () => {
-		if (toastWindow.isDestroyed() || getCurrentUpdateToastPayload() !== payload) return;
-		toastWindow.webContents.send(channel, payload);
-		showUpdateToastWindow();
-		if (payload.isPreview && (payload.phase === "ready" || payload.phase === "available")) {
-			toastWindow.show();
-			toastWindow.focus();
-		}
-	};
-
-	if (toastWindow.webContents.isLoadingMainFrame()) {
-		toastWindow.webContents.once("did-finish-load", sendPayload);
-	} else {
-		sendPayload();
-	}
-
-	return true;
-}
-
-function getUpdateDialogWindow() {
-	const focusedWindow = BrowserWindow.getFocusedWindow();
-	if (focusedWindow && !focusedWindow.isDestroyed()) {
-		return focusedWindow;
-	}
-
-	if (mainWindow && !mainWindow.isDestroyed()) {
-		return mainWindow;
-	}
-
-	return getHudOverlayWindow();
-}
-
-ipcMain.handle("install-downloaded-update", () => {
-	return requestUpdateRestart(sendUpdateToastToWindows);
-});
-
-ipcMain.handle("download-available-update", (_event, installAfterDownload?: boolean) => {
-	return downloadAvailableUpdate(sendUpdateToastToWindows, {
-		installAfterDownload: Boolean(installAfterDownload),
-		canInstall: canRestartForUpdate,
-		prepareWindows: true,
-	});
-});
-
-ipcMain.handle("defer-downloaded-update", (_event, delayMs?: number) => {
-	return deferUpdateReminder(getUpdateDialogWindow, sendUpdateToastToWindows, delayMs);
-});
-
-ipcMain.handle("dismiss-update-toast", () => {
-	return dismissUpdateToast(getUpdateDialogWindow, sendUpdateToastToWindows);
-});
-
-ipcMain.handle("skip-update-version", () => {
-	return skipAvailableUpdateVersion(sendUpdateToastToWindows);
-});
-
-ipcMain.handle("get-current-update-toast-payload", () => {
-	return getCurrentUpdateToastPayload();
-});
-
-const releaseVersionCatalog = createReleaseVersionCatalog(process.platform, process.arch);
-ipcMain.handle("list-release-versions", async () => {
-	if (process.windowsStore || process.mas) return { success: true, versions: [] };
-	try {
-		return { success: true, versions: await releaseVersionCatalog.list() };
-	} catch {
-		return { success: false, versions: [] };
-	}
-});
-ipcMain.handle("download-release-version", async (_event, tag: unknown) => {
-	if (process.windowsStore || process.mas) return { success: false };
-	const installer = releaseVersionCatalog.installer(tag);
-	if (!installer) return { success: false };
-	try {
-		await shell.openExternal(installer);
-		return { success: true };
-	} catch {
-		return { success: false };
-	}
-});
-
-ipcMain.handle("get-update-status-summary", () => {
-	return getUpdateStatusSummary();
-});
-
-ipcMain.handle("is-official-release", () => isOfficialRelease());
-
-ipcMain.handle("get-experimental-updates-enabled", () => {
-	return supportsExperimentalUpdates() ? getExperimentalUpdatesEnabled() : null;
-});
-
-ipcMain.handle("get-automatic-update-downloads-enabled", () =>
-	getAutomaticUpdateDownloadsEnabled(),
-);
-ipcMain.handle("set-automatic-update-downloads-enabled", (_event, enabled: unknown) => {
-	if (typeof enabled !== "boolean")
-		return { success: false, enabled: getAutomaticUpdateDownloadsEnabled() };
-	try {
-		const saved = setAutomaticUpdateDownloadsEnabled(enabled, sendUpdateToastToWindows);
-		return { success: saved === enabled, enabled: saved };
-	} catch (error) {
-		return {
-			success: false,
-			enabled: getAutomaticUpdateDownloadsEnabled(),
-			error: String(error),
-		};
-	}
-});
-
-ipcMain.handle("set-experimental-updates-enabled", async (_event, enabled: unknown) => {
-	if (typeof enabled !== "boolean") {
-		return { success: false, enabled: getExperimentalUpdatesEnabled() };
-	}
-
-	try {
-		const savedValue = setExperimentalUpdatesEnabled(enabled);
-		await checkForAppUpdates(getUpdateDialogWindow);
-		return { success: savedValue === enabled, enabled: savedValue };
-	} catch (error) {
-		console.error("Failed to update experimental updates preference:", error);
-		return {
-			success: false,
-			enabled: getExperimentalUpdatesEnabled(),
-			error: String(error),
-		};
-	}
-});
-
-ipcMain.handle("preview-update-toast", async () => {
-	notifyAboutUpdateOnOpen = true;
-	if (process.platform !== "darwin") {
-		await previewNativeUpdateDialog(getUpdateDialogWindow);
-		return { success: true };
-	}
-
-	return { success: previewUpdateToast(sendUpdateToastToWindows) };
-});
-
-ipcMain.handle("check-for-app-updates", async () => {
-	await checkForAppUpdates(getUpdateDialogWindow, { manual: true });
-	return { success: true, logPath: getUpdaterLogPath() };
-});
 
 let desktopRecordingActive = false;
 
@@ -1294,7 +990,6 @@ function createSourceSelectorWindowWrapper() {
 app.on("before-quit", () => {
 	recordingFocus.stop();
 	isAppQuitting = true;
-	authCallbacks.close();
 	void clearRecordingTrashUndo().catch((error) =>
 		console.warn("Could not clear recording undo cache", error),
 	);
@@ -1342,15 +1037,8 @@ app.on("window-all-closed", () => {
 
 app.on("activate", activateDesktopEntryPoint);
 
-app.on("second-instance", async (_event, commandLine, _workingDirectory, additionalData) => {
-	const authCallback = authCallbacks.find(commandLine);
-	if (authCallback) {
-		const routed = await authCallbacks.route(authCallback);
-		if (isAppQuitting) return;
-		if (routed !== "forwarded") focusOrCreateMainWindow();
-	} else if (
-		(additionalData as { recordlyDesktopLaunch?: boolean })?.recordlyDesktopLaunch === true
-	) {
+app.on("second-instance", (_event, _commandLine, _workingDirectory, additionalData) => {
+	if ((additionalData as { jshowDesktopLaunch?: boolean })?.jshowDesktopLaunch === true) {
 		bringAppForward();
 	} else {
 		activateDesktopEntryPoint();
@@ -1359,30 +1047,13 @@ app.on("second-instance", async (_event, commandLine, _workingDirectory, additio
 
 // Register all IPC handlers when app is ready
 app.whenReady().then(async () => {
-	setNativeLocale(String(readAppSetting("recordly.locale") || app.getLocale()));
-	authCallbacks.startDevServer();
-	if (process.defaultApp && process.argv[1]) {
-		app.setAsDefaultProtocolClient(authCallbacks.protocol, process.execPath, [
-			path.resolve(process.argv[1]),
-		]);
-	} else {
-		app.setAsDefaultProtocolClient(authCallbacks.protocol);
-	}
-	const startupAuthCallback = authCallbacks.find(process.argv);
-	if (!startupAuthCallback && (await forwardActivationLink())) {
+	setNativeLocale(String(readAppSetting("jshow.locale") || app.getLocale()));
+	registerUpdateHandlers();
+	if (await forwardActivationLink()) {
 		// A running instance came forward; this launcher has no window.
 		app.quit();
 		return;
 	}
-	const routedStartupAuth = await authCallbacks.routeStartup(startupAuthCallback);
-	if (isAppQuitting) return;
-	if (routedStartupAuth === "forwarded") {
-		// A separate protocol launcher exits only after the exact existing owner
-		// accepted the callback into its private in-memory queue.
-		app.quit();
-		return;
-	}
-
 	if (process.platform === "win32" && !process.windowsStore) {
 		// Dev gets its own taskbar identity; sharing the installed app's ID makes
 		// Windows show the installed shortcut's icon for dev windows.
@@ -1428,7 +1099,7 @@ app.whenReady().then(async () => {
 		},
 	);
 
-	// Recordly does not use WebHID, Web Serial, or WebUSB. Do not grant devices by default.
+	// jshow does not use WebHID, Web Serial, or WebUSB. Do not grant devices by default.
 	session.defaultSession.setDevicePermissionHandler(() => false);
 
 	// macOS prompts for camera and microphone access at the point of use. Asking
@@ -1514,7 +1185,6 @@ app.whenReady().then(async () => {
 			// Idle updates also follow cancelled starts and discarded recordings.
 			// Only the explicit editor handoff should reveal/focus the editor.
 		},
-		authCallbacks.flowStorageHooks,
 	);
 	startupWindowsReady = true;
 	if (process.platform !== "darwin") {
@@ -1522,17 +1192,17 @@ app.whenReady().then(async () => {
 		app.on("browser-window-focus", () => void appLinks.markFocused());
 	}
 
-	if (IS_SMOKE_EXPORT || process.env.RECORDLY_DEV_OPEN_RECORDING_INPUT) {
+	if (IS_SMOKE_EXPORT || process.env.JSHOW_DEV_OPEN_RECORDING_INPUT) {
 		await logSmokeExportGpuDiagnostics();
 		if (IS_SMOKE_EXPORT) {
 			const smokeSource =
-				process.env.RECORDLY_SMOKE_EXPORT_PROJECT ??
-				process.env.RECORDLY_SMOKE_EXPORT_INPUT ??
+				process.env.JSHOW_SMOKE_EXPORT_PROJECT ??
+				process.env.JSHOW_SMOKE_EXPORT_INPUT ??
 				"<missing input>";
 			console.log(`[smoke-export] Starting editor smoke export for ${smokeSource}`);
 		} else {
 			console.log(
-				`[dev-open-recording] Starting editor for ${process.env.RECORDLY_DEV_OPEN_RECORDING_INPUT}`,
+				`[dev-open-recording] Starting editor for ${process.env.JSHOW_DEV_OPEN_RECORDING_INPUT}`,
 			);
 		}
 		createEditorWindowWrapper();
@@ -1540,19 +1210,10 @@ app.whenReady().then(async () => {
 	}
 
 	createWindow();
-	setupAutoUpdates(getUpdateDialogWindow, sendUpdateToastToWindows, canRestartForUpdate);
-	if (IS_DEV && process.env.RECORDLY_DEV_PREVIEW_UPDATE === "1") {
-		setTimeout(() => {
-			if (process.platform === "darwin") {
-				previewUpdateToast(sendUpdateToastToWindows);
-				return;
-			}
+	if (app.isPackaged && readAppSetting("jshow.checkUpdates") !== false)
+		void checkForUpdates(false);
 
-			void previewNativeUpdateDialog(getUpdateDialogWindow);
-		}, 750);
-	}
-
-	// Resolve getDisplayMedia to the source chosen in Recordly or the Linux portal.
+	// Resolve getDisplayMedia to the source chosen in jshow or the Linux portal.
 	//
 	// IMPORTANT: The callback must receive a plain { id, name } Video object.
 	// Passing the full DesktopCapturerSource (with thumbnail, appIcon, etc.)
@@ -1611,9 +1272,4 @@ app.whenReady().then(async () => {
 		}
 		respond(video ? { video } : null);
 	});
-
-	const currentToastPayload = getCurrentUpdateToastPayload();
-	if (currentToastPayload) {
-		sendUpdateToastToWindows("update-toast-state", currentToastPayload);
-	}
 });

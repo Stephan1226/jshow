@@ -1,6 +1,6 @@
 import { Card } from "@heroui/react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { RecordlyMark } from "./components/ui/RecordlyMark";
+import { JshowMark } from "./components/ui/JshowMark";
 import { HomeLoadingSkeleton } from "./components/video-editor/dashboard/HomeLoadingSkeleton";
 import { EditorLoadingSkeleton } from "./components/video-editor/layout/EditorLoadingSkeleton";
 import { useI18n } from "./contexts/I18nContext";
@@ -15,11 +15,6 @@ const SourceSelector = lazy(() =>
 const CountdownOverlay = lazy(() =>
 	import("./components/countdown/CountdownOverlay").then((module) => ({
 		default: module.CountdownOverlay,
-	})),
-);
-const UpdateToastWindow = lazy(() =>
-	import("./components/launch/UpdateToastWindow").then((module) => ({
-		default: module.UpdateToastWindow,
 	})),
 );
 const EditorWindow = lazy(() => import("./components/video-editor/EditorWindow"));
@@ -52,7 +47,6 @@ export default function App() {
 			windowType === "hud-overlay" ||
 			windowType === "source-selector" ||
 			windowType === "countdown" ||
-			windowType === "update-toast" ||
 			windowType === "permission-accessory" ||
 			windowType === "capture-picker"
 		) {
@@ -66,10 +60,6 @@ export default function App() {
 			document.body.classList.add("hud-overlay-window");
 			document.getElementById("root")?.classList.add("hud-overlay-window");
 			window.electronAPI?.hudOverlaySetIgnoreMouse?.(true);
-		} else if (windowType === "update-toast") {
-			document.documentElement.style.overflow = "visible";
-			document.body.style.overflow = "visible";
-			document.getElementById("root")?.style.setProperty("overflow", "visible");
 		}
 		return () => unsubscribeWindowChrome?.();
 	}, [windowType]);
@@ -77,10 +67,10 @@ export default function App() {
 	useEffect(() => {
 		document.title =
 			windowType === "onboarding"
-				? t("onboarding.welcomeLabel", "Welcome to Recordly")
+				? t("onboarding.welcomeLabel", "Welcome to jshow")
 				: windowType === "editor"
-					? t("app.editorTitle", "Recordly Editor")
-					: t("app.name", "Recordly");
+					? t("app.editorTitle", "jshow Editor")
+					: t("app.name", "jshow");
 	}, [windowType, t]);
 
 	let content;
@@ -93,9 +83,6 @@ export default function App() {
 			break;
 		case "countdown":
 			content = <CountdownOverlay />;
-			break;
-		case "update-toast":
-			content = <UpdateToastWindow />;
 			break;
 		case "editor":
 			content = <EditorWindow />;
@@ -116,10 +103,10 @@ export default function App() {
 			content = (
 				<div className="flex h-full w-full items-center justify-center bg-editor-bg text-foreground">
 					<Card className="flex-row items-center gap-4 px-6 py-5">
-						<RecordlyMark className="size-12 text-accent" />
+						<JshowMark className="size-12 text-accent" />
 						<div>
 							<h1 className="text-xl font-semibold tracking-tight">
-								{t("app.name", "Recordly")}
+								{t("app.name", "jshow")}
 							</h1>
 							<p className="text-sm text-foreground/65">
 								{t("app.subtitle", "Screen recording and editing")}

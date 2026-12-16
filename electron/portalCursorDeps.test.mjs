@@ -128,7 +128,7 @@ describe("formatCargoBuildFailure", () => {
 
 	it("repeats the compiler diagnostic instead of package hints", () => {
 		const message = formatCargoBuildFailure({
-			binaryName: "recordly-portal-cursor",
+			binaryName: "jshow-portal-cursor",
 			status: 101,
 			stdout: `${compilerMessage}\n{"reason":"build-finished","success":false}\n`,
 		});
@@ -143,7 +143,7 @@ describe("formatCargoBuildFailure", () => {
 
 	it("falls back to the stderr tail when cargo emitted no JSON diagnostics", () => {
 		const message = formatCargoBuildFailure({
-			binaryName: "recordly-portal-cursor",
+			binaryName: "jshow-portal-cursor",
 			status: 101,
 			stderrTail: "error: failed to run custom build command for `pipewire-sys`\n",
 		});
@@ -153,7 +153,7 @@ describe("formatCargoBuildFailure", () => {
 
 	it("reports when cargo could not be started", () => {
 		const message = formatCargoBuildFailure({
-			binaryName: "recordly-portal-cursor",
+			binaryName: "jshow-portal-cursor",
 			status: null,
 			spawnError: new Error("spawn cargo ENOENT"),
 		});

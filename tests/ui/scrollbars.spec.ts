@@ -6,14 +6,14 @@ for (const theme of ["light", "dark"]) {
 		page,
 	}) => {
 		await installDesktopBridge(page);
-		await page.addInitScript((theme) => localStorage.setItem("recordly.theme", theme), theme);
+		await page.addInitScript((theme) => localStorage.setItem("jshow.theme", theme), theme);
 		await page.setViewportSize({ width: 1000, height: 700 });
 		await page.goto("/?windowType=editor");
 		await page
 			.getByRole("button", { name: /^Upgrade(?:,|$)/ })
 			.first()
 			.click();
-		const modal = page.getByRole("dialog", { name: "Recordly Plus", exact: true });
+		const modal = page.getByRole("dialog", { name: "jshow Plus", exact: true });
 		await expect(modal).toBeVisible();
 		const body = modal.locator(".pricing-body");
 		await expect(body).toHaveCSS("scrollbar-width", "none");

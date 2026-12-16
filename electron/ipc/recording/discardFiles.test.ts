@@ -13,7 +13,7 @@ it("strips only the trailing extension and preserves extensionless paths", () =>
 });
 
 it("handles extensionless recording paths without resolving companion files relative to cwd", async () => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-discard-extless-"));
+	const directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-discard-extless-"));
 	const companionInCwd = path.join(directory, "cwd-guard");
 	const originalCwd = process.cwd();
 	try {
@@ -28,7 +28,7 @@ it("handles extensionless recording paths without resolving companion files rela
 				"recording-123.cursor.json",
 				"recording-123.system.m4a",
 				"recording-123.mic.m4a",
-				"recording-123.recordly-session.json",
+				"recording-123.jshow-session.json",
 				"recording-1234.mp4",
 			].map((file) => fs.writeFile(path.join(directory, file), "test")),
 		);
@@ -44,7 +44,7 @@ it("handles extensionless recording paths without resolving companion files rela
 });
 
 it("removes a discarded take and its companion files, preserves other takes, and permits retries", async () => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-discard-"));
+	const directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-discard-"));
 	try {
 		const files = [
 			"recording-123.mp4",
@@ -56,7 +56,7 @@ it("removes a discarded take and its companion files, preserves other takes, and
 			"recording-123.system.wav.json",
 			"recording-123.mic.wav.json",
 			"recording-123.recording-diagnostics.json",
-			"recording-123.recordly-session.json",
+			"recording-123.jshow-session.json",
 			"recording-1234.mp4",
 			"recording-1234.mic.m4a",
 		];

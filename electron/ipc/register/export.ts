@@ -45,7 +45,6 @@ import {
 	settleNativeVideoExportWriteFrameRequest,
 } from "../export/native-video";
 import { getFfmpegBinaryPath } from "../ffmpeg/binary";
-import { observeShareExportSource, progressiveShareFfmpegArgs } from "../growingShareUpload";
 import {
 	buildNativeH264StreamExportArgs,
 	buildNativeVideoExportArgs,
@@ -67,7 +66,7 @@ import { recordAppProcessDiagnostic, startMainDiagnosticOperation } from "./expo
 function getPartialExportDestinationPath(destinationPath: string) {
 	const parsed = path.parse(destinationPath);
 	const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-	return path.join(parsed.dir, `.recordly-partial-${parsed.name}-${suffix}${parsed.ext}`);
+	return path.join(parsed.dir, `.jshow-partial-${parsed.name}-${suffix}${parsed.ext}`);
 }
 
 const MAX_IN_MEMORY_EXPORT_BYTES = 0x7fffffff;
@@ -344,9 +343,8 @@ export function registerExportHandlers() {
 
 				const ffmpegPath = await getFfmpegBinaryPath();
 				const inputMode = options.inputMode ?? "rawvideo";
-				const sessionId = `recordly-export-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+				const sessionId = `jshow-export-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 				const outputPath = path.join(app.getPath("temp"), `${sessionId}.mp4`);
-				observeShareExportSource(event.sender.id, outputPath);
 
 				let encoderName: string;
 				let ffmpegArgs: string[];
@@ -363,7 +361,7 @@ export function registerExportHandlers() {
 					ffmpegArgs = buildNativeVideoExportArgs(encoderName, options, outputPath);
 				}
 
-				const ffmpegProcess = spawn(ffmpegPath, progressiveShareFfmpegArgs(ffmpegArgs), {
+				const ffmpegProcess = spawn(ffmpegPath, ffmpegArgs, {
 					stdio: ["pipe", "ignore", "pipe"],
 				}) as ChildProcessByStdio<Writable, null, Readable>;
 				// For rawvideo, frames are a fixed RGBA size. For h264-stream, chunks are variable.
@@ -556,7 +554,6 @@ export function registerExportHandlers() {
 
 						event.sender.send("native-static-layout-export-progress", progress);
 					},
-					(filePath) => observeShareExportSource(event.sender.id, filePath),
 				);
 				registerOwnedExportPath(result.outputPath);
 				const primaryBackend = result.metrics.chunks[0]?.backend;
@@ -872,10 +869,9 @@ export function registerExportHandlers() {
 		},
 	);
 
-	ipcMain.handle("export-stream-open", async (event, options?: { extension?: string }) => {
+	ipcMain.handle("export-stream-open", async (_event, options?: { extension?: string }) => {
 		try {
 			const result = await openExportStream(options);
-			observeShareExportSource(event.sender.id, result.tempPath);
 			return { success: true, streamId: result.streamId, tempPath: result.tempPath };
 		} catch (error) {
 			return { success: false, error: String(error) };

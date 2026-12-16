@@ -130,7 +130,7 @@ export function machoContentHash(input) {
 		20,
 	);
 	const hash = createHash("sha256");
-	hash.update("Recordly Mach-O content v1\0");
+	hash.update("jshow Mach-O content v1\0");
 	hash.update(header);
 	for (const command of commands) hash.update(command);
 	hash.update(bytes.subarray(firstSectionOffset, payloadEnd));

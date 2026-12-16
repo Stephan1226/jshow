@@ -29,7 +29,7 @@ beforeEach(async () => {
 	vi.clearAllMocks();
 	mocks.trusted.mockReturnValue(true);
 	mocks.directory = await fs.realpath(
-		await fs.mkdtemp(path.join(os.tmpdir(), "recordly-store-finalize-")),
+		await fs.mkdtemp(path.join(os.tmpdir(), "jshow-store-finalize-")),
 	);
 	mocks.finish.mockReset().mockImplementation(async (_ffmpeg, source) => source);
 	mocks.validate.mockReset().mockResolvedValue({ fileSizeBytes: 21, durationSeconds: 1 });

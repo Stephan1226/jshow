@@ -13,7 +13,7 @@ import { canonicalMediaSources } from "./canonicalMediaSources";
 
 let root: string;
 beforeEach(async () => {
-	root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "recordly-source-alias-")));
+	root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "jshow-source-alias-")));
 });
 afterEach(async () => {
 	vi.restoreAllMocks();
@@ -62,7 +62,7 @@ it("protects a nearby webcam even if the primary recording is still missing", as
 		editor: { webcam: { sourcePath: path.join(root, "old", "camera.mp4") } },
 	};
 	expect(
-		await canonicalMediaSources(project, { projectPath: path.join(root, "work.recordly") }),
+		await canonicalMediaSources(project, { projectPath: path.join(root, "work.jshow") }),
 	).toEqual({ sourcePaths: [camera], sourcePathsComplete: true });
 });
 
@@ -74,7 +74,7 @@ it("marks dependencies incomplete when a nearby file cannot be inspected", async
 	expect(
 		await canonicalMediaSources(
 			{ videoPath },
-			{ preserveMissing: true, projectPath: path.join(root, "work.recordly") },
+			{ preserveMissing: true, projectPath: path.join(root, "work.jshow") },
 		),
 	).toEqual({ sourcePaths: [videoPath], sourcePathsComplete: false });
 });

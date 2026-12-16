@@ -1,8 +1,6 @@
 import { Separator } from "@heroui/react";
 import { type FormEvent, type RefObject, useId, useLayoutEffect, useRef } from "react";
 import { useFocusRing } from "react-aria";
-import { UpgradeButton } from "@/components/billing/UpgradeButton";
-import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 import { Button } from "@/components/ui/button";
 import { House, ArrowCounterClockwise as Undo2 } from "@/components/ui/icons";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
@@ -15,11 +13,9 @@ import type { useExportStatusViewModel } from "../export/useExportStatusViewMode
 import type { useProjectState } from "../state/useProjectState";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { AppFrameHeader } from "./AppFrameHeader";
-import { AppUpdateButton } from "./AppUpdateButton";
 import { EditorExportMenu } from "./EditorExportMenu";
 
 type Props = {
-	projectRevision?: string;
 	t: ReturnType<typeof useI18n>["t"];
 	headerLeftControlsPaddingClass: string;
 	project: ReturnType<typeof useProjectState>;
@@ -50,12 +46,6 @@ type Props = {
 	handleRetrySaveExport: () => void;
 	handleStartExportFromDropdown: () => void;
 	revealExportedFile: () => void;
-	prepareExportForShare: () => Promise<string | undefined>;
-	onRequestShareSignIn: () => void;
-	onRequestFeedbackSignIn: () => void;
-	shareRequestNonce: number;
-	authToken?: string;
-	accountId?: string;
 };
 
 export function EditorHeader(props: Props) {
@@ -199,12 +189,6 @@ export function EditorHeader(props: Props) {
 
 			<div className="editor-header-end sliding-highlight-group flex min-w-0 items-center justify-self-end gap-3">
 				<SlidingHighlight items=".button--ghost" />
-				<UpgradeButton
-					label={uiText("billing.upgradeButtonLabel", "Upgrade")}
-					variant="secondary"
-					size="sm"
-					className="h-9 gap-1.5"
-				/>
 				<div className="flex items-center gap-1">
 					<Button
 						type="button"
@@ -230,12 +214,8 @@ export function EditorHeader(props: Props) {
 					</Button>
 				</div>
 				<Separator orientation="vertical" className="h-5 shrink-0 self-center" />
-				<FeedbackDialog
-					showLabel={false}
-					className="h-9 w-9 min-w-9"
-					onSignIn={props.onRequestFeedbackSignIn}
-				/>
 				<EditorExportMenu
+					projectTitle={projectDisplayName}
 					t={t}
 					videoPlaybackRef={props.videoPlaybackRef}
 					exportSettings={exportSettings}
@@ -257,19 +237,8 @@ export function EditorHeader(props: Props) {
 							? undefined
 							: () => void handleOpenRecordingHud()
 					}
-					projectPath={project.currentProjectPath}
-					projectSourcePath={project.videoSourcePath}
-					openedSavedProject={project.openedSavedProject}
-					projectRevision={props.projectRevision}
-					projectTitle={projectDisplayName}
-					prepareExportForShare={props.prepareExportForShare}
-					onRequestShareSignIn={props.onRequestShareSignIn}
-					shareRequestNonce={props.shareRequestNonce}
 					exportShortcutEnabled={!project.projectBrowserOpen}
-					authToken={props.authToken}
-					accountId={props.accountId}
 				/>
-				<AppUpdateButton />
 			</div>
 		</AppFrameHeader>
 	);

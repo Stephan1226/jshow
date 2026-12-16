@@ -63,7 +63,7 @@ class FakeWindow extends EventEmitter {
 }
 vi.mock("electron", () => ({ ...electron, BrowserWindow: FakeWindow }));
 vi.mock("node:module", () => ({ createRequire: () => () => electron }));
-vi.mock("./appPaths", () => ({ USER_DATA_PATH: "/tmp/recordly-onboarding-test" }));
+vi.mock("./appPaths", () => ({ USER_DATA_PATH: "/tmp/jshow-onboarding-test" }));
 vi.mock("./desktopPresence", () => ({ registerDesktopPresenceWindow: vi.fn() }));
 vi.mock("./ipc/state", () => ({}));
 vi.mock("./ipc/register/permissionAccessory", () => ({

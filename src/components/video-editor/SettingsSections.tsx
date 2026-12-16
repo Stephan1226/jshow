@@ -17,7 +17,6 @@ import {
 	GearSix,
 	Keyboard,
 	Palette,
-	UserCircle,
 	VideoCamera,
 } from "@/components/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,7 +27,6 @@ export type SettingsSection =
 	| "appearance"
 	| "general"
 	| "shortcuts"
-	| "account"
 	| "permissions"
 	| "motion"
 	| "recording"
@@ -39,7 +37,6 @@ const categoryIcons = {
 	appearance: Palette,
 	general: GearSix,
 	shortcuts: Keyboard,
-	account: UserCircle,
 	permissions: BoundingBox,
 	motion: Gauge,
 	recording: VideoCamera,
@@ -72,7 +69,6 @@ export function SettingsSections({
 		appearance: t("settings.appPreferences.appearance", "Appearance"),
 		general: t("settings.categories.general", "General"),
 		shortcuts: t("settings.categories.shortcuts", "Shortcuts"),
-		account: t("settings.categories.account", "Account"),
 		permissions: t("settings.categories.permissions", "Permissions"),
 		motion: t("settings.categories.motion", "Motion"),
 		recording: t("settings.categories.recording", "Recording"),

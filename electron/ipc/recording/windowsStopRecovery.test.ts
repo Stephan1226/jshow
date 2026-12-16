@@ -52,7 +52,7 @@ describe("Windows stop failure preserves closed-output recovery", () => {
 	let video: Buffer;
 	let proc: CaptureProcess;
 	beforeAll(async () => {
-		const fixtureDir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-stop-fixture-"));
+		const fixtureDir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-stop-fixture-"));
 		try {
 			const fixturePath = path.join(fixtureDir, "fixture.mp4");
 			execFileSync(ffmpeg!, [
@@ -76,7 +76,7 @@ describe("Windows stop failure preserves closed-output recovery", () => {
 		}
 	});
 	beforeEach(async () => {
-		directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-stop-recovery-"));
+		directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-stop-recovery-"));
 		temporary = path.join(directory, "temporary.mp4");
 		destination = path.join(directory, "recording.mp4");
 		await fs.writeFile(temporary, video);

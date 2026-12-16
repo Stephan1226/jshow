@@ -11,7 +11,7 @@ test("unknown or empty shared content never displaces local projects, including 
 			projects: [],
 			entries: [
 				{
-					path: "/projects/demo.recordly",
+					path: "/projects/demo.jshow",
 					name: "Stable demo",
 					updatedAt: 1759000000000,
 					thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,
@@ -62,7 +62,7 @@ for (const empty of [false, true]) {
 						? []
 						: [
 								{
-									path: "/projects/demo.recordly",
+									path: "/projects/demo.jshow",
 									name: "Stable demo",
 									updatedAt: 1759000000000,
 									thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,

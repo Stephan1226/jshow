@@ -85,11 +85,11 @@ test("storage locations stay in their info tooltips", async ({ page }) => {
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getRecordingsDirectory = async () => ({
 			success: true,
-			path: "/Users/creator/Documents/Recordly/Recordings",
+			path: "/Users/creator/Documents/jshow/Recordings",
 		});
 		window.electronAPI.getProjectsDirectory = async () => ({
 			success: true,
-			path: "/Users/creator/Documents/Recordly/Projects",
+			path: "/Users/creator/Documents/jshow/Projects",
 		});
 	});
 	await page.goto("/?windowType=editor");
@@ -99,8 +99,8 @@ test("storage locations stay in their info tooltips", async ({ page }) => {
 		has: page.getByText("Recordings folder", { exact: true }),
 	});
 	for (const [label, path] of [
-		["Recordings folder", "/Users/creator/Documents/Recordly/Recordings"],
-		["Projects folder", "/Users/creator/Documents/Recordly/Projects"],
+		["Recordings folder", "/Users/creator/Documents/jshow/Recordings"],
+		["Projects folder", "/Users/creator/Documents/jshow/Projects"],
 	]) {
 		const row = storage.locator(".settings-item").filter({
 			has: page.getByText(label, { exact: true }),
@@ -210,7 +210,7 @@ for (const { width, height, theme, signedIn } of [
 		await page.setViewportSize({ width, height });
 		await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
 		await installDesktopBridge(page, undefined, { signedIn });
-		await page.addInitScript((value) => localStorage.setItem("recordly.theme", value), theme);
+		await page.addInitScript((value) => localStorage.setItem("jshow.theme", value), theme);
 		await page.goto("/?windowType=editor");
 		await page.getByRole("button", { name: "Home", exact: true }).click();
 		const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
@@ -250,7 +250,7 @@ test("Japanese library keeps a single Upgrade action and localizes feedback cons
 	await page.setViewportSize({ width: 1000, height: 600 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await installDesktopBridge(page);
-	await page.addInitScript(() => localStorage.setItem("recordly.locale", "ja"));
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ja"));
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "ホーム", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "プロジェクト一覧", exact: true });

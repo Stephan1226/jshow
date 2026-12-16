@@ -67,12 +67,3 @@ export function resolveExportStartSettings({
 				: undefined,
 	};
 }
-
-export function resolveShareExportSettings(settings: ExportSettings): ExportSettings {
-	return {
-		...settings,
-		format: "mp4",
-		includeCaptionSidecar: false,
-		gifConfig: undefined,
-	};
-}

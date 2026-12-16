@@ -1,7 +1,7 @@
 {
 	"app": {
-		"name": "Recordly",
-		"editorTitle": "Recordly Editor",
+		"name": "jshow",
+		"editorTitle": "jshow Editor",
 		"subtitle": "Screen recording and editing",
 		"language": "Language",
 		"manageRecordings": "Open recordings folder"
@@ -38,7 +38,7 @@
 		"send": "Send feedback",
 		"allowReply": "Reply to my feedback (shares email)",
 		"sentTitle": "Support request sent",
-		"sentDescription": "Your ticket has been logged for Recordly.",
+		"sentDescription": "Your ticket has been logged for jshow.",
 		"replyConfirmation": "I’ll reach out from {{senderEmail}}.",
 		"replyUnavailable": "Your email couldn't be shared.",
 		"signInRequired": "Sign in to send feedback.",
@@ -79,20 +79,6 @@
 		"previous": "Previous announcement",
 		"show": "Show announcement",
 		"next": "Next announcement"
-	},
-	"updates": {
-		"download": "Download update",
-		"updateAndRestart": "Update and restart",
-		"preparing": "Preparing update…",
-		"actionFailed": "Could not update. Try again.",
-		"notification": "App update",
-		"backgroundProgress": "Downloading Recordly {{version}} in the background · {{progress}}",
-		"ready": "Recordly {{version}} is ready to install.",
-		"failed": "The update could not finish. You can try again.",
-		"available": "Recordly {{version}} is available.",
-		"saveFirst": "Save your work, then restart when you’re ready.",
-		"later": "Later",
-		"downloadingButton": "Downloading · {{progress}}"
 	},
 	"width": "Width",
 	"height": "Height",

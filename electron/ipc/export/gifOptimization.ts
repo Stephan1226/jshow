@@ -211,7 +211,7 @@ export async function compressGifBuffer(
 	let best = input;
 	try {
 		checkAborted();
-		tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-gif-"));
+		tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-gif-"));
 		checkAborted();
 		const inputPath = path.join(tempDirectory, "input.gif");
 		const outputPath = path.join(tempDirectory, "optimized.gif");

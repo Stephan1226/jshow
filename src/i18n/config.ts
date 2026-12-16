@@ -25,7 +25,6 @@ export const I18N_NAMESPACES = [
 	"dialogs",
 	"shortcuts",
 	"onboarding",
-	"billing",
 	"ui",
 	"capture",
 	"editing",

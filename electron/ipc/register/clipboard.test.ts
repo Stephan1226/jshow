@@ -41,10 +41,10 @@ describe("desktop clipboard writes", () => {
 		expect(
 			write(
 				{ senderFrame: frame, sender: { mainFrame: frame } },
-				"https://recordly.test/v/a",
+				"https://jshow.test/v/a",
 			),
 		).toEqual({ success: true });
-		expect(mocks.writeText).toHaveBeenCalledWith("https://recordly.test/v/a");
+		expect(mocks.writeText).toHaveBeenCalledWith("https://jshow.test/v/a");
 	});
 	it.each([
 		"https://untrusted.test/",

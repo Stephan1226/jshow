@@ -50,7 +50,7 @@ export function OnboardingPermissions({
 	const canSimulate = import.meta.env.DEV && preview;
 	useEffect(() => {
 		if (!preview && persistRequest)
-			saveAppSetting("recordly.onboarding.permissionsRequested", true);
+			saveAppSetting("jshow.onboarding.permissionsRequested", true);
 	}, [preview, persistRequest]);
 	// Preview resets only the displayed state; macOS remains the source of actual grants.
 	const granted = {

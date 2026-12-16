@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MAC_BUILD_ID = "recordly-ffmpeg-8.1.2-x264-31e19f9-v1";
+export const MAC_BUILD_ID = "jshow-ffmpeg-8.1.2-x264-31e19f9-v1";
 export const MAC_SOURCE_ARCHIVES = Object.freeze([
 	{
 		name: "ffmpeg-8.1.2.tar.xz",
@@ -94,13 +94,13 @@ export async function buildMacFfmpeg({ root, arch, destination }) {
 		os.homedir(),
 		"Library",
 		"Caches",
-		"Recordly",
+		"jshow",
 		"ffmpeg-source",
 		MAC_BUILD_ID,
 	);
 	await fs.mkdir(cache, { recursive: true });
 	// Build configuration is embedded in FFmpeg. Avoid embedding the user's home path.
-	const work = await fs.mkdtemp(path.join("/tmp", `recordly-ffmpeg-${arch}-`));
+	const work = await fs.mkdtemp(path.join("/tmp", `jshow-ffmpeg-${arch}-`));
 	const prefix = path.join(work, "prefix");
 	const evidence = path.join(work, "evidence");
 	await fs.mkdir(evidence);
@@ -114,6 +114,7 @@ export async function buildMacFfmpeg({ root, arch, destination }) {
 		// FFmpeg's config.log dumps its environment. Do not pass credentials,
 		// agent session identifiers, or personal shell settings into its build.
 		PATH: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+		...(process.env.DEVELOPER_DIR ? { DEVELOPER_DIR: process.env.DEVELOPER_DIR } : {}),
 		HOME: work,
 		TMPDIR: work,
 		LANG: "C",
@@ -146,7 +147,6 @@ export async function buildMacFfmpeg({ root, arch, destination }) {
 	const x264Args = [
 		`--prefix=${prefix}`,
 		"--enable-static",
-		"--disable-shared",
 		"--disable-cli",
 		"--enable-pic",
 		`--host=${arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`,
@@ -289,7 +289,7 @@ export async function buildMacFfmpeg({ root, arch, destination }) {
 	);
 	await fs.writeFile(
 		`${destination}.README`,
-		`Recordly FFmpeg 8.1.2 (${arch})\n${MAC_BUILD_ID}\nGPL version 3 or later; NO WARRANTY.\nBuilt with x264; no nonfree components.\nComplete corresponding sources and build instructions: ${path.basename(destination)}.sources/\nDistributors must publish that complete source directory alongside downloads.\n`,
+		`jshow FFmpeg 8.1.2 (${arch})\n${MAC_BUILD_ID}\nGPL version 3 or later; NO WARRANTY.\nBuilt with x264; no nonfree components.\nComplete corresponding sources and build instructions: ${path.basename(destination)}.sources/\nDistributors must publish that complete source directory alongside downloads.\n`,
 	);
 	// This destination belongs to this builder; preserve other cached builds.
 	await fs.rm(`${destination}.sources`, { recursive: true, force: true });

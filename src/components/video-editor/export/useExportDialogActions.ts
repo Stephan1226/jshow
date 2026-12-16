@@ -1,12 +1,11 @@
 import { type RefObject, useCallback } from "react";
-import { useExportUpgradePrompt } from "@/components/billing/upgradePrompts";
 import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
 import type { ExportFormat, ExportSettings } from "@/lib/exporter";
 import { beginAppOperation } from "@/lib/feedback/diagnostics";
 import { createExportDiagnostics } from "@/lib/feedback/exportDiagnostics";
 import type { LibraryExportIdentity } from "../dashboard/libraryExportHistory";
-import { resolveExportStartSettings, resolveShareExportSettings } from "../exportStartSettings";
+import { resolveExportStartSettings } from "../exportStartSettings";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { showCaptionSidecarWarning } from "./exportRunnerSupport";
 import type { useExportSession } from "./useExportSession";
@@ -21,10 +20,7 @@ type UseExportDialogActionsInput = {
 	hasCaptionsForSidecar: boolean;
 	settings: ExportSettingsState;
 	session: ExportSession;
-	handleExport: (
-		settings: ExportSettings,
-		options?: { destination?: "download" | "share" },
-	) => Promise<string | undefined>;
+	handleExport: (settings: ExportSettings) => Promise<string | undefined>;
 	recordSuccessfulExport: (identity?: LibraryExportIdentity) => void;
 };
 
@@ -37,7 +33,6 @@ export function useExportDialogActions({
 	handleExport,
 	recordSuccessfulExport,
 }: UseExportDialogActionsInput) {
-	const { scheduleExportUpgradePrompt, cancelExportUpgradePrompt } = useExportUpgradePrompt();
 	const handleOpenExportDropdown = useCallback(() => {
 		if (!videoPath) {
 			toast.error(translate("notifications.noVideo", "No video loaded"));
@@ -66,14 +61,11 @@ export function useExportDialogActions({
 	}, [videoPath, session]);
 
 	const resolveCurrentSettings = useCallback(
-		(
-			exportFormat: ExportFormat = settings.exportFormat,
-			destination: "download" | "share" = "download",
-		) => {
+		(exportFormat: ExportFormat = settings.exportFormat) => {
 			const blocked = (stage: string, message: string) => {
 				const diagnostics = createExportDiagnostics(
 					{ format: exportFormat },
-					destination,
+					"download",
 					beginAppOperation("export.run"),
 				);
 				diagnostics.block(stage);
@@ -125,20 +117,11 @@ export function useExportDialogActions({
 		if (!resolvedSettings) return;
 		session.setExportError(null);
 		session.setExportedFilePath(undefined);
-		scheduleExportUpgradePrompt();
-		void handleExport(resolvedSettings, { destination: "download" });
-	}, [resolveCurrentSettings, session, scheduleExportUpgradePrompt, handleExport]);
-
-	const prepareExportForShare = useCallback(async () => {
-		const resolvedSettings = resolveCurrentSettings("mp4", "share");
-		if (!resolvedSettings) return undefined;
-		session.setExportError(null);
-		return handleExport(resolveShareExportSettings(resolvedSettings), { destination: "share" });
+		void handleExport(resolvedSettings);
 	}, [resolveCurrentSettings, session, handleExport]);
 
 	const handleCancelExport = useCallback(() => {
 		if (!session.isExporting) return;
-		cancelExportUpgradePrompt();
 		session.cancelledExportRunIdRef.current = session.exportRunIdRef.current;
 		session.exportRunIdRef.current += 1;
 		session.exporterRef.current?.cancel();
@@ -150,7 +133,7 @@ export function useExportDialogActions({
 		session.setExportProgress(null);
 		session.setExportError(null);
 		session.setExportedFilePath(undefined);
-	}, [session, cancelExportUpgradePrompt]);
+	}, [session]);
 
 	const handleExportDropdownClose = useCallback(() => {
 		session.clearPendingExportSave();
@@ -264,7 +247,6 @@ export function useExportDialogActions({
 	return {
 		handleOpenExportDropdown,
 		handleStartExportFromDropdown,
-		prepareExportForShare,
 		handleCancelExport,
 		handleExportDropdownClose,
 		handleRetrySaveExport,

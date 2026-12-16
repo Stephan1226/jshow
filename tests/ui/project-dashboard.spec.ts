@@ -32,11 +32,7 @@ test.beforeEach(async ({ page }) => {
 	});
 });
 async function openDashboardSettings(page: Page, home: Locator) {
-	await home.getByRole("button", { name: "Recordly account", exact: true }).click();
-	await page
-		.getByRole("dialog", { name: "Account menu", exact: true })
-		.getByRole("button", { name: "Settings", exact: true })
-		.click();
+	await home.getByRole("button", {name: "Settings", exact: true}).click();
 	await expect(page.getByRole("dialog", { name: "Account menu", exact: true })).not.toBeVisible();
 }
 async function waitForInitialProject(page: Page) {
@@ -101,7 +97,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 	await installDesktopBridgeOverrides(page, () => {
 		let entries = [
 			{
-				path: "/projects/launch.recordly",
+				path: "/projects/launch.jshow",
 				name: "Launch video",
 				updatedAt: 1758000000000,
 				thumbnailPath: null,
@@ -109,7 +105,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 				isInProjectsDirectory: true,
 			},
 			{
-				path: "/projects/demo.recordly",
+				path: "/projects/demo.jshow",
 				name: "App walkthrough",
 				updatedAt: 1759000000000,
 				thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,
@@ -117,7 +113,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 				isInProjectsDirectory: true,
 			},
 			{
-				path: "/projects/tutorial.recordly",
+				path: "/projects/tutorial.jshow",
 				name: "Getting started",
 				updatedAt: 1757000000000,
 				thumbnailPath: null,
@@ -160,7 +156,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 	await expect(page.getByRole("dialog", { name: "Project details" })).toHaveCount(0);
 	await expect(page.locator("html")).toHaveAttribute(
 		"data-opened-project",
-		"/projects/demo.recordly",
+		"/projects/demo.jshow",
 	);
 	await expect(home).toBeVisible();
 	await home.getByRole("button", { name: "New folder", exact: true }).click();
@@ -276,7 +272,7 @@ test("autosave creates one untitled project, stays idle without edits, and refre
 			projects: [],
 			entries: [
 				{
-					path: "/projects/preview.recordly",
+					path: "/projects/preview.jshow",
 					name: "Generated preview",
 					updatedAt: 1,
 					thumbnailPath: document.documentElement.dataset.savedThumbnail ?? null,
@@ -328,7 +324,7 @@ test("deletion refreshes the grid and keeps unselected projects", async ({ page 
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		let entries = ["Keep", "Delete"].map((name) => ({
-			path: `/projects/${name}.recordly`,
+			path: `/projects/${name}.jshow`,
 			name,
 			updatedAt: Date.now(),
 			thumbnailPath: null,
@@ -370,7 +366,7 @@ test("cards rename inline, preserve folder chips and use existing share links", 
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		let entry = {
-			path: "/projects/demo.recordly",
+			path: "/projects/demo.jshow",
 			name: "Demo",
 			updatedAt: Date.now(),
 			thumbnailPath: null,
@@ -378,11 +374,11 @@ test("cards rename inline, preserve folder chips and use existing share links", 
 			isInProjectsDirectory: true,
 		};
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([{ id: "folder", name: "Work", color: "#123abc", paths: [entry.path] }]),
 		);
 		localStorage.setItem(
-			"recordly.project-share-links.v1",
+			"jshow.project-share-links.v1",
 			JSON.stringify({
 				[entry.path]: {
 					url: "https://example.com/shared/demo",
@@ -392,7 +388,7 @@ test("cards rename inline, preserve folder chips and use existing share links", 
 		);
 		window.electronAPI.listProjectFiles = async () => ({ success: true, entries: [entry] });
 		window.electronAPI.renameLibraryProject = async (_path, name) => {
-			entry = { ...entry, path: `/projects/${name}.recordly`, name };
+			entry = { ...entry, path: `/projects/${name}.jshow`, name };
 			return { success: true, path: entry.path };
 		};
 		window.electronAPI.openExternalUrl = async (url) => {
@@ -436,9 +432,9 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([
-				{ id: "one", name: "Work", color: "#123abc", paths: ["/old.recordly"] },
+				{ id: "one", name: "Work", color: "#123abc", paths: ["/old.jshow"] },
 				{ id: "two", name: "Personal", color: "#123abc", paths: [] },
 			]),
 		);
@@ -446,7 +442,7 @@ test("dashboard supports creation sort, independent folders, shared settings and
 			success: true,
 			entries: [
 				{
-					path: "/old.recordly",
+					path: "/old.jshow",
 					name: "Old",
 					updatedAt: 300,
 					createdAt: 100,
@@ -455,7 +451,7 @@ test("dashboard supports creation sort, independent folders, shared settings and
 					isInProjectsDirectory: true,
 				},
 				{
-					path: "/new.recordly",
+					path: "/new.jshow",
 					name: "Newer",
 					updatedAt: 200,
 					createdAt: 200,
@@ -493,9 +489,9 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await expect(home.getByRole("button", { name: "Remove Old from Personal" })).toBeVisible();
 	await expect(home.locator('[aria-label="1 more folders: Personal"]')).toHaveCount(0);
 	const membership = await page.evaluate(() =>
-		window.electronAPI.getAppSetting("recordly.project-folders.v1"),
+		window.electronAPI.getAppSetting("jshow.project-folders.v1"),
 	);
-	expect(membership).toMatchObject([{ paths: ["/old.recordly"] }, { paths: ["/old.recordly"] }]);
+	expect(membership).toMatchObject([{ paths: ["/old.jshow"] }, { paths: ["/old.jshow"] }]);
 	// Local cards intentionally show project captions without account avatars.
 	await expect(
 		home.getByRole("list", { name: "Your projects" }).locator('[aria-label="Test User"]'),
@@ -561,7 +557,7 @@ test("account menu opens the raw folder without a sidebar shortcut", async ({ pa
 	await expect(
 		sidebar.getByRole("button", { name: "Original recordings", exact: true }),
 	).toHaveCount(0);
-	await home.getByRole("button", { name: "Recordly account", exact: true }).click();
+	await home.getByRole("button", { name: "jshow account", exact: true }).click();
 	const menu = page.getByRole("dialog", { name: "Account menu", exact: true });
 	await expect(menu.getByRole("button", { name: "Open raw folder", exact: true })).toBeVisible();
 	await menu.screenshot({
@@ -583,7 +579,7 @@ test("project hover plays a muted five-second preview and stops on exit", async 
 			projects: [],
 			entries: [
 				{
-					path: "/projects/hover.recordly",
+					path: "/projects/hover.jshow",
 					name: "Hover preview",
 					updatedAt: 1,
 					thumbnailPath: null,
@@ -667,7 +663,7 @@ test("Home opens normally without a current recording", async ({ page }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getCurrentVideoPath = async () => ({ success: false });
-		localStorage.setItem("recordly.open-dashboard", String(Date.now()));
+		localStorage.setItem("jshow.open-dashboard", String(Date.now()));
 	});
 	await page.goto("/?windowType=editor");
 	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
@@ -682,7 +678,7 @@ test("folder actions stay inside narrow project cards without clipping", async (
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		const entries = Array.from({ length: 4 }, (_, index) => ({
-			path: `/projects/card-${index}.recordly`,
+			path: `/projects/card-${index}.jshow`,
 			name: `Project ${index + 1}`,
 			updatedAt: 1,
 			thumbnailPath: null,
@@ -690,7 +686,7 @@ test("folder actions stay inside narrow project cards without clipping", async (
 			isInProjectsDirectory: true,
 		}));
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([
 				{
 					id: "one",
@@ -853,9 +849,9 @@ for (const stale of [false, true]) {
 			({ stale }) => {
 				const updatedAt = Date.now();
 				localStorage.setItem(
-					"recordly.project-share-links.v1",
+					"jshow.project-share-links.v1",
 					JSON.stringify({
-						"/projects/shared.recordly": {
+						"/projects/shared.jshow": {
 							url: "https://example.test/s/existing",
 							revision: "saved",
 							sharedAt: updatedAt + (stale ? -1000 : 1000),
@@ -867,7 +863,7 @@ for (const stale of [false, true]) {
 					projects: [],
 					entries: [
 						{
-							path: "/projects/shared.recordly",
+							path: "/projects/shared.jshow",
 							name: "Shared demo",
 							updatedAt,
 							thumbnailPath: null,
@@ -929,7 +925,7 @@ test("projects use four columns on wide windows and adapt below 1440px", async (
 			success: true,
 			projects: [],
 			entries: Array.from({ length: 8 }, (_, i) => ({
-				path: `/projects/grid-${i}.recordly`,
+				path: `/projects/grid-${i}.jshow`,
 				name: `Grid project ${i}`,
 				updatedAt: 1758000000000 + i,
 				thumbnailPath: null,

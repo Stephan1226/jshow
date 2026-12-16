@@ -1,11 +1,8 @@
 import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
-import { exportCloudVideo } from "@/lib/exporter/cloudVideoExporter";
 import { getMp4ExportBitrate } from "@/lib/exporter/exportBitrate";
 import { exportMp4WithRecovery } from "@/lib/exporter/modernExportRecovery";
 import { DEFAULT_MP4_CODEC } from "@/lib/exporter/mp4Support";
-import { getCloudShareBitrate } from "../cloud/shareBitrate";
-import { getShareResolution } from "../cloud/shareResolution";
 import { resolveMp4ExportRouting } from "../mp4ExportRouting";
 import { resolveMp4ExportSettings } from "../mp4ExportSettings";
 import { buildExportRenderOptions } from "./buildExportRenderOptions";
@@ -14,21 +11,14 @@ import { getExportFileName } from "./exportFileName";
 import {
 	type PendingExportSave,
 	saveExportBlob,
-	streamExportBlobToTempFile,
 	writeSmokeExportReport,
 } from "./exportPersistence";
 import { prepareExportRouteMemory } from "./exportRouteMemory";
-import {
-	showCaptionSidecarWarning,
-	showExportErrorToast,
-	trackOmittedExportLayers,
-} from "./exportRunnerSupport";
+import { showCaptionSidecarWarning, trackOmittedExportLayers } from "./exportRunnerSupport";
 export async function runMp4Export(context: ExportBranchContext): Promise<ExportBranchOutcome> {
 	const {
 		input,
 		settings,
-		options,
-		billingRef,
 		exportWasCancelled,
 		diagnostics,
 		previewWidth,
@@ -106,44 +96,30 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 		experimentalNvidiaCudaExport,
 		nvidiaCudaExportAvailable,
 	});
-	const sharing = options?.destination === "share";
-	const plan = billingRef.current;
 	diagnostics.stage("validate-output-dimensions");
 	const supportedSourceDimensions = await ensureSupportedMp4SourceDimensions(
 		selectedMp4FrameRate,
-		sharing ? "source" : quality,
-		sharing
-			? getShareResolution(plan?.loading ? undefined : plan?.status?.billing.plan)
-			: undefined,
-		sharing
-			? { pipelineModel: "modern", backendPreference: "breeze" }
-			: { pipelineModel, backendPreference },
+		quality,
+		{ pipelineModel, backendPreference },
 	);
 	if (exportWasCancelled()) return { exit: true };
 	const { width: exportWidth, height: exportHeight } = supportedSourceDimensions;
-	const bitrate = sharing
-		? getCloudShareBitrate({
-				width: exportWidth,
-				height: exportHeight,
-				frameRate: selectedMp4FrameRate,
-			})
-		: getMp4ExportBitrate({
-				width: exportWidth,
-				height: exportHeight,
-				frameRate: selectedMp4FrameRate,
-				quality,
-				encodingMode,
-				useModernNativeStaticLayout: useExperimentalNativeExport,
-			});
+	const bitrate = getMp4ExportBitrate({
+		width: exportWidth,
+		height: exportHeight,
+		frameRate: selectedMp4FrameRate,
+		quality,
+		encodingMode,
+		useModernNativeStaticLayout: useExperimentalNativeExport,
+	});
 	diagnostics.record("configured", {
 		width: exportWidth,
 		height: exportHeight,
 		frameRate: selectedMp4FrameRate,
-		quality: sharing ? "source" : quality,
-		encodingMode: sharing ? "balanced" : encodingMode,
-		pipelineModel: sharing ? "modern" : pipelineModel,
-		backendPreference: sharing ? "breeze" : backendPreference,
-		...(sharing ? { deliveryProfile: "cloud", rateControl: "variable" } : {}),
+		quality,
+		encodingMode,
+		pipelineModel,
+		backendPreference,
 		bitrate,
 	});
 	const sourceAudioTrackSettingsForExport = timeline.defaultSourceAudioTrackSettings;
@@ -185,7 +161,7 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 					toast.warning(
 						translate(
 							"editor.exportStatus.nvidiaCudaFallback",
-							"NVIDIA CUDA export failed. Recordly is trying another export path.",
+							"NVIDIA CUDA export failed. jshow is trying another export path.",
 						),
 					);
 				}
@@ -205,14 +181,14 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 	// Start where this device last needed to be, instead of rediscovering each fallback.
 	const routeMemory = prepareExportRouteMemory({
 		config: { ...exporterConfig, backendPreference },
-		delivery: sharing ? "cloud" : "download",
+		delivery: "download",
 		record: diagnostics.record,
-		enabled: !smokeExportConfig.enabled && (sharing || pipelineModel === "modern"),
+		enabled: !smokeExportConfig.enabled && pipelineModel === "modern",
 	});
 	routeMemory.startBackgroundProbe();
 	let exportRun: Awaited<ReturnType<typeof exportMp4WithRecovery>> | undefined;
 	try {
-		exportRun = await (sharing ? exportCloudVideo : exportMp4WithRecovery)({
+		exportRun = await exportMp4WithRecovery({
 			pipelineModel,
 			initialRoute: routeMemory.initialRoute,
 			config: routeMemory.config,
@@ -272,20 +248,6 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 
 	if (result.success && (result.blob || result.tempFilePath)) {
 		const fileName = getExportFileName(input.projectName, "mp4");
-		if (options?.destination === "share") {
-			diagnostics.stage("prepare-share-file");
-			if (result.tempFilePath) return { exit: true, path: result.tempFilePath };
-			if (result.blob) {
-				const tempPath = await streamExportBlobToTempFile(result.blob, "mp4", diagnostics);
-				if (tempPath) return { exit: true, path: tempPath };
-			}
-			throw new Error(
-				translate(
-					"notifications.prepareVideoFailed",
-					"Could not prepare the video for sharing.",
-				),
-			);
-		}
 		const sidecarForThisExport = settings.includeCaptionSidecar
 			? captionSidecarPayload
 			: undefined;
@@ -478,12 +440,6 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 			translate("notifications.exportFailed", "Export failed") +
 				(result.error ? `: ${result.error}` : ""),
 		);
-		if (sharing) {
-			showExportErrorToast(
-				translate("notifications.exportFailed", "Export failed") +
-					(result.error ? `: ${result.error}` : ""),
-			);
-		}
 		if (smokeExportConfig.enabled) {
 			window.close();
 			return { exit: true };

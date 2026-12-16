@@ -6,7 +6,7 @@ test("opening an older project preserves webcam defaults while subsequent edits 
 }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
-		const key = "recordly.editor.preferences.v2";
+		const key = "jshow.editor.preferences.v2";
 		if (!localStorage.getItem(key)) {
 			localStorage.setItem(key, JSON.stringify({ webcam: { shadow: 0.2, roundness: 100 } }));
 		}
@@ -24,7 +24,7 @@ test("opening an older project preserves webcam defaults while subsequent edits 
 			new URLSearchParams(location.search).has("older")
 				? {
 						success: true,
-						path: "/projects/older.recordly",
+						path: "/projects/older.jshow",
 						project: {
 							version: 2,
 							videoPath,
@@ -48,7 +48,7 @@ test("opening an older project preserves webcam defaults while subsequent edits 
 	});
 	const storedShadow = () =>
 		page.evaluate(
-			() => JSON.parse(localStorage.getItem("recordly.editor.preferences.v2")!).webcam.shadow,
+			() => JSON.parse(localStorage.getItem("jshow.editor.preferences.v2")!).webcam.shadow,
 		);
 	await page.goto("/?windowType=editor&older=1");
 	await page.getByRole("radio", { name: "Webcam", exact: true }).click();
@@ -65,7 +65,7 @@ test("opening an older project preserves webcam defaults while subsequent edits 
 		.poll(() =>
 			page.evaluate(
 				() =>
-					JSON.parse(localStorage.getItem("recordly.editor.preferences.v2")!).webcam
+					JSON.parse(localStorage.getItem("jshow.editor.preferences.v2")!).webcam
 						.width,
 			),
 		)
@@ -74,7 +74,7 @@ test("opening an older project preserves webcam defaults while subsequent edits 
 	expect(
 		await page.evaluate(
 			() =>
-				JSON.parse(localStorage.getItem("recordly.editor.preferences.v2")!).webcam
+				JSON.parse(localStorage.getItem("jshow.editor.preferences.v2")!).webcam
 					.roundness,
 		),
 	).toBe(20);
@@ -85,7 +85,7 @@ test("opening an older project preserves webcam defaults while subsequent edits 
 		.poll(() =>
 			page.evaluate(
 				() =>
-					JSON.parse(localStorage.getItem("recordly.editor.preferences.v2")!)
+					JSON.parse(localStorage.getItem("jshow.editor.preferences.v2")!)
 						.shadowIntensity,
 			),
 		)

@@ -22,7 +22,6 @@ import { DEFAULT_CURSOR_IDLE_HIDE } from "../videoPlayback/cursorIdleVisibility"
 import type { SettingsPanelProps } from "./settingsPanelProps";
 
 const defaults = {
-	accountUser: () => null,
 	hideAppearance: () => false,
 	advanced: () => false,
 	panelMode: () => "editor",

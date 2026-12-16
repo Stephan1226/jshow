@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
-import { loadAppSetting } from "@/lib/appSettings";
-import { hasSkippedOnboardingSignIn } from "@/lib/auth/onboardingSignIn";
-import { hasRecordlySession } from "@/lib/auth/recordlyAuth";
 import {
 	hasRequiredRecordingPermissions,
 	requestMissingRecordingPermissions,
 } from "@/lib/recordingPermissions";
-import { hasCompletedOnboarding } from "@/shared/onboarding";
 import {
 	type BrowserMicrophoneProfile,
 	DEFAULT_BROWSER_MICROPHONE_PROFILE,
@@ -48,15 +44,6 @@ export function useRecorderPreferences() {
 	});
 
 	const preparePermissions = useCallback(async () => {
-		if (
-			!import.meta.env.DEV &&
-			!hasCompletedOnboarding(loadAppSetting) &&
-			!hasSkippedOnboardingSignIn() &&
-			!(await hasRecordlySession().catch(() => false))
-		) {
-			await window.electronAPI.showProjectDashboard();
-			return false;
-		}
 		if (await hasRequiredRecordingPermissions()) return true;
 		// Dev has no onboarding permissions page, so ask macOS directly from the Record click.
 		if (import.meta.env.DEV) {

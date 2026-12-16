@@ -115,9 +115,9 @@ export interface EditorPreferences
 	whisperModelPath: string | null;
 }
 
-const LEGACY_EDITOR_PREFERENCES_STORAGE_KEY = "recordly.editor.preferences";
-export const EDITOR_PREFERENCES_STORAGE_KEY = "recordly.editor.preferences.v2";
-export const EDITOR_PRESETS_STORAGE_KEY = "recordly.editor.presets";
+const LEGACY_EDITOR_PREFERENCES_STORAGE_KEY = "jshow.editor.preferences";
+export const EDITOR_PREFERENCES_STORAGE_KEY = "jshow.editor.preferences.v2";
+export const EDITOR_PRESETS_STORAGE_KEY = "jshow.editor.presets";
 
 const DEFAULT_EDITOR_CONTROLS = normalizeProjectEditor({});
 

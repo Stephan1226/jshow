@@ -1,9 +1,7 @@
 import { createContext, runInContext } from "node:vm";
 import type { Page } from "@playwright/test";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "../../tests/ui/bridge";
-
-vi.mock("../../tests/ui/auth", () => ({ installSupabaseAuth: async () => undefined }));
 
 function harness() {
 	const browserWindow: Record<string, unknown> = {};
@@ -36,14 +34,14 @@ function harness() {
 it.each([
 	"defaults first",
 	"override first",
-])("lets an override wrap the native auth default when init scripts run %s", async (order) => {
+])("lets an override wrap the local preference reader when init scripts run %s", async (order) => {
 	const browser = harness();
 	await installDesktopBridge(browser.page);
 	await installDesktopBridgeOverrides(browser.page, () => {
-		const getItem = window.electronAPI.authStorageGetItem;
+		const getItem = window.electronAPI.getAppSetting;
 		const state = window as unknown as { bridgeTrace: string[] };
 		state.bridgeTrace = [];
-		window.electronAPI.authStorageGetItem = async (key) => {
+		window.electronAPI.getAppSetting = (key) => {
 			state.bridgeTrace.push(key);
 			return getItem(key);
 		};
@@ -52,8 +50,7 @@ it.each([
 	for (const script of order === "defaults first" ? [defaults, override] : [override, defaults])
 		browser.run(script);
 
-	await browser.api().authStorageSetItem("session", "saved session");
-	expect(await browser.api().authStorageGetItem("session")).toBe("saved session");
+	expect(await browser.api().getAppSetting("session")).toBeNull();
 	expect(browser.trace()).toEqual(["session"]);
 	expect(await browser.api().getPlatform()).toBe("darwin");
 });
@@ -65,11 +62,11 @@ it("applies multiple early overrides once and preserves their wrapper chain and 
 		await installDesktopBridgeOverrides(
 			browser.page,
 			(label) => {
-				const getItem = window.electronAPI.authStorageGetItem;
+				const getItem = window.electronAPI.getAppSetting;
 				const state = window as unknown as { bridgeTrace?: string[] };
 				state.bridgeTrace ??= [];
 				state.bridgeTrace.push(`installed ${label}`);
-				window.electronAPI.authStorageGetItem = async (key) => {
+				window.electronAPI.getAppSetting = (key) => {
 					state.bridgeTrace?.push(label);
 					return getItem(key);
 				};
@@ -79,7 +76,7 @@ it("applies multiple early overrides once and preserves their wrapper chain and 
 	}
 	for (const script of [...browser.scripts.slice(1), browser.scripts[0]]) browser.run(script);
 
-	expect(await browser.api().authStorageGetItem("missing")).toBeNull();
+	expect(await browser.api().getAppSetting("missing")).toBeNull();
 	expect(browser.trace()).toEqual(["installed first", "installed second", "second", "first"]);
 });
 
@@ -90,5 +87,5 @@ it("keeps partial overrides installed directly before the bridge defaults", asyn
 	browser.run(browser.scripts[0]);
 
 	expect(await browser.api().getPlatform()).toBe("win32");
-	expect(await browser.api().authStorageGetItem("missing")).toBeNull();
+	expect(await browser.api().getAppSetting("missing")).toBeNull();
 });

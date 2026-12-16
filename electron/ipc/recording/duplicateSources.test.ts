@@ -9,7 +9,7 @@ vi.mock("../utils", () => ({ getRecordingsDir: async () => state.root }));
 import { findDuplicateRecordingSources } from "./duplicateSources";
 
 beforeEach(async () => {
-	state.root = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-duplicates-"));
+	state.root = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-duplicates-"));
 });
 afterEach(async () => {
 	await fs.rm(state.root, { recursive: true, force: true });
@@ -21,7 +21,7 @@ it("compares file contents, excludes same-size different media, symlinks, empty 
 		"copy.mov": "same",
 		"other.mp4": "diff",
 		"empty.mp4": "",
-		"project.recordly": "same",
+		"project.jshow": "same",
 		"mic.wav": "audio",
 		"mic-copy.wav": "audio",
 	}))

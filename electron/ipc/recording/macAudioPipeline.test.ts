@@ -10,7 +10,7 @@ describe("macOS companion audio loading pipeline", () => {
 
 	beforeEach(async () => {
 		tempRoot = await fs.realpath(
-			await fs.mkdtemp(path.join(os.tmpdir(), "recordly-mac-audio-pipeline-")),
+			await fs.mkdtemp(path.join(os.tmpdir(), "jshow-mac-audio-pipeline-")),
 		);
 		recordingsPath = path.join(tempRoot, "UserData", "recordings");
 		await fs.mkdir(recordingsPath, { recursive: true });

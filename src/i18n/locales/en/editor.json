@@ -1,5 +1,4 @@
 {
-	"socials": "Socials",
 	"projectRecovered": "Recovered the previous saved version",
 	"aspectRatio": {
 		"native": "Native",
@@ -19,67 +18,6 @@
 		"more": "More ratios",
 		"presets": "Presets",
 		"standard": "Standard"
-	},
-	"cloud": {
-		"signInRequired": "Sign in to Recordly before creating a shared link.",
-		"prepareFailed": "Could not prepare the current edit for sharing.",
-		"uploadFailed": "Cloud upload failed.",
-		"linkCreated": "Share link created",
-		"linkCopied": "Link copied",
-		"copyFailed": "Could not copy link. Select and copy it manually.",
-		"copied": "Copied",
-		"copy": "Copy",
-		"preparing": "Preparing the current edit…",
-		"createLink": "Create link",
-		"heading": "Share to the cloud",
-		"ready": "Your video is ready to share.",
-		"openPage": "Open share page",
-		"notes": "Notes",
-		"publish": "Publish and create link",
-		"createLinkTitle": "Create a shareable link",
-		"notesPlaceholder": "Add context, instructions, or a short summary for viewers…",
-		"description": "Publish the current edit to a Recordly viewing and feedback page. No download is required.",
-		"uploading": "Uploading · {{progress}}%",
-		"uploadingVideo": "Uploading video…",
-		"googleUnavailable": "Google sign-in isn't enabled yet. Use email for now, or ask your Recordly administrator to connect Google.",
-		"xUnavailable": "X sign-in isn't enabled yet. Use email for now, or ask your Recordly administrator to connect X.",
-		"providerUnavailable": "This sign-in method isn't enabled for Recordly yet. Use email for now.",
-		"enterEmail": "Enter your email address first.",
-		"resetSent": "Password reset email sent.",
-		"accountHeading": "Your Recordly account",
-		"signInHeading": "Sign into Recordly",
-		"signInShareDescription": "Sign in to publish this video and manage its shared link.",
-		"signInDescription": "Access your recordings and shared links.",
-		"signingOut": "Signing out…",
-		"signOut": "Sign out",
-		"signingIn": "Signing in…",
-		"signIn": "Sign in",
-		"or": "or",
-		"email": "Email",
-		"password": "Password",
-		"forgotPassword": "Forgot password?",
-		"unavailable": "Cloud sign-in isn’t available in this build yet. You can still save videos to your computer.",
-		"createShareLink": "Create share link",
-		"done": "Done",
-		"addingVideo": "Adding video…",
-		"preparingFootage": "Preparing footage and audio for your timeline.",
-		"copyLink": "Copy link",
-		"shareLink": "Share link",
-		"saveLinkFailed": "Share created, but its link could not be saved locally",
-		"verifyPlanFailed": "Could not verify your billing plan.",
-		"refreshPlan": "Refresh plan",
-		"share": "Share",
-		"signInToShare": "Sign in to share",
-		"sharingUnavailable": "Cloud sharing is not available in this build yet.",
-		"recordingLimit": "You have 5 cloud recordings. Delete one from Shared before sharing another.",
-		"checkStorageFailed": "Could not check cloud storage. Try again.",
-		"storageFull": "Your cloud storage allowance is full. Delete a recording from Shared before sharing another.",
-		"videoPreview": "Published video preview",
-		"previewUnavailable": "Preview unavailable. Your share link is below.",
-		"playPreview": "Play video preview",
-		"title": "Title",
-		"checkSignIn": "Check sign-in",
-		"sessionRejected": "Your cloud session could not be verified. Sign in again to share."
 	},
 	"library": {
 		"videos": "Videos"
@@ -184,15 +122,6 @@
 		"adjustStep": "2. Adjust",
 		"adjustDesc": "Drag the edges of the red region to cover exactly what you want to cut out."
 	},
-	"feedback": {
-		"trigger": "Feedback",
-		"title": "Feedback & contact",
-		"description": "Reach out directly or open an issue if something is broken or missing.",
-		"emailLabel": "Email",
-		"xLabel": "X",
-		"reportIssue": "Report issue / send feedback",
-		"openFailed": "Failed to open link."
-	},
 	"keyboardShortcuts": {
 		"trigger": "Shortcuts",
 		"title": "Keyboard Shortcuts",
@@ -215,7 +144,7 @@
 		"discardChanges": "Discard changes",
 		"saveProject": "Save project",
 		"saveTitle": "Save Project",
-		"saveDescription": "Name this project. It will be saved in your Recordly Projects folder.",
+		"saveDescription": "Name this project. It will be saved in your jshow Projects folder.",
 		"saveNameLabel": "Project name",
 		"saving": "Saving...",
 		"renameInput": "Project name",
@@ -226,13 +155,9 @@
 		"experimentalBuilds": "Tip: Try experimental builds by turning on access in settings",
 		"cursorAppearance": "Tip: You can customise your cursor appearance"
 	},
-	"account": {
-		"title": "Account",
-		"comingSoon": "Account coming soon"
-	},
 	"nativeCaptureUnavailable": {
 		"title": "Nothing’s broken, but we won’t be able to render an animated cursor overlay.",
-		"description": "Your device does not support native capture. This could be for a variety of reasons we haven’t figured out yet. This doesn’t break Recordly, but it does make cursor smoothing impossible.",
+		"description": "Your device does not support native capture. This could be for a variety of reasons we haven’t figured out yet. This doesn’t break jshow, but it does make cursor smoothing impossible.",
 		"confirm": "Okay"
 	},
 	"exportStatus": {
@@ -250,7 +175,7 @@
 		"finishingVideo": "Finishing video…",
 		"savingVideo": "Saving video…",
 		"errorCopied": "Error copied",
-		"nvidiaCudaFallback": "NVIDIA CUDA export failed. Recordly is trying another export path.",
+		"nvidiaCudaFallback": "NVIDIA CUDA export failed. jshow is trying another export path.",
 		"webcamOmitted": "The webcam recording couldn't be read, so this export doesn't include the webcam overlay.",
 		"cursorOmitted": "The cursor images couldn't be loaded, so this export doesn't show the cursor.",
 		"cursorSubstituted": "Some cursor images couldn't be loaded, so parts of this export may show a different cursor.",
@@ -298,5 +223,9 @@
 			"saveFailed": "Could not save that preset. Check your browser storage settings and try again.",
 			"deleteFailed": "Could not delete that preset. Check your browser storage settings and try again."
 		}
+	},
+	"importing": {
+		"addingVideo": "Adding video…",
+		"preparingFootage": "Preparing footage and audio for your timeline."
 	}
 }

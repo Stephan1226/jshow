@@ -173,7 +173,7 @@ test("a selection box picks several zooms and deletes them in one undo step", as
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/zoom-selection.recordly",
+			path: "/projects/zoom-selection.jshow",
 			project: {
 				version: 2,
 				videoPath: location.origin + "/tests/ui/fixtures/filmstrip.mp4",

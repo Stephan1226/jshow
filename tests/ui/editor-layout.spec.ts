@@ -286,7 +286,7 @@ test("Home highlights follow borderless navigation, folders, and filters", async
 	await installDesktopBridge(page);
 	await page.addInitScript(() => {
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([
 				{ id: "work", name: "Work", color: "#759bd2", paths: [] },
 				{ id: "personal", name: "Personal", color: "#de85ac", paths: [] },
@@ -491,7 +491,7 @@ test("header breadcrumb fits long names, native chrome and compact windows", asy
 				).toBeLessThan(1);
 			}
 			await expect(
-				page.getByRole("button", { name: "Publish", exact: true }),
+				page.getByRole("button", { name: "Export", exact: true }),
 			).toBeInViewport();
 			await expect(page.getByRole("button", { name: "Play", exact: true })).toBeInViewport();
 		}
@@ -551,7 +551,7 @@ test("the transport highlight skips Play and Pause while keeping keyboard focus 
 test("playback controls fit and zoom the timeline in compact windows", async ({ page }) => {
 	test.setTimeout(60_000);
 	await installDesktopBridge(page);
-	await page.addInitScript(() => localStorage.setItem("recordly.theme", "dark"));
+	await page.addInitScript(() => localStorage.setItem("jshow.theme", "dark"));
 	await page.goto("/?windowType=editor");
 
 	const bar = page.locator(".editor-playback");
@@ -619,7 +619,7 @@ test("header name edits directly without a selection box and saves on blur", asy
 	await page.addInitScript(() => {
 		window.electronAPI.saveProjectFileNamed = async (_data, name) => ({
 			success: true,
-			path: `/projects/${name}.recordly`,
+			path: `/projects/${name}.jshow`,
 		});
 	});
 	await page.goto("/?windowType=editor");
@@ -691,7 +691,7 @@ test("the timeline can expand for editing and return to its default height", asy
 		});
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/tracks.recordly",
+			path: "/projects/tracks.jshow",
 			project: {
 				version: 2,
 				videoPath,

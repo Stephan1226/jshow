@@ -43,7 +43,7 @@ end run`;
 const WINDOWS_SCRIPT = `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices;
-public static class RecordlyResizeWindow {
+public static class JshowResizeWindow {
  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
@@ -58,24 +58,24 @@ public static class RecordlyResizeWindow {
  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
 }
 "@
-[RecordlyResizeWindow]::SetThreadDpiAwarenessContext([IntPtr](-4)) | Out-Null
-$h = [IntPtr][Int64]$env:RECORDLY_RESIZE_WINDOW_ID
-if (-not [RecordlyResizeWindow]::IsWindow($h)) { throw 'The selected window is no longer available.' }
-if ([RecordlyResizeWindow]::IsZoomed($h) -or [RecordlyResizeWindow]::IsIconic($h)) { throw 'Restore this window before resizing it.' }
-$dpi = [RecordlyResizeWindow]::GetDpiForWindow($h)
+[JshowResizeWindow]::SetThreadDpiAwarenessContext([IntPtr](-4)) | Out-Null
+$h = [IntPtr][Int64]$env:JSHOW_RESIZE_WINDOW_ID
+if (-not [JshowResizeWindow]::IsWindow($h)) { throw 'The selected window is no longer available.' }
+if ([JshowResizeWindow]::IsZoomed($h) -or [JshowResizeWindow]::IsIconic($h)) { throw 'Restore this window before resizing it.' }
+$dpi = [JshowResizeWindow]::GetDpiForWindow($h)
 if ($dpi -eq 0) { throw 'Unable to read the selected window display scale.' }
-$outer = New-Object RecordlyResizeWindow+RECT
-$visible = New-Object RecordlyResizeWindow+RECT
-if (-not [RecordlyResizeWindow]::GetWindowRect($h, [ref]$outer) -or -not [RecordlyResizeWindow]::GetVisibleRect($h, [ref]$visible)) { throw 'Unable to read selected window bounds.' }
+$outer = New-Object JshowResizeWindow+RECT
+$visible = New-Object JshowResizeWindow+RECT
+if (-not [JshowResizeWindow]::GetWindowRect($h, [ref]$outer) -or -not [JshowResizeWindow]::GetVisibleRect($h, [ref]$visible)) { throw 'Unable to read selected window bounds.' }
 # SetWindowPos takes outer bounds, while capture and picker use the visible DWM frame.
 $extraWidth = ($outer.Right - $outer.Left) - ($visible.Right - $visible.Left)
 $extraHeight = ($outer.Bottom - $outer.Top) - ($visible.Bottom - $visible.Top)
-$w = [int][Math]::Round([double]$env:RECORDLY_RESIZE_WIDTH * $dpi / 96) + $extraWidth
-$height = [int][Math]::Round([double]$env:RECORDLY_RESIZE_HEIGHT * $dpi / 96) + $extraHeight
-if (-not [RecordlyResizeWindow]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $w, $height, 0x0016)) { throw 'This window cannot be resized.' }
+$w = [int][Math]::Round([double]$env:JSHOW_RESIZE_WIDTH * $dpi / 96) + $extraWidth
+$height = [int][Math]::Round([double]$env:JSHOW_RESIZE_HEIGHT * $dpi / 96) + $extraHeight
+if (-not [JshowResizeWindow]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $w, $height, 0x0016)) { throw 'This window cannot be resized.' }
 Start-Sleep -Milliseconds 200
-$r = New-Object RecordlyResizeWindow+RECT
-if (-not [RecordlyResizeWindow]::GetVisibleRect($h, [ref]$r)) { throw 'Unable to read resized window bounds.' }
+$r = New-Object JshowResizeWindow+RECT
+if (-not [JshowResizeWindow]::GetVisibleRect($h, [ref]$r)) { throw 'Unable to read resized window bounds.' }
 @{ x=$r.Left; y=$r.Top; width=$r.Right-$r.Left; height=$r.Bottom-$r.Top } | ConvertTo-Json -Compress`;
 
 function checkBounds(value: unknown): WindowBounds {
@@ -160,7 +160,7 @@ export async function resizeCaptureWindow(
 			if (detail.includes("cannot be resized"))
 				throw new Error("This window cannot be resized.");
 			throw new Error(
-				"Unable to resize this window. Allow Recordly in System Settings → Privacy & Security → Accessibility, and make sure the window is not full screen.",
+				"Unable to resize this window. Allow jshow in System Settings → Privacy & Security → Accessibility, and make sure the window is not full screen.",
 			);
 		}
 	}
@@ -173,9 +173,9 @@ export async function resizeCaptureWindow(
 					...commandOptions,
 					env: {
 						...process.env,
-						RECORDLY_RESIZE_WINDOW_ID: String(windowId),
-						RECORDLY_RESIZE_WIDTH: String(size.width),
-						RECORDLY_RESIZE_HEIGHT: String(size.height),
+						JSHOW_RESIZE_WINDOW_ID: String(windowId),
+						JSHOW_RESIZE_WIDTH: String(size.width),
+						JSHOW_RESIZE_HEIGHT: String(size.height),
 					},
 				},
 			);

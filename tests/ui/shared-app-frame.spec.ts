@@ -15,7 +15,7 @@ for (const width of [1440, 800]) {
 				success: true,
 				entries: [
 					{
-						path: "/projects/Untitled Project.recordly",
+						path: "/projects/Untitled Project.jshow",
 						name: "Untitled Project",
 						updatedAt: Date.now(),
 						thumbnailPath: null,
@@ -23,7 +23,7 @@ for (const width of [1440, 800]) {
 						isInProjectsDirectory: true,
 					},
 					{
-						path: "/projects/Other.recordly",
+						path: "/projects/Other.jshow",
 						name: "Other project",
 						updatedAt: Date.now(),
 						thumbnailPath: null,
@@ -44,12 +44,12 @@ for (const width of [1440, 800]) {
 			0,
 		);
 		const editorAccount = editorHeader.getByRole("button", {
-			name: "Recordly account",
+			name: "jshow account",
 			exact: true,
 		});
 		await expect(editorAccount).toHaveCount(0);
 		await expect(
-			editorHeader.getByRole("button", { name: "Publish", exact: true }),
+			editorHeader.getByRole("button", { name: "Export", exact: true }),
 		).toBeVisible();
 		const headerBounds = await editorHeader.boundingBox();
 		await expect(page.locator(".editor-inspector")).toBeVisible();
@@ -71,7 +71,7 @@ for (const width of [1440, 800]) {
 		const homeHeader = home.locator(".app-frame-header");
 		expect(await homeHeader.boundingBox()).toEqual(headerBounds);
 		const homeAccount = homeHeader.getByRole("button", {
-			name: "Recordly account",
+			name: "jshow account",
 			exact: true,
 		});
 		await expect(homeAccount).toBeVisible();

@@ -92,7 +92,7 @@ test("localized media errors recover once even when the refreshed URL is unchang
 	page,
 }) => {
 	await installDesktopBridge(page);
-	await page.addInitScript(() => localStorage.setItem("recordly.locale", "zh-CN"));
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "zh-CN"));
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getCurrentVideoPath = async () => ({
 			success: true,
@@ -157,7 +157,7 @@ test("an outgoing preview’s delayed recovery does not replace an opened projec
 			success: true,
 			entries: [
 				{
-					path: "/projects/second.recordly",
+					path: "/projects/second.jshow",
 					name: "Second project",
 					updatedAt: Date.now(),
 					thumbnailPath: null,
@@ -304,7 +304,7 @@ test("failed project opens preserve the editor and retry the selected project", 
 			success: true,
 			entries: [
 				{
-					path: "/projects/demo.recordly",
+					path: "/projects/demo.jshow",
 					name: "Demo project",
 					updatedAt: Date.now(),
 					thumbnailPath: null,
@@ -334,7 +334,7 @@ test("failed project opens preserve the editor and retry the selected project", 
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	await home.getByRole("button", { name: "Demo project", exact: true }).click();
 	await expect(
-		page.getByText("We couldn’t open this file: demo.recordly", { exact: true }),
+		page.getByText("We couldn’t open this file: demo.jshow", { exact: true }),
 	).toBeVisible();
 	await expect(home).toBeVisible();
 	await page.keyboard.press("Escape");
@@ -347,7 +347,7 @@ test("failed project opens preserve the editor and retry the selected project", 
 	await expect(page.locator("html")).toHaveAttribute("data-open-attempts", "2");
 	await expect(home).not.toBeVisible();
 	await expect(
-		page.getByText("We couldn’t open this file: demo.recordly", { exact: true }),
+		page.getByText("We couldn’t open this file: demo.jshow", { exact: true }),
 	).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Home", exact: true })).toBeVisible();
 });

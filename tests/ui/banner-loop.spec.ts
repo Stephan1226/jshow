@@ -12,7 +12,7 @@ test("theme-matched PNG holds for 2.5 seconds, zooms, plays the full silent vide
 			for (const record of records) {
 				if (
 					!(record.target instanceof HTMLElement) ||
-					!record.target.hasAttribute("data-recordly-demo")
+					!record.target.hasAttribute("data-jshow-demo")
 				)
 					continue;
 				phases.push({ phase: record.target.dataset.bannerPhase!, time: performance.now() });
@@ -24,7 +24,7 @@ test("theme-matched PNG holds for 2.5 seconds, zooms, plays the full silent vide
 		});
 	});
 	await page.goto("/tests/ui/banner-loop.html");
-	const banner = page.locator("[data-recordly-demo]");
+	const banner = page.locator("[data-jshow-demo]");
 	const video = banner.locator("video");
 	await expect(banner).toHaveAttribute("data-banner-phase", "still");
 	await expect(banner.locator("img:visible")).toHaveAttribute("src", /banner-light\.png$/);
@@ -33,7 +33,7 @@ test("theme-matched PNG holds for 2.5 seconds, zooms, plays the full silent vide
 	await expect(video).toHaveJSProperty("loop", false);
 	await expect
 		.poll(() =>
-			banner.locator(".recordly-banner-still").evaluate((el) => {
+			banner.locator(".jshow-banner-still").evaluate((el) => {
 				return new DOMMatrixReadOnly(getComputedStyle(el).transform).a;
 			}),
 		)
@@ -77,12 +77,12 @@ test("reduced motion pauses a playing banner and keeps the matching still withou
 }) => {
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.goto("/tests/ui/banner-loop.html");
-	const banner = page.locator("[data-recordly-demo]");
+	const banner = page.locator("[data-jshow-demo]");
 	await expect(banner).toHaveAttribute("data-banner-phase", "video", { timeout: 10000 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await expect(banner).toHaveAttribute("data-banner-phase", "still");
 	await expect(banner.locator("video")).toHaveJSProperty("paused", true);
-	await expect(banner.locator(".recordly-banner-still")).toHaveCSS("animation-name", "none");
+	await expect(banner.locator(".jshow-banner-still")).toHaveCSS("animation-name", "none");
 	await page.waitForTimeout(2800);
 	await expect(banner).toHaveAttribute("data-banner-phase", "still");
 	await page.evaluate(() => document.documentElement.classList.add("dark"));
@@ -90,9 +90,9 @@ test("reduced motion pauses a playing banner and keeps the matching still withou
 });
 
 test("failed video loading retains the still", async ({ page }) => {
-	await page.route("**/auth/recordly-demo.mp4*", (route) => route.abort());
+	await page.route("**/auth/jshow-demo.mp4*", (route) => route.abort());
 	await page.goto("/tests/ui/banner-loop.html");
-	const banner = page.locator("[data-recordly-demo]");
+	const banner = page.locator("[data-jshow-demo]");
 	await expect(banner).toHaveAttribute("data-banner-phase", "still");
 	await page.waitForTimeout(2800);
 	await expect(banner).toHaveAttribute("data-banner-phase", "still");

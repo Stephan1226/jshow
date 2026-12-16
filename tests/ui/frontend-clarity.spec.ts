@@ -33,7 +33,7 @@ test("upgrade stays secondary and project titles open or select the recording", 
 			success: true,
 			entries: [
 				{
-					path: "/projects/walkthrough.recordly",
+					path: "/projects/walkthrough.jshow",
 					name: "A detailed product walkthrough with a title that needs more than one line",
 					updatedAt: Date.now(),
 					thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,
@@ -57,7 +57,7 @@ test("upgrade stays secondary and project titles open or select the recording", 
 	await expect(upgrade).toHaveClass(/button--secondary/);
 	await expect(upgrade).not.toHaveClass(/plus-badge/);
 	await expect(upgrade.getByText("40% off", { exact: true })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveClass(
+	await expect(page.getByRole("button", { name: "Export", exact: true })).toHaveClass(
 		/button--primary/,
 	);
 	await page.screenshot({
@@ -71,7 +71,7 @@ test("upgrade stays secondary and project titles open or select the recording", 
 	await expect(home.getByText("Local only", { exact: true })).toBeVisible();
 	await expect(home.getByRole("button", { name: "Shared links", exact: true })).toBeVisible();
 	await expect(home.getByRole("button", { name: "Open raw folder", exact: true })).toHaveCount(0);
-	await home.getByRole("button", { name: "Recordly account", exact: true }).click();
+	await home.getByRole("button", { name: "jshow account", exact: true }).click();
 	const menu = page.getByRole("dialog", { name: "Account menu", exact: true });
 	await expect(menu.getByRole("button", { name: "Open raw folder", exact: true })).toBeVisible();
 	await page.keyboard.press("Escape");
@@ -87,7 +87,7 @@ test("upgrade stays secondary and project titles open or select the recording", 
 	await home.getByRole("button", { name: `Open ${title}`, exact: true }).click();
 	await expect(page.locator("html")).toHaveAttribute(
 		"data-title-opened-project",
-		"/projects/walkthrough.recordly",
+		"/projects/walkthrough.jshow",
 	);
 	await expect(
 		home.getByRole("list", { name: "Your projects" }).getByLabel("Test User"),

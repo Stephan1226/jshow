@@ -1,5 +1,4 @@
 import { createRoot } from "react-dom/client";
-import { SharedRecordings } from "@/components/video-editor/cloud/SharedRecordings";
 import { DashboardFilters } from "@/components/video-editor/dashboard/DashboardFilters";
 import { useDashboardModel } from "@/components/video-editor/dashboard/useDashboardModel";
 import type { ProjectLibraryEntry } from "@/components/video-editor/ProjectBrowserDialog";
@@ -8,7 +7,7 @@ import "@/index.css";
 
 const names = ["Short voice", "Long silent", "Medium audio", "Unavailable"];
 const entries: ProjectLibraryEntry[] = names.map((name, index) => ({
-	path: `/projects/${index}.recordly`,
+	path: `/projects/${index}.jshow`,
 	name,
 	updatedAt: 100 - index,
 	createdAt: [100, 200, 400, 300][index],
@@ -61,14 +60,8 @@ const rawEntries = [
 ];
 Object.assign(window, {
 	electronAPI: {
-		// This isolated harness supplies the native auth-store contract without a session.
-		authStorageAvailable: async () => true,
-		authStorageMigrate: async () => undefined,
-		authStorageGetItem: async () => null,
-		authStorageSetItem: async () => undefined,
-		authStorageRemoveItem: async () => undefined,
 		getProjectPreview: async (path: string) => {
-			const id = Number(path.match(/(\d+)\.recordly$/)?.[1]);
+			const id = Number(path.match(/(\d+)\.jshow$/)?.[1]);
 			if (id === 3) return { success: false, error: "Offline project" };
 			return {
 				success: true,
@@ -108,35 +101,6 @@ Object.assign(window, {
 			paths: path === "/source/2.mp4" ? ["/source/2.mic.wav"] : [],
 		}),
 		listRecordings: async () => ({ success: true, value: rawEntries }),
-		cloudShareManage: async () => ({
-			success: true,
-			videos: [
-				{
-					code: "old",
-					title: "Alpha",
-					createdAt: "2026-01-01T00:00:00Z",
-					size: 5,
-					ready: false,
-					url: `${location.origin}/s/old`,
-				},
-				{
-					code: "new",
-					title: "Beta",
-					createdAt: "2026-03-01T00:00:00Z",
-					size: 5,
-					ready: false,
-					url: `${location.origin}/s/new`,
-				},
-				{
-					code: "mid",
-					title: "Gamma",
-					createdAt: "2026-02-01T00:00:00Z",
-					size: 5,
-					ready: false,
-					url: `${location.origin}/s/mid`,
-				},
-			],
-		}),
 	},
 });
 document.documentElement.dataset.probes = "0";
@@ -149,10 +113,8 @@ function Preview() {
 		onOpenProject: async () => undefined,
 		onImportFile: async () => undefined,
 		error: null,
-		onSignIn: () => undefined,
 		onDeleteProjects: async () => [],
 		onRenameProject: async () => "",
-		onShareProject: async () => undefined,
 	});
 	return (
 		<main style={{ width: 760, margin: "40px auto" }}>
@@ -178,12 +140,6 @@ function Preview() {
 }
 createRoot(document.getElementById("root")!).render(
 	<I18nProvider>
-		{location.search.includes("shared") ? (
-			<main style={{ width: 960, margin: "40px auto" }}>
-				<SharedRecordings token="test-token" endpoint={location.origin} standalone />
-			</main>
-		) : (
-			<Preview />
-		)}
+		<Preview />
 	</I18nProvider>,
 );

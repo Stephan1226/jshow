@@ -78,6 +78,13 @@ export function useTimelineAudioPeaks(
 		const run = async () => {
 			const tryGenerate = async (resource: string): Promise<AudioPeaksData> => {
 				const resolvedUrl = await resolveMediaResourceUrl(resource);
+				// A missing or unapproved sidecar has no authorized media URL.
+				// Avoid a file: fetch from the HTTP renderer and keep probing other tracks.
+				if (
+					resolvedUrl.startsWith("file:") &&
+					typeof window.electronAPI?.getLocalMediaUrl === "function"
+				)
+					throw new Error("Audio source is unavailable");
 				const versionedUrl = getVersionedAudioResourceUrl(resolvedUrl, resourceVersion);
 				return waveformGenerator.generate(versionedUrl, peakCount, resourceVersion);
 			};

@@ -14,7 +14,7 @@
 }
 
 .onboarding-layout,
-.recordly-signin-dialog {
+.jshow-signin-dialog {
 	--onboarding-banner-overlap: clamp(48px, 10vh, 96px);
 }
 
@@ -60,7 +60,7 @@
 }
 
 .onboarding-artwork,
-.recordly-signin-artwork-compact {
+.jshow-signin-artwork-compact {
 	flex-basis: clamp(112px, 30vh, 320px);
 	min-height: 64px;
 	margin-bottom: calc(-1 * var(--onboarding-banner-overlap));
@@ -110,13 +110,13 @@
 	-webkit-mask-position: center;
 }
 
-.recordly-signin-hero {
+.jshow-signin-hero {
 	display: block;
 	font-size: clamp(26px, 5.4vw, 32px);
 	line-height: 1.2;
 }
 
-.onboarding-layout[data-onboarding-carousel] .recordly-signin-hero {
+.onboarding-layout[data-onboarding-carousel] .jshow-signin-hero {
 	font-size: inherit;
 	line-height: inherit;
 }
@@ -235,7 +235,7 @@
 }
 
 .onboarding-layout[data-onboarding-stage="account"] .onboarding-body-content,
-.recordly-signin-controls {
+.jshow-signin-controls {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
@@ -245,31 +245,31 @@
 	margin-block: 0;
 }
 
-.recordly-signin-content-popup {
+.jshow-signin-content-popup {
 	position: relative;
 	gap: 16px;
 	padding: 20px 16px 16px;
 }
 
-.recordly-signin-content [data-signin-fields] {
+.jshow-signin-content [data-signin-fields] {
 	--signin-field-spacing: 12px;
 }
 
-.recordly-signin-content [data-signin-fields] > * {
+.jshow-signin-content [data-signin-fields] > * {
 	margin-block: 0;
 }
 
-.recordly-signin-content [data-signin-fields] {
+.jshow-signin-content [data-signin-fields] {
 	display: flex;
 	flex-direction: column;
 	gap: var(--signin-field-spacing);
 }
 
-.recordly-signin-content [data-signin-form] {
+.jshow-signin-content [data-signin-form] {
 	gap: var(--signin-field-spacing);
 }
 
-.recordly-signin-artwork:not(.recordly-signin-artwork-compact) {
+.jshow-signin-artwork:not(.jshow-signin-artwork-compact) {
 	flex: 1 1 144px;
 	min-height: 40px;
 }
@@ -279,12 +279,12 @@
 }
 
 @media (max-height: 650px) {
-	.recordly-signin-content-popup {
+	.jshow-signin-content-popup {
 		gap: 12px;
 		padding-block: 12px;
 	}
 
-	.recordly-signin-content [data-signin-fields] {
+	.jshow-signin-content [data-signin-fields] {
 		--signin-field-spacing: 8px;
 	}
 
@@ -293,20 +293,20 @@
 	}
 
 	.onboarding-layout[data-onboarding-stage="account"] .onboarding-body-content,
-	.recordly-signin-controls {
+	.jshow-signin-controls {
 		gap: 10px;
 	}
 }
 
 @media (min-width: 768px) {
-	.recordly-signin-dialog-wide .recordly-signin-artwork {
+	.jshow-signin-dialog-wide .jshow-signin-artwork {
 		min-height: 0;
 	}
 }
 
 @media (max-height: 500px) {
 	.onboarding-layout[data-onboarding-stage="account"] .onboarding-artwork,
-	.recordly-signin-artwork-compact {
+	.jshow-signin-artwork-compact {
 		/* Reserve room for the form and navigation in short windows. */
 		flex-basis: max(64px, calc(100dvh - 350px));
 	}
@@ -319,38 +319,38 @@
 		padding-block: 12px 8px;
 	}
 
-	.recordly-signin-content-popup {
+	.jshow-signin-content-popup {
 		gap: 8px;
 		padding-block: 8px;
 	}
 
-	.recordly-signin-content-popup [data-signin-fields],
-	.onboarding-layout .recordly-signin-content [data-signin-fields] {
+	.jshow-signin-content-popup [data-signin-fields],
+	.onboarding-layout .jshow-signin-content [data-signin-fields] {
 		--signin-field-spacing: 6px;
 	}
 
-	.recordly-signin-header {
+	.jshow-signin-header {
 		gap: 4px;
 	}
 
-	.recordly-signin-header img {
+	.jshow-signin-header img {
 		width: 36px;
 		height: 36px;
 	}
 
-	.recordly-signin-header .heading-display {
+	.jshow-signin-header .heading-display {
 		font-size: 28px;
 		line-height: 36px;
 	}
 
-	.recordly-signin-content-popup [data-signin-form] input,
-	.recordly-signin-content-popup [data-signin-form] button[type="submit"] {
+	.jshow-signin-content-popup [data-signin-form] input,
+	.jshow-signin-content-popup [data-signin-form] button[type="submit"] {
 		height: 44px;
 	}
 }
 
 /* Keep account controls inset while leaving the consent notice its full width. */
-.onboarding-layout[data-onboarding-stage="account"] .recordly-signin-controls {
+.onboarding-layout[data-onboarding-stage="account"] .jshow-signin-controls {
 	width: 100%;
 	max-width: 420px;
 	margin-inline: auto;
@@ -362,7 +362,7 @@
 }
 
 .onboarding-layout[data-onboarding-stage="account"]:has([data-signin-step="code"])
-	.recordly-signin-controls {
+	.jshow-signin-controls {
 	gap: 24px;
 }
 
@@ -371,17 +371,17 @@
 	gap: 20px;
 }
 
-.recordly-signin-content [data-signin-fields][data-signin-step="code"] {
+.jshow-signin-content [data-signin-fields][data-signin-step="code"] {
 	--signin-field-spacing: 20px;
 }
 
-.recordly-signin-content [data-signin-code-entry] {
+.jshow-signin-content [data-signin-code-entry] {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
 }
 
-.recordly-signin-content [data-signin-code-entry] > * {
+.jshow-signin-content [data-signin-code-entry] > * {
 	margin-block: 0;
 }
 
@@ -396,14 +396,14 @@
 	}
 
 	.onboarding-layout[data-onboarding-stage="account"]:has([data-signin-step="code"])
-		.recordly-signin-controls,
+		.jshow-signin-controls,
 	.onboarding-layout[data-onboarding-stage="account"]:has([data-signin-step="code"])
 		.onboarding-body-content,
-	.recordly-signin-content [data-signin-code-entry] {
+	.jshow-signin-content [data-signin-code-entry] {
 		gap: 12px;
 	}
 
-	.recordly-signin-content [data-signin-fields][data-signin-step="code"] {
+	.jshow-signin-content [data-signin-fields][data-signin-step="code"] {
 		--signin-field-spacing: 12px;
 	}
 }
@@ -454,7 +454,7 @@
 	height: 100%;
 }
 
-.onboarding-layout[data-onboarding-carousel] .recordly-signin-content {
+.onboarding-layout[data-onboarding-carousel] .jshow-signin-content {
 	flex: 1 1 auto;
 	min-height: 0;
 }

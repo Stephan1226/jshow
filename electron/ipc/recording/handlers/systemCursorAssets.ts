@@ -30,7 +30,7 @@ export async function getSystemCursorAssets() {
 		sourcePath,
 		getSystemCursorHelperBinaryPath(),
 		"system cursor helper",
-		"recordly-system-cursors",
+		"jshow-system-cursors",
 	);
 	const { stdout } = await execFileAsync(binaryPath, [], {
 		timeout: 15000,

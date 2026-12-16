@@ -58,15 +58,15 @@ function productionDependencies(projects: string[], recordings: string[]) {
 
 it("protects moved sources referenced by another project's recovery copy", async () => {
 	const root = await fs.realpath(
-		await fs.mkdtemp(path.join(os.tmpdir(), "recordly-moved-sources-")),
+		await fs.mkdtemp(path.join(os.tmpdir(), "jshow-moved-sources-")),
 	);
 	try {
 		const moved = path.join(root, "Moved");
 		await fs.mkdir(moved);
 		const source = path.join(moved, "shared.mp4");
 		const mic = path.join(moved, "shared.mic.wav");
-		const selected = path.join(root, "selected.recordly");
-		const other = path.join(moved, "other.recordly");
+		const selected = path.join(root, "selected.jshow");
+		const other = path.join(moved, "other.jshow");
 		const backup = (await getProjectBackupPaths(other))[0];
 		await fs.mkdir(path.dirname(backup), { recursive: true });
 		await Promise.all([
@@ -99,7 +99,7 @@ it("protects moved sources referenced by another project's recovery copy", async
 describe.skipIf(process.platform === "win32")("listed primary project symlinks", () => {
 	it("keeps canonical media protected while allowing deletion reviews beside a linked recent project", async () => {
 		const root = await fs.realpath(
-			await fs.mkdtemp(path.join(os.tmpdir(), "recordly-primary-link-")),
+			await fs.mkdtemp(path.join(os.tmpdir(), "jshow-primary-link-")),
 		);
 		try {
 			const media = path.join(root, "media"),
@@ -110,9 +110,9 @@ describe.skipIf(process.platform === "win32")("listed primary project symlinks",
 				companion = path.join(media, "shared.mic.wav"),
 				unique = path.join(media, "unique.mp4");
 			for (const file of [shared, companion, unique]) await fs.writeFile(file, "media bytes");
-			const target = path.join(root, "target.recordly"),
-				linked = path.join(root, "recent.recordly"),
-				selected = path.join(root, "selected.recordly");
+			const target = path.join(root, "target.jshow"),
+				linked = path.join(root, "recent.jshow"),
+				selected = path.join(root, "selected.jshow");
 			const targetContents = JSON.stringify({
 				version: 2,
 				videoPath: path.join(alias, "shared.mp4"),
@@ -170,15 +170,15 @@ describe.skipIf(process.platform === "win32")("listed primary project symlinks",
 		[2, true],
 	])("still rejects recovery-copy generation %s symlinks (dangling: %s)", async (generation, dangling) => {
 		const root = await fs.realpath(
-			await fs.mkdtemp(path.join(os.tmpdir(), "recordly-recovery-link-")),
+			await fs.mkdtemp(path.join(os.tmpdir(), "jshow-recovery-link-")),
 		);
 		try {
 			const actual = path.join(root, "actual"),
 				alias = path.join(root, "alias");
 			await fs.mkdir(actual);
 			await fs.symlink(actual, alias);
-			const primary = path.join(alias, "primary.recordly"),
-				backupTarget = path.join(root, "other.recordly");
+			const primary = path.join(alias, "primary.jshow"),
+				backupTarget = path.join(root, "other.jshow");
 			const contents = JSON.stringify({
 				version: 2,
 				videoPath: path.join(root, "capture.mp4"),
@@ -208,11 +208,11 @@ describe.skipIf(process.platform === "win32")("listed primary project symlinks",
 		"corrupt",
 	])("fails closed for a %s primary symlink target", async (kind) => {
 		const root = await fs.realpath(
-			await fs.mkdtemp(path.join(os.tmpdir(), "recordly-invalid-primary-")),
+			await fs.mkdtemp(path.join(os.tmpdir(), "jshow-invalid-primary-")),
 		);
 		try {
 			const target = path.join(root, "target"),
-				linked = path.join(root, "recent.recordly");
+				linked = path.join(root, "recent.jshow");
 			if (kind === "directory") await fs.mkdir(target);
 			if (kind === "corrupt") await fs.writeFile(target, "invalid JSON");
 			await fs.symlink(target, linked);
@@ -303,7 +303,7 @@ describe("library deletion source planning", () => {
 	});
 	it("canonicalizes unsaved active aliases for both raw deletion protection and project planning", async () => {
 		const dir = await fs.realpath(
-			await fs.mkdtemp(path.join(os.tmpdir(), "recordly-cleanup-")),
+			await fs.mkdtemp(path.join(os.tmpdir(), "jshow-cleanup-")),
 		);
 		try {
 			const source = path.join(dir, "capture.mp4"),
@@ -342,7 +342,7 @@ it("keeps media after a partial project deletion or a new remaining reference", 
 
 it("protects companions of a missing active main recording through a symlinked folder", async () => {
 	const dir = await fs.realpath(
-		await fs.mkdtemp(path.join(os.tmpdir(), "recordly-missing-main-")),
+		await fs.mkdtemp(path.join(os.tmpdir(), "jshow-missing-main-")),
 	);
 	try {
 		const actual = path.join(dir, "actual"),

@@ -39,7 +39,7 @@ const trusted = { sender: { mainFrame: frame }, senderFrame: frame } as Electron
 let handlers: Map<string, Parameters<typeof ipcMain.handle>[1]>;
 beforeEach(async () => {
 	directory = await fs.realpath(
-		await fs.mkdtemp(path.join(os.tmpdir(), "recordly-assets-security-")),
+		await fs.mkdtemp(path.join(os.tmpdir(), "jshow-assets-security-")),
 	);
 	state.assetRoot = directory;
 	state.userData = path.join(directory, "user-data");

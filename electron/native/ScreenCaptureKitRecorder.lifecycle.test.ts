@@ -10,7 +10,7 @@ describe.skipIf(process.platform !== "darwin")("recorder process lifecycle", () 
 	let directory: string;
 	let executable: string;
 	beforeAll(() => {
-		directory = mkdtempSync(join(tmpdir(), "recordly-lifecycle-"));
+		directory = mkdtempSync(join(tmpdir(), "jshow-lifecycle-"));
 		executable = join(directory, "helper");
 		const source = readFileSync(
 			new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),

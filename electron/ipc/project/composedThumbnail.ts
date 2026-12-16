@@ -7,7 +7,7 @@ import {
 } from "../../../src/lib/projectThumbnail";
 
 const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-const marker = Buffer.from(`RecordlyThumbnail\0${PROJECT_THUMBNAIL_RENDER_VERSION}`);
+const marker = Buffer.from(`JshowThumbnail\0${PROJECT_THUMBNAIL_RENDER_VERSION}`);
 
 /** A PNG text chunk distinguishes composed caches from legacy source-only posters. */
 export function encodeComposedThumbnail(dataUrl: string): Buffer {

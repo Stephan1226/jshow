@@ -90,7 +90,7 @@ pub fn spawn(
     let thread_errors = Arc::clone(&errors);
     let thread_audio_pause = Arc::clone(&audio_pause);
     let join = std::thread::Builder::new()
-        .name("recordly-video-capture".into())
+        .name("jshow-video-capture".into())
         .spawn(move || {
             let result = run(
                 &config,

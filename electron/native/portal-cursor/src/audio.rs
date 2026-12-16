@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn finalize_wav_file_patches_header_and_propagates_errors() {
         let temp_path = std::env::temp_dir().join(format!(
-            "recordly-audio-finalize-{}.wav",
+            "jshow-audio-finalize-{}.wav",
             std::process::id()
         ));
         {

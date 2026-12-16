@@ -22,7 +22,7 @@ export const SQUIRCLE_RADIUS_SCALE = 1.84;
 
 export function getSquircleCssRadius(radius: number | string): string {
 	const length = typeof radius === "number" ? `${radius}px` : radius;
-	return `calc(${length} * var(--recordly-corner-radius-scale, 1))`;
+	return `calc(${length} * var(--jshow-corner-radius-scale, 1))`;
 }
 
 export function getClampedCornerRadius(width: number, height: number, radius: number) {

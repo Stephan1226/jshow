@@ -291,10 +291,10 @@ it.each([
 it.each([
 	false,
 	true,
-])("revalidates never-exported cleanup if link-cache reads fail after history succeeds, raw=%s", async (raw) => {
+])("revalidates never-exported cleanup if the local history becomes unavailable, raw=%s", async (raw) => {
 	let unavailable = false;
 	const getStatus = vi.fn((key: string) =>
-		key === "recordly.project-share-links.v1" && unavailable
+		key === "jshow.library-export-history.v1" && unavailable
 			? { success: false, value: null }
 			: { success: true, found: true, value: {} },
 	);
@@ -308,14 +308,14 @@ it.each([
 	vi.stubGlobal("electronAPI", api);
 	const browserRead = vi.fn();
 	vi.stubGlobal("localStorage", { getItem: browserRead, setItem: vi.fn() });
-	const items = [entry(raw ? project.videoPath : "/projects/a.recordly")];
-	const projects = [entry("/projects/a.recordly")];
+	const items = [entry(raw ? project.videoPath : "/projects/a.jshow")];
+	const projects = [entry("/projects/a.jshow")];
 	const first = await scanCleanup("neverExported", items, projects, raw, () => false);
 	expect(first.candidates.size).toBe(1);
 	unavailable = true;
 	getStatus.mockClear();
 	const revalidated = await scanCleanup("neverExported", items, projects, raw, () => false);
-	expect(getStatus.mock.calls[0][0]).toBe("recordly.library-export-history.v1");
+	expect(getStatus.mock.calls[0][0]).toBe("jshow.library-export-history.v1");
 	expect(revalidated.candidates.size).toBe(0);
 	expect(revalidated.skipped).toBeGreaterThan(0);
 	if (raw) expect(revalidated.incomplete).toBe(true);

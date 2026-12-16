@@ -5,10 +5,10 @@ import { verifyFfmpegGifOptimization } from "./smoke-ffmpeg-gif.mjs";
 import { verifyPackagedDistributionNotices } from "./verify-distribution-notices.mjs";
 
 const projectRoot = process.cwd();
-const releaseRoot = path.resolve(projectRoot, process.env.RECORDLY_RELEASE_DIR || "release");
+const releaseRoot = path.resolve(projectRoot, process.env.JSHOW_RELEASE_DIR || "release");
 const packageJson = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8"));
-const productName = packageJson.productName ?? packageJson.name ?? "Recordly";
-const packageName = packageJson.name ?? "recordly";
+const productName = packageJson.productName ?? packageJson.name ?? "jshow";
+const packageName = packageJson.name ?? "jshow";
 
 function relativePath(filePath) {
 	return path.relative(projectRoot, filePath).replaceAll("\\", "/");
@@ -113,7 +113,7 @@ function assertPackagedAppExecutable(unpackedRoot) {
 			? [
 					path.join(appDir, `${productName}.exe`),
 					path.join(appDir, `${packageName}.exe`),
-					path.join(appDir, "Recordly.exe"),
+					path.join(appDir, "jshow.exe"),
 				]
 			: [
 					path.join(appDir, packageName),
@@ -169,7 +169,7 @@ function getExpectedNativeHelperFiles(archTag) {
 				executable: true,
 			},
 			{
-				name: "recordly-gpu-export.exe",
+				name: "jshow-gpu-export.exe",
 				label: "Windows GPU export helper",
 				executable: true,
 			},
@@ -179,7 +179,7 @@ function getExpectedNativeHelperFiles(archTag) {
 		];
 		if (archTag === "win32-x64") {
 			helpers.push({
-				name: "recordly-nvidia-cuda-compositor.exe",
+				name: "jshow-nvidia-cuda-compositor.exe",
 				label: "NVIDIA CUDA compositor helper",
 				executable: true,
 			});
@@ -189,21 +189,20 @@ function getExpectedNativeHelperFiles(archTag) {
 
 	if (archTag.startsWith("darwin-")) {
 		return [
-			{ name: "recordly-saved-sign-in.node", label: "Saved sign-in Keychain addon" },
 			{
-				name: "recordly-permission-drag-helper",
+				name: "jshow-permission-drag-helper",
 				label: "Permission drag helper",
 				executable: true,
 			},
 			{
-				name: "recordly-screencapturekit-helper",
+				name: "jshow-screencapturekit-helper",
 				label: "ScreenCaptureKit helper",
 				executable: true,
 			},
-			{ name: "recordly-window-list", label: "Window list helper", executable: true },
-			{ name: "recordly-system-cursors", label: "System cursor helper", executable: true },
+			{ name: "jshow-window-list", label: "Window list helper", executable: true },
+			{ name: "jshow-system-cursors", label: "System cursor helper", executable: true },
 			{
-				name: "recordly-native-cursor-monitor",
+				name: "jshow-native-cursor-monitor",
 				label: "Native cursor monitor helper",
 				executable: true,
 			},

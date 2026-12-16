@@ -29,7 +29,7 @@ test("editor inspector and playback controls fit a smaller desktop", async ({ pa
 	await installDesktopBridge(page);
 	await page.goto("/?windowType=editor");
 	await expect(page.getByRole("slider", { name: "Blur", exact: true })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeInViewport();
+	await expect(page.getByRole("button", { name: "Export", exact: true })).toBeInViewport();
 	await expect(page.getByRole("button", { name: "Play", exact: true })).toBeInViewport();
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	const settings = page.getByRole("dialog", { name: "Settings", exact: true });

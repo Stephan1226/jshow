@@ -31,7 +31,7 @@ const recoveredProject = {
 	videoPath: "/recordings/old.mp4",
 	editor: { wallpaper: "red" },
 };
-const path = "/projects/recovered.recordly";
+const path = "/projects/recovered.jshow";
 beforeEach(() => {
 	vi.clearAllMocks();
 	hooks.effects = [];

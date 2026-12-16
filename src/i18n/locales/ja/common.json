@@ -1,7 +1,7 @@
 {
 	"app": {
-		"name": "Recordly",
-		"editorTitle": "Recordly エディター",
+		"name": "jshow",
+		"editorTitle": "jshow エディター",
 		"subtitle": "画面録画と動画編集",
 		"language": "言語",
 		"manageRecordings": "録画フォルダーを開く"
@@ -38,7 +38,7 @@
 		"send": "フィードバックを送信",
 		"allowReply": "フィードバックへの返信を希望する（メールアドレスを共有）",
 		"sentTitle": "サポートリクエストを送信しました",
-		"sentDescription": "Recordly にリクエストが登録されました。",
+		"sentDescription": "jshow にリクエストが登録されました。",
 		"replyConfirmation": "{{senderEmail}} からご連絡します。",
 		"replyUnavailable": "メールアドレスを共有できませんでした。",
 		"signInRequired": "フィードバックを送信するにはログインしてください。",
@@ -79,20 +79,6 @@
 		"previous": "前のお知らせ",
 		"show": "お知らせを表示",
 		"next": "次のお知らせ"
-	},
-	"updates": {
-		"download": "アップデートをダウンロード",
-		"updateAndRestart": "更新して再起動",
-		"preparing": "アップデートを準備しています…",
-		"actionFailed": "アップデートできませんでした。もう一度お試しください。",
-		"notification": "アプリのアップデート",
-		"backgroundProgress": "Recordly {{version}}をバックグラウンドでダウンロード中 · {{progress}}",
-		"ready": "Recordly {{version}}をインストールできます。",
-		"failed": "アップデートを完了できませんでした。もう一度お試しいただけます。",
-		"available": "Recordly {{version}}が利用可能です。",
-		"saveFirst": "作業を保存してから、準備ができたら再起動してください。",
-		"later": "後で",
-		"downloadingButton": "ダウンロード中 · {{progress}}"
 	},
 	"width": "幅",
 	"height": "高さ",

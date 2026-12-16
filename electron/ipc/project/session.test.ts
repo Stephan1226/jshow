@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("../constants", () => ({ RECORDING_SESSION_MANIFEST_SUFFIX: ".recordly-session.json" }));
+vi.mock("../constants", () => ({ RECORDING_SESSION_MANIFEST_SUFFIX: ".jshow-session.json" }));
 vi.mock("../utils", () => ({
 	normalizeVideoSourcePath: (value: string | null | undefined) => value || null,
 	parseJsonWithByteOrderMark: (value: string) => JSON.parse(value.replace(/^\uFEFF/, "")),
@@ -18,7 +18,7 @@ import {
 let directory: string;
 let videoPath: string;
 beforeEach(async () => {
-	directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-session-"));
+	directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-session-"));
 	videoPath = path.join(directory, "recording-1.mp4");
 	await fs.writeFile(videoPath, "");
 });

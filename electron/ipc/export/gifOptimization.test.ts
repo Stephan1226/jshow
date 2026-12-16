@@ -242,7 +242,7 @@ describe("bundled FFmpeg GIF compression", () => {
 	});
 	it("fails safely when the native binary is missing", async () => {
 		await expect(
-			compressGifBuffer(animation(), { ffmpegPath: "/missing-recordly-ffmpeg" }),
+			compressGifBuffer(animation(), { ffmpegPath: "/missing-jshow-ffmpeg" }),
 		).rejects.toThrow();
 	});
 	it("enforces the deadline", async () => {

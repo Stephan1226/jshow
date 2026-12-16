@@ -2,7 +2,6 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 
 import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
 import { beginAppOperation, recordAppDiagnostic } from "@/lib/feedback/diagnostics";
-import { moveProjectShareLink } from "../cloud/projectShareLinks";
 import { moveProjectFolderReferences } from "../dashboard/useProjectFolders";
 import { createProjectData, type EditorProjectData } from "../projectPersistence";
 import type { useProjectState } from "../state/useProjectState";
@@ -357,7 +356,6 @@ export function useProjectSaveActions({
 					) {
 						try {
 							moveProjectFolderReferences(previousPath, result.path);
-							moveProjectShareLink(previousPath, result.path);
 						} catch {
 							toast.error(
 								translate(

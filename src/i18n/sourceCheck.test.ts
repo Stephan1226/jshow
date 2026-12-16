@@ -6,7 +6,7 @@ import { auditSourceKeys } from "../../scripts/i18n-source-check.mjs";
 
 describe("source translation coverage guard", () => {
 	it("finds missing keys even with English fallbacks, scoped aliases and passed translators", () => {
-		const directory = fs.mkdtempSync(path.join(os.tmpdir(), "recordly-i18n-check-"));
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), "jshow-i18n-check-"));
 		try {
 			fs.writeFileSync(
 				path.join(directory, "controls.tsx"),
@@ -41,7 +41,7 @@ function Property(input) { input.t("editor.property", "Fallback"); }
 		}
 	});
 	it("recognizes plural families without requiring a redundant base key", () => {
-		const directory = fs.mkdtempSync(path.join(os.tmpdir(), "recordly-i18n-plural-"));
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), "jshow-i18n-plural-"));
 		try {
 			fs.writeFileSync(
 				path.join(directory, "counts.ts"),

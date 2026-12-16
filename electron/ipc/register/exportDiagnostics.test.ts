@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("electron", () => ({
 	app: {
-		getAppPath: () => "/recordly",
+		getAppPath: () => "/jshow",
 		getPath: () => state.directory,
 		getVersion: () => "2.0.0-beta.1",
 		getGPUInfo: state.gpuInfo,
@@ -41,7 +41,7 @@ const event = { senderFrame: frame, sender: { mainFrame: frame } };
 const handler = (name: string) =>
 	state.handle.mock.calls.findLast(([channel]) => channel === name)![1];
 beforeEach(async () => {
-	state.directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-export-log-test-"));
+	state.directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-export-log-test-"));
 	state.handle.mockClear();
 	registerExportDiagnosticHandlers();
 });
@@ -277,7 +277,7 @@ it("persists app events and native process exits across renderer instances", asy
 		operationId: "1234567890abcdef",
 		sequence: 0,
 		phase: "start",
-		input: "private-project.recordly",
+		input: "private-project.jshow",
 	};
 	const origin = { ...event, sender: { ...event.sender, id: 12 } };
 	const operation = handler("app-diagnostics:operation");

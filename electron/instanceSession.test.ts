@@ -8,7 +8,7 @@ import { reserveInstanceSession } from "./instanceSession";
 const roots: string[] = [];
 const releases: Array<() => void> = [];
 function setup() {
-	const root = mkdtempSync(path.join(os.tmpdir(), "recordly-session-test-"));
+	const root = mkdtempSync(path.join(os.tmpdir(), "jshow-session-test-"));
 	roots.push(root);
 	const userData = path.join(root, "userData");
 	const primary = path.join(userData, "session");

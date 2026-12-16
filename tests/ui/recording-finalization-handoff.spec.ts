@@ -76,7 +76,7 @@ test("Stop opens the loading editor while native capture is still finishing", as
 	await expect(page.locator('[data-recording-state="finalizing"]')).toBeVisible();
 	await expect.poll(() => opened).toBe(true);
 	await expect(editor.getByRole("status", { name: "Loading editor", exact: true })).toBeVisible();
-	await expect(editor.locator(".loading-recordly-mark")).toBeVisible();
+	await expect(editor.locator(".loading-jshow-mark")).toBeVisible();
 	await editor.screenshot({
 		path: test.info().outputPath("loading-editor.png"),
 	});

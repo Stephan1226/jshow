@@ -29,14 +29,14 @@ describe("project preview metadata cache", () => {
 					finish = resolve;
 				}),
 		);
-		const first = getCachedProjectPreview("/projects/one.recordly", 1);
-		expect(getCachedProjectPreview("/projects/one.recordly", 1)).toBe(first);
+		const first = getCachedProjectPreview("/projects/one.jshow", 1);
+		expect(getCachedProjectPreview("/projects/one.jshow", 1)).toBe(first);
 		await Promise.resolve();
 		expect(read).toHaveBeenCalledOnce();
 		const result = success();
 		finish(result);
 		await expect(first).resolves.toBe(result);
-		await expect(getCachedProjectPreview("/projects/one.recordly", 1)).resolves.toBe(result);
+		await expect(getCachedProjectPreview("/projects/one.jshow", 1)).resolves.toBe(result);
 		expect(read).toHaveBeenCalledOnce();
 	});
 
@@ -48,30 +48,30 @@ describe("project preview metadata cache", () => {
 					finishOld = resolve;
 				}),
 		);
-		const old = getCachedProjectPreview("/projects/one.recordly", 1);
+		const old = getCachedProjectPreview("/projects/one.jshow", 1);
 		await Promise.resolve();
 		const latest = success("http://media.test/relinked.mp4");
 		read.mockResolvedValueOnce(latest);
-		await expect(getCachedProjectPreview("/projects/one.recordly", 2)).resolves.toBe(latest);
+		await expect(getCachedProjectPreview("/projects/one.jshow", 2)).resolves.toBe(latest);
 		finishOld(success());
 		await old;
-		await expect(getCachedProjectPreview("/projects/one.recordly", 2)).resolves.toBe(latest);
+		await expect(getCachedProjectPreview("/projects/one.jshow", 2)).resolves.toBe(latest);
 		expect(read).toHaveBeenCalledTimes(2);
-		await getCachedProjectPreview("/projects/two.recordly", 2);
+		await getCachedProjectPreview("/projects/two.jshow", 2);
 		expect(read).toHaveBeenCalledTimes(3);
 	});
 
 	it("retries both reported failures and rejected reads instead of caching them", async () => {
 		read.mockResolvedValueOnce({ success: false, error: "Source is offline" });
-		await expect(getCachedProjectPreview("/offline.recordly", 1)).resolves.toHaveProperty(
+		await expect(getCachedProjectPreview("/offline.jshow", 1)).resolves.toHaveProperty(
 			"success",
 			false,
 		);
 		read.mockRejectedValueOnce(new Error("IPC unavailable"));
-		await expect(getCachedProjectPreview("/offline.recordly", 1)).rejects.toThrow(
+		await expect(getCachedProjectPreview("/offline.jshow", 1)).rejects.toThrow(
 			"IPC unavailable",
 		);
-		await expect(getCachedProjectPreview("/offline.recordly", 1)).resolves.toHaveProperty(
+		await expect(getCachedProjectPreview("/offline.jshow", 1)).resolves.toHaveProperty(
 			"success",
 			true,
 		);
@@ -79,25 +79,25 @@ describe("project preview metadata cache", () => {
 	});
 
 	it("expires a successful snapshot so unchanged project revisions can resolve moved sources", async () => {
-		await getCachedProjectPreview("/one.recordly", 1);
+		await getCachedProjectPreview("/one.jshow", 1);
 		vi.setSystemTime(129_999);
-		await getCachedProjectPreview("/one.recordly", 1);
+		await getCachedProjectPreview("/one.jshow", 1);
 		expect(read).toHaveBeenCalledOnce();
 		vi.setSystemTime(130_000);
 		const relinked = success("http://media.test/new-location.mp4");
 		read.mockResolvedValueOnce(relinked);
-		await expect(getCachedProjectPreview("/one.recordly", 1)).resolves.toBe(relinked);
+		await expect(getCachedProjectPreview("/one.jshow", 1)).resolves.toBe(relinked);
 		expect(read).toHaveBeenCalledTimes(2);
 	});
 
 	it("bounds retained previews and keeps recently used entries", async () => {
 		for (let index = 0; index < 100; index++)
-			await getCachedProjectPreview(`/project-${index}.recordly`, 1);
-		await getCachedProjectPreview("/project-0.recordly", 1);
-		await getCachedProjectPreview("/project-100.recordly", 1);
-		await getCachedProjectPreview("/project-0.recordly", 1);
+			await getCachedProjectPreview(`/project-${index}.jshow`, 1);
+		await getCachedProjectPreview("/project-0.jshow", 1);
+		await getCachedProjectPreview("/project-100.jshow", 1);
+		await getCachedProjectPreview("/project-0.jshow", 1);
 		expect(read).toHaveBeenCalledTimes(101);
-		await getCachedProjectPreview("/project-1.recordly", 1);
+		await getCachedProjectPreview("/project-1.jshow", 1);
 		expect(read).toHaveBeenCalledTimes(102);
 	});
 
@@ -109,21 +109,21 @@ describe("project preview metadata cache", () => {
 					finish = resolve;
 				}),
 		);
-		const first = getCachedProjectPreview("/slow.recordly", 1);
+		const first = getCachedProjectPreview("/slow.jshow", 1);
 		await Promise.resolve();
 		for (let index = 0; index < 100; index++)
-			await getCachedProjectPreview(`/project-${index}.recordly`, 1);
+			await getCachedProjectPreview(`/project-${index}.jshow`, 1);
 		finish(success());
 		await first;
-		await getCachedProjectPreview("/slow.recordly", 1);
+		await getCachedProjectPreview("/slow.jshow", 1);
 		expect(read).toHaveBeenCalledTimes(102);
 	});
 
 	it("does not reuse capability URLs across bridge sessions", async () => {
-		await getCachedProjectPreview("/one.recordly", 1);
+		await getCachedProjectPreview("/one.jshow", 1);
 		const newRead = vi.fn().mockResolvedValue(success("http://media.test/new-session.mp4"));
 		vi.stubGlobal("window", { electronAPI: { getProjectPreview: newRead } });
-		await expect(getCachedProjectPreview("/one.recordly", 1)).resolves.toHaveProperty(
+		await expect(getCachedProjectPreview("/one.jshow", 1)).resolves.toHaveProperty(
 			"value.videoUrl",
 			"http://media.test/new-session.mp4",
 		);

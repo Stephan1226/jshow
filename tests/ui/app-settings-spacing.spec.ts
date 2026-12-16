@@ -56,14 +56,14 @@ for (const width of [1440, 760, 700, 420, 320]) {
 				"Account",
 				"Recording",
 				"Motion",
-				...(process.env.RECORDLY_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
+				...(process.env.JSHOW_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
 			]) {
 				await settings.getByRole("tab", { name: category, exact: true }).click();
 				const panel = settings.getByRole("tabpanel");
 				if (category === "General")
 					await expect(
 						panel.getByRole("switch", {
-							name: "Show Recordly in the Dock",
+							name: "Show jshow in the Dock",
 							exact: true,
 						}),
 					).toBeVisible();

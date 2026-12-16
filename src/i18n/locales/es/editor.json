@@ -1,5 +1,4 @@
 {
-	"socials": "Redes sociales",
 	"projectRecovered": "Se recuperó la versión guardada anterior",
 	"aspectRatio": {
 		"native": "Original",
@@ -19,67 +18,6 @@
 		"more": "Más proporciones",
 		"presets": "Preajustes",
 		"standard": "Estándar"
-	},
-	"cloud": {
-		"uploadingVideo": "Subiendo el vídeo…",
-		"signInRequired": "Inicia sesión en Recordly antes de crear un enlace compartido.",
-		"prepareFailed": "No se pudo preparar la edición actual para compartirla.",
-		"uploadFailed": "Error al subir a la nube.",
-		"linkCreated": "Enlace creado",
-		"linkCopied": "Enlace copiado",
-		"copyFailed": "No se pudo copiar el enlace. Selecciónalo y cópialo manualmente.",
-		"copied": "Copiado",
-		"copy": "Copiar",
-		"preparing": "Preparando la edición actual…",
-		"createLink": "Crear enlace",
-		"heading": "Compartir en la nube",
-		"ready": "Tu vídeo está listo para compartir.",
-		"openPage": "Abrir página compartida",
-		"notes": "Notas",
-		"publish": "Publicar y crear enlace",
-		"createLinkTitle": "Crear un enlace para compartir",
-		"notesPlaceholder": "Añade contexto, instrucciones o un breve resumen para los espectadores…",
-		"description": "Publica la edición actual en una página de Recordly para verla y comentarla. No es necesario descargarla.",
-		"uploading": "Subiendo · {{progress}}%",
-		"googleUnavailable": "El inicio de sesión con Google aún no está habilitado. Usa el correo o pide al administrador de Recordly que conecte Google.",
-		"xUnavailable": "El inicio de sesión con X aún no está habilitado. Usa el correo o pide al administrador de Recordly que conecte X.",
-		"providerUnavailable": "Este método de inicio de sesión aún no está habilitado. Usa el correo.",
-		"enterEmail": "Introduce primero tu dirección de correo.",
-		"resetSent": "Correo para restablecer la contraseña enviado.",
-		"accountHeading": "Tu cuenta de Recordly",
-		"signInHeading": "Iniciar sesión en Recordly",
-		"signInShareDescription": "Inicia sesión para publicar este vídeo y gestionar su enlace compartido.",
-		"signInDescription": "Accede a tus grabaciones y enlaces compartidos.",
-		"signingOut": "Cerrando sesión…",
-		"signOut": "Cerrar sesión",
-		"signingIn": "Iniciando sesión…",
-		"signIn": "Iniciar sesión",
-		"or": "o",
-		"email": "Correo electrónico",
-		"password": "Contraseña",
-		"forgotPassword": "¿Olvidaste la contraseña?",
-		"unavailable": "El inicio de sesión en la nube aún no está disponible en esta versión. Puedes guardar vídeos en tu ordenador.",
-		"createShareLink": "Crear enlace compartido",
-		"done": "Listo",
-		"addingVideo": "Añadiendo vídeo…",
-		"preparingFootage": "Preparando vídeo y audio para la línea de tiempo.",
-		"copyLink": "Copiar enlace",
-		"shareLink": "Compartir enlace",
-		"saveLinkFailed": "Se creó el recurso compartido, pero no se pudo guardar su enlace localmente",
-		"verifyPlanFailed": "No se pudo verificar tu plan.",
-		"refreshPlan": "Actualizar plan",
-		"share": "Compartir",
-		"signInToShare": "Inicia sesión para compartir",
-		"sharingUnavailable": "La función de compartir en la nube aún no está disponible en esta versión.",
-		"recordingLimit": "Tienes 5 grabaciones en la nube. Elimina una de Compartidos antes de compartir otra.",
-		"checkStorageFailed": "No se pudo comprobar el almacenamiento en la nube. Inténtalo de nuevo.",
-		"storageFull": "Tu almacenamiento en la nube está lleno. Elimina una grabación de Compartidos antes de compartir otra.",
-		"videoPreview": "Vista previa del vídeo publicado",
-		"previewUnavailable": "Vista previa no disponible. Tu enlace para compartir está abajo.",
-		"playPreview": "Reproducir vista previa del vídeo",
-		"title": "Título",
-		"checkSignIn": "Comprobar inicio de sesión",
-		"sessionRejected": "No se pudo verificar tu sesión en la nube. Inicia sesión de nuevo para compartir."
 	},
 	"library": {
 		"videos": "Vídeos"
@@ -184,15 +122,6 @@
 		"adjustStep": "2. Ajustar",
 		"adjustDesc": "Arrastra los bordes de la región roja para cubrir exactamente lo que deseas eliminar."
 	},
-	"feedback": {
-		"trigger": "Comentarios",
-		"title": "Comentarios y contacto",
-		"description": "Contáctanos directamente o abre un issue si algo falla o falta.",
-		"emailLabel": "Correo",
-		"xLabel": "X",
-		"reportIssue": "Reportar problema / enviar comentarios",
-		"openFailed": "No se pudo abrir el enlace."
-	},
 	"keyboardShortcuts": {
 		"trigger": "Atajos",
 		"title": "Atajos de teclado",
@@ -215,7 +144,7 @@
 		"discardChanges": "Descartar cambios",
 		"saveProject": "Guardar proyecto",
 		"saveTitle": "Guardar proyecto",
-		"saveDescription": "Dale un nombre a este proyecto. Se guardará en tu carpeta de proyectos de Recordly.",
+		"saveDescription": "Dale un nombre a este proyecto. Se guardará en tu carpeta de proyectos de jshow.",
 		"saveNameLabel": "Nombre del proyecto",
 		"saving": "Guardando…",
 		"renameInput": "Nombre del proyecto",
@@ -226,13 +155,9 @@
 		"experimentalBuilds": "Consejo: Activa el acceso a versiones experimentales en la configuración",
 		"cursorAppearance": "Consejo: Puedes personalizar la apariencia del cursor"
 	},
-	"account": {
-		"title": "Cuenta",
-		"comingSoon": "Cuenta próximamente"
-	},
 	"nativeCaptureUnavailable": {
 		"title": "Nada está roto, pero no podremos renderizar una superposición de cursor animada.",
-		"description": "Tu dispositivo no es compatible con la captura nativa. Esto puede deberse a varias razones que todavía no hemos identificado. Recordly seguirá funcionando, pero hará imposible el suavizado del cursor.",
+		"description": "Tu dispositivo no es compatible con la captura nativa. Esto puede deberse a varias razones que todavía no hemos identificado. jshow seguirá funcionando, pero hará imposible el suavizado del cursor.",
 		"confirm": "Entendido"
 	},
 	"exportStatus": {
@@ -250,7 +175,7 @@
 		"savingGif": "Guardando GIF…",
 		"encodingGif": "Finalizando GIF…",
 		"errorCopied": "Error copiado",
-		"nvidiaCudaFallback": "La exportación con NVIDIA CUDA falló. Recordly está probando otra forma de exportar.",
+		"nvidiaCudaFallback": "La exportación con NVIDIA CUDA falló. jshow está probando otra forma de exportar.",
 		"webcamOmitted": "No se pudo leer la grabación de la cámara web, así que esta exportación no incluye la superposición de la cámara.",
 		"cursorOmitted": "No se pudieron cargar las imágenes del cursor, así que esta exportación no muestra el cursor.",
 		"cursorSubstituted": "No se pudieron cargar algunas imágenes del cursor, así que en partes de esta exportación puede aparecer otro cursor.",
@@ -298,5 +223,9 @@
 			"saveFailed": "No se pudo guardar el ajuste. Comprueba la configuración de almacenamiento del navegador e inténtalo de nuevo.",
 			"deleteFailed": "No se pudo eliminar el ajuste. Comprueba la configuración de almacenamiento del navegador e inténtalo de nuevo."
 		}
+	},
+	"importing": {
+		"addingVideo": "Añadiendo vídeo…",
+		"preparingFootage": "Preparando vídeo y audio para la línea de tiempo."
 	}
 }

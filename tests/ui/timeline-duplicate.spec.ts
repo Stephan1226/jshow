@@ -19,7 +19,7 @@ test("copy/paste and the duplicate shortcut copy regions without trimming them",
 		window.electronAPI.getPlatform = async () => "win32";
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/duplicate.recordly",
+			path: "/projects/duplicate.jshow",
 			project: {
 				version: 2,
 				videoPath,
@@ -69,7 +69,7 @@ test("copy/paste and the duplicate shortcut copy regions without trimming them",
 		};
 		window.electronAPI.saveProjectFile = async (project) => {
 			sessionStorage.setItem("test-duplicate-editor", JSON.stringify(project.editor));
-			return { success: true, path: "/projects/duplicate.recordly" };
+			return { success: true, path: "/projects/duplicate.jshow" };
 		};
 	});
 	await page.goto("/?windowType=editor");

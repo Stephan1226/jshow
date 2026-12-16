@@ -83,12 +83,12 @@ test("rejected cloud sessions can request reauthentication", async ({ page }) =>
 			error: "Verified sign-in required",
 		});
 	});
-	await page.getByRole("button", { name: "Publish", exact: true }).click();
+	await page.getByRole("button", { name: "Export", exact: true }).click();
 	await page.getByRole("row", { name: "Create share link", exact: true }).click();
-	const publish = page.getByRole("dialog", { name: "Publish", exact: true });
+	const publish = page.getByRole("dialog", { name: "Export", exact: true });
 	await expect(publish.getByRole("button", { name: "Share", exact: true })).toBeDisabled();
 	await publish.getByRole("button", { name: "Check sign-in", exact: true }).click();
-	const dialog = page.getByRole("dialog", { name: "Sign in to Recordly", exact: true });
+	const dialog = page.getByRole("dialog", { name: "Sign in to jshow", exact: true });
 	await expect(dialog).toBeVisible();
 	const email = dialog.getByRole("textbox", { name: /^Email\*?$/ });
 	await expect(email).toBeVisible();
@@ -109,7 +109,7 @@ test("rejected cloud sessions can request reauthentication", async ({ page }) =>
 	);
 	await settings.getByRole("button", { name: "Close", exact: true }).click();
 	await expect(settings).toBeHidden();
-	await page.getByRole("button", { name: "Publish", exact: true }).click();
+	await page.getByRole("button", { name: "Export", exact: true }).click();
 	await page.getByRole("row", { name: "Create share link", exact: true }).click();
 	await publish.getByRole("button", { name: "Check sign-in", exact: true }).click();
 	await expect(dialog).toBeVisible();

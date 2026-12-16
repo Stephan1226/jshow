@@ -1,18 +1,10 @@
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EditorAnnouncementBanner } from "@/components/announcements/EditorAnnouncementBanner";
-import { OnboardingController } from "@/components/auth/OnboardingController";
-import { RecordlySignInDialog, type SignInReason } from "@/components/auth/RecordlySignInDialog";
-import { useRecordlyAuth } from "@/components/auth/useRecordlyAuth";
-import { useBilling } from "@/components/billing/BillingProvider";
-import { PricingModal } from "@/components/billing/PricingModal";
-import { AccountProfileContext } from "@/components/ui/account-avatar";
 import { Button } from "@/components/ui/button";
 import { LoadingTransition } from "@/components/ui/loading-transition";
 import { Toaster } from "@/components/ui/toast";
 import type { useI18n } from "@/contexts/I18nContext";
 import { getStartupView } from "@/lib/startupView";
 import { RECORDING_DRAG_TYPE } from "@/types/recordingLibrary";
-import { getProjectShareRevision } from "../cloud/projectShareLinks";
 import { DashboardSettingsContext } from "../dashboard/DashboardSettings";
 import { HomeLoadingSkeleton } from "../dashboard/HomeLoadingSkeleton";
 import { collectLibrarySourceProtection } from "../dashboard/librarySourceProtection";
@@ -70,45 +62,14 @@ type Props = {
 export function EditorShell(props: Props) {
 	const addMenuTriggerRef = useRef<HTMLButtonElement>(null);
 	const [timelineZoomPosition, setTimelineZoomPosition] = useState<number | null>(null);
-	const [onboardingRequest, setOnboardingRequest] = useState(0);
 	const showOnboarding = useCallback(() => {
 		setAppSettingsOpen(false);
-		setOnboardingRequest((value) => value + 1);
+		void window.electronAPI.showRecordingPermissions();
 	}, []);
-	const [signInOpen, setSignInOpen] = useState(false);
 	const [appSettingsOpen, setAppSettingsOpen] = useState(false);
-	const [signInReason, setSignInReason] = useState<SignInReason>("account");
-	const [shareRequestNonce, setShareRequestNonce] = useState(0);
 	const [dashboardInitialSection, setDashboardInitialSection] = useState<"projects" | "settings">(
 		"projects",
 	);
-	const auth = useRecordlyAuth();
-	const { setPricingOpen, refreshAfterSignIn } = useBilling();
-	const resumeAfterSignIn = useRef<"share" | "pricing" | undefined>(undefined);
-	const requestSignIn = (reason: SignInReason, resume?: "share" | "pricing") => {
-		if (reason === "share" && auth.user) {
-			setShareRequestNonce((value) => value + 1);
-			return;
-		}
-		resumeAfterSignIn.current = resume ?? (reason === "share" ? "share" : undefined);
-		setSignInReason(reason);
-		setSignInOpen(true);
-	};
-	const handleSignInOpenChange = useCallback((open: boolean) => {
-		if (!open) resumeAfterSignIn.current = undefined;
-		setSignInOpen(open);
-	}, []);
-	const handleAuthenticated = useCallback(() => {
-		const resume = resumeAfterSignIn.current;
-		resumeAfterSignIn.current = undefined;
-		setSignInOpen(false);
-		if (resume === "share") {
-			setShareRequestNonce((value) => value + 1);
-		} else if (resume === "pricing") {
-			setPricingOpen(true);
-			refreshAfterSignIn();
-		}
-	}, [refreshAfterSignIn, setPricingOpen]);
 	const {
 		t,
 		project,
@@ -242,10 +203,6 @@ export function EditorShell(props: Props) {
 		[],
 	);
 
-	const projectShareRevision = useMemo(
-		() => getProjectShareRevision(lifecycle.currentProjectSnapshot),
-		[lifecycle.currentProjectSnapshot],
-	);
 	const {
 		cursor,
 		projection,
@@ -263,7 +220,6 @@ export function EditorShell(props: Props) {
 		() => (
 			<SettingsPanel
 				{...settingsPanelProps}
-				accountUser={auth.user}
 				onShowOnboarding={showOnboarding}
 				hideAppearance
 				activeEffectSection="settings"
@@ -272,90 +228,58 @@ export function EditorShell(props: Props) {
 				advanced
 			/>
 		),
-		[settingsPanelProps, showOnboarding, auth.user],
-	);
-	const onboarding = (
-		<OnboardingController
-			requestNonce={onboardingRequest}
-			ready={!auth.loading}
-			user={auth.user}
-			configured={auth.configured}
-			callbackError={auth.callbackError}
-			authenticationVersion={auth.callbackVersion}
-			authCallbackPending={auth.callbackActivity.pending}
-		/>
+		[settingsPanelProps, showOnboarding],
 	);
 	const editorDialogs = (
-		<AccountProfileContext.Provider value={auth.user}>
-			<PricingModal
-				onSignIn={() => requestSignIn(auth.user ? "reauthenticate" : "account", "pricing")}
+		<DashboardSettingsContext.Provider value={dashboardSettingsContent}>
+			<AppSettingsDialog
+				open={appSettingsOpen}
+				onOpenChange={setAppSettingsOpen}
+				onImportFile={openActions.handleImportMediaOrProject}
 			/>
-			<DashboardSettingsContext.Provider value={dashboardSettingsContent}>
-				<AppSettingsDialog
-					open={appSettingsOpen}
-					onOpenChange={setAppSettingsOpen}
-					onImportFile={openActions.handleImportMediaOrProject}
-				/>
-				<EditorDialogs
-					getProtectedSourcePaths={getProtectedSourcePaths}
-					editorTitle={
-						project.videoPath && !project.error && !project.loading
-							? snapshot.projectDisplayName
-							: undefined
-					}
-					headerLeftControlsPaddingClass={headerLeftControlsPaddingClass}
-					t={t}
-					projectSaveDialogOpen={project.projectSaveDialogOpen}
-					setProjectSaveDialogOpen={project.setProjectSaveDialogOpen}
-					projectSaveDialogDraft={project.projectSaveDialogDraft}
-					setProjectSaveDialogDraft={project.setProjectSaveDialogDraft}
-					projectSaveDialogInputRef={ui.projectSaveDialogInputRef}
-					isSavingProjectDialog={project.isSavingProjectDialog}
-					resolveProjectSaveDialog={lifecycle.resolveProjectSaveDialog}
-					handleProjectSaveDialogSubmit={saveActions.handleProjectSaveDialogSubmit}
-					unsavedChangesDialogOpen={project.unsavedChangesDialogOpen}
-					setUnsavedChangesDialogOpen={project.setUnsavedChangesDialogOpen}
-					unsavedChangesDialogActionLabel={project.unsavedChangesDialogActionLabel}
-					resolveUnsavedChangesDialog={lifecycle.resolveUnsavedChangesDialog}
-					projectBrowserOpen={project.projectBrowserOpen}
-					dashboardInitialSection={dashboardInitialSection}
-					setProjectBrowserOpen={project.setProjectBrowserOpen}
-					projectLibraryEntries={project.projectLibraryEntries}
-					projectLibraryLoading={project.projectLibraryLoading}
-					projectLibraryError={project.projectLibraryError}
-					onRetryLibraryLoad={projectController.refreshProjectLibrary}
-					projectError={project.error}
-					onLocateRecording={locateRecording}
-					locatingRecording={retryingSource}
-					projectErrorRecordingSource={project.videoSourcePath ?? undefined}
-					projectErrorSource={
-						project.currentProjectPath ?? project.videoSourcePath ?? undefined
-					}
-					onDashboardSignIn={() =>
-						requestSignIn(auth.user ? "reauthenticate" : "account")
-					}
-					onDeleteProjects={openActions.handleDeleteProjects}
-					onRenameProject={openActions.handleRenameLibraryProject}
-					onShareProject={async (path) => {
-						if (
-							path !== project.currentProjectPath &&
-							!(await openActions.handleOpenProjectFromLibrary(path))
-						)
-							return;
-						project.setProjectBrowserOpen(false);
-						if (!auth.user) requestSignIn("share");
-						else setShareRequestNonce((value) => value + 1);
-					}}
-					accountLabel={auth.user?.email}
-					accountId={auth.user?.id}
-					authToken={auth.accessToken}
-					handleImportMediaOrProject={openActions.handleImportMediaOrProject}
-					handleOpenProjectFromLibrary={openActions.handleOpenProjectFromLibrary}
-					nativeCaptureUnavailableModalOpen={ui.nativeCaptureUnavailableModalOpen}
-					setNativeCaptureUnavailableModalOpen={ui.setNativeCaptureUnavailableModalOpen}
-				/>
-			</DashboardSettingsContext.Provider>
-		</AccountProfileContext.Provider>
+			<EditorDialogs
+				getProtectedSourcePaths={getProtectedSourcePaths}
+				editorTitle={
+					project.videoPath && !project.error && !project.loading
+						? snapshot.projectDisplayName
+						: undefined
+				}
+				headerLeftControlsPaddingClass={headerLeftControlsPaddingClass}
+				t={t}
+				projectSaveDialogOpen={project.projectSaveDialogOpen}
+				setProjectSaveDialogOpen={project.setProjectSaveDialogOpen}
+				projectSaveDialogDraft={project.projectSaveDialogDraft}
+				setProjectSaveDialogDraft={project.setProjectSaveDialogDraft}
+				projectSaveDialogInputRef={ui.projectSaveDialogInputRef}
+				isSavingProjectDialog={project.isSavingProjectDialog}
+				resolveProjectSaveDialog={lifecycle.resolveProjectSaveDialog}
+				handleProjectSaveDialogSubmit={saveActions.handleProjectSaveDialogSubmit}
+				unsavedChangesDialogOpen={project.unsavedChangesDialogOpen}
+				setUnsavedChangesDialogOpen={project.setUnsavedChangesDialogOpen}
+				unsavedChangesDialogActionLabel={project.unsavedChangesDialogActionLabel}
+				resolveUnsavedChangesDialog={lifecycle.resolveUnsavedChangesDialog}
+				projectBrowserOpen={project.projectBrowserOpen}
+				dashboardInitialSection={dashboardInitialSection}
+				setProjectBrowserOpen={project.setProjectBrowserOpen}
+				projectLibraryEntries={project.projectLibraryEntries}
+				projectLibraryLoading={project.projectLibraryLoading}
+				projectLibraryError={project.projectLibraryError}
+				onRetryLibraryLoad={projectController.refreshProjectLibrary}
+				projectError={project.error}
+				onLocateRecording={locateRecording}
+				locatingRecording={retryingSource}
+				projectErrorRecordingSource={project.videoSourcePath ?? undefined}
+				projectErrorSource={
+					project.currentProjectPath ?? project.videoSourcePath ?? undefined
+				}
+				onDeleteProjects={openActions.handleDeleteProjects}
+				onRenameProject={openActions.handleRenameLibraryProject}
+				handleImportMediaOrProject={openActions.handleImportMediaOrProject}
+				handleOpenProjectFromLibrary={openActions.handleOpenProjectFromLibrary}
+				nativeCaptureUnavailableModalOpen={ui.nativeCaptureUnavailableModalOpen}
+				setNativeCaptureUnavailableModalOpen={ui.setNativeCaptureUnavailableModalOpen}
+			/>
+		</DashboardSettingsContext.Provider>
 	);
 	return (
 		<>
@@ -375,7 +299,6 @@ export function EditorShell(props: Props) {
 						t={t}
 						headerLeftControlsPaddingClass={headerLeftControlsPaddingClass}
 						project={project}
-						projectRevision={projectShareRevision}
 						projectBrowserTriggerRef={ui.projectBrowserTriggerRef}
 						projectNameInputRef={ui.projectNameInputRef}
 						projectDisplayName={snapshot.projectDisplayName}
@@ -404,19 +327,8 @@ export function EditorShell(props: Props) {
 						handleCancelExport={dialogActions.handleCancelExport}
 						handleRetrySaveExport={dialogActions.handleRetrySaveExport}
 						handleStartExportFromDropdown={dialogActions.handleStartExportFromDropdown}
-						prepareExportForShare={dialogActions.prepareExportForShare}
-						onRequestShareSignIn={() =>
-							requestSignIn(auth.user ? "reauthenticate" : "share", "share")
-						}
-						onRequestFeedbackSignIn={() =>
-							requestSignIn(auth.user ? "reauthenticate" : "account")
-						}
-						shareRequestNonce={shareRequestNonce}
-						authToken={auth.accessToken}
-						accountId={auth.user?.id}
 						revealExportedFile={dialogActions.revealExportedFile}
 					/>
-					<EditorAnnouncementBanner />
 					<div
 						className="relative flex min-h-0 flex-1 flex-col"
 						onPointerDownCapture={(event) => {
@@ -496,7 +408,6 @@ export function EditorShell(props: Props) {
 								settingsPanelProps={{
 									...settingsPanelProps,
 									onClearZooms: () => ui.timelineRef.current?.clearAllZooms(),
-									accountUser: auth.user,
 									onShowOnboarding: showOnboarding,
 								}}
 							/>
@@ -581,9 +492,9 @@ export function EditorShell(props: Props) {
 							aria-live="polite"
 						>
 							<div className="rounded-xl border border-separator bg-background p-6 text-center">
-								<p className="font-medium">{t("editor.cloud.addingVideo")}</p>
+								<p className="font-medium">{t("editor.importing.addingVideo")}</p>
 								<p className="mt-2 text-sm text-muted-foreground">
-									{t("editor.cloud.preparingFootage")}
+									{t("editor.importing.preparingFootage")}
 								</p>
 								<Button
 									className="mt-4"
@@ -615,18 +526,7 @@ export function EditorShell(props: Props) {
 				/>
 			)}
 
-			<RecordlySignInDialog
-				open={signInOpen}
-				onOpenChange={handleSignInOpenChange}
-				reason={signInReason}
-				authenticationVersion={auth.callbackVersion}
-				user={auth.user}
-				configured={auth.configured}
-				callbackError={auth.callbackError}
-				onAuthenticated={handleAuthenticated}
-			/>
 			{editorDialogs}
-			{onboarding}
 			<Toaster className="pointer-events-auto" />
 		</>
 	);

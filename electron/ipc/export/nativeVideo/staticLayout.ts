@@ -41,7 +41,7 @@ export async function exportNativeStaticLayoutVideo(
 	}
 	const sessionId =
 		options.sessionId ??
-		`recordly-static-layout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+		`jshow-static-layout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 	if (typeof sessionId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(sessionId)) {
 		throw new Error("Native static layout export requires a safe session ID");
 	}

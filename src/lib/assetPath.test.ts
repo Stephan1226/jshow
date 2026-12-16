@@ -18,13 +18,13 @@ describe("getAssetPath", () => {
 			location: { protocol: "http:", origin: "http://127.0.0.1:54321" },
 			electronAPI: {
 				getAssetBasePath: vi.fn(
-					async () => "file:///Applications/Recordly.app/Contents/Resources/assets/",
+					async () => "file:///Applications/jshow.app/Contents/Resources/assets/",
 				),
 			},
 		});
 
 		await expect(getAssetPath("wallpapers/tahoe-light.jpg")).resolves.toBe(
-			"http://127.0.0.1:54321/__recordly_assets/wallpapers/tahoe-light.jpg",
+			"http://127.0.0.1:54321/__jshow_assets/wallpapers/tahoe-light.jpg",
 		);
 	});
 
@@ -196,7 +196,7 @@ it("generates a small thumbnail for an absolute desktop snapshot", async () => {
 		location: { protocol: "http:" },
 		electronAPI: { getAssetBasePath, generateWallpaperThumbnail },
 	});
-	const file = `/Users/example/Recordly/desktop-wallpapers/${"d".repeat(64)}.png`;
+	const file = `/Users/example/jshow/desktop-wallpapers/${"d".repeat(64)}.png`;
 	try {
 		await expect(getWallpaperThumbnailUrl(file)).resolves.toBe("data:image/jpeg;base64,/9j/");
 		expect(generateWallpaperThumbnail).toHaveBeenCalledWith(file);

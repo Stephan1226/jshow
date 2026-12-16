@@ -46,7 +46,7 @@ async function loadClipProject(page: Page, threeClips: boolean) {
 			};
 			window.electronAPI.loadCurrentProjectFile = async () => ({
 				success: true,
-				path: "/projects/clip-regression.recordly",
+				path: "/projects/clip-regression.jshow",
 				project: {
 					version: 2,
 					videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
@@ -62,7 +62,7 @@ async function loadClipProject(page: Page, threeClips: boolean) {
 			};
 			window.electronAPI.saveProjectFile = async (project) => {
 				sessionStorage.setItem("test-clip-editor", JSON.stringify(project.editor));
-				return { success: true, path: "/projects/clip-regression.recordly" };
+				return { success: true, path: "/projects/clip-regression.jshow" };
 			};
 		},
 		{ threeClips },

@@ -50,7 +50,7 @@ describe("Windows interrupted recording recovery", () => {
 	let capturedPath: string;
 	let finalPath: string;
 	beforeEach(async () => {
-		directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-win-recovery-"));
+		directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-win-recovery-"));
 		capturedPath = path.join(directory, "temporary.mp4");
 		finalPath = path.join(directory, "recording.mp4");
 		await fs.writeFile(capturedPath, "finalized video fixture");

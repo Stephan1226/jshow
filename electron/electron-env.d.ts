@@ -43,33 +43,6 @@ interface NativeCaptureDiagnostics {
 	error?: string;
 }
 
-interface UpdateToastState {
-	version: string;
-	detail: string;
-	phase: "available" | "downloading" | "ready" | "error";
-	delayMs: number;
-	isPreview?: boolean;
-	isExperimental?: boolean;
-	progressPercent?: number;
-	transferredBytes?: number;
-	totalBytes?: number;
-	remainingBytes?: number;
-	bytesPerSecond?: number;
-	primaryAction?: "install-and-restart" | "retry-check";
-	preparing?: boolean;
-	restartAfterDownload?: boolean;
-}
-
-interface UpdateStatusSummary {
-	status: "idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready" | "error";
-	currentVersion: string;
-	availableVersion: string | null;
-	progressPercent?: number;
-	detail?: string;
-	preparing?: boolean;
-	restartAfterDownload?: boolean;
-}
-
 type RendererRecordingSessionData = import("./ipc/types").RecordingSessionData;
 
 interface RendererFfmpegAudioMuxMetrics {
@@ -244,11 +217,6 @@ interface Window {
 		) => Promise<{ success: boolean; data?: Uint8Array; error?: string }>;
 		cancelGifOptimization: (requestId: string) => Promise<{ success: boolean }>;
 		writeClipboardText: (text: string) => Promise<{ success: boolean }>;
-		authStorageAvailable: () => Promise<boolean>;
-		authStorageMigrate: (items: Record<string, string>) => Promise<void>;
-		authStorageGetItem: (key: string) => Promise<string | null>;
-		authStorageSetItem: (key: string, value: string) => Promise<void | false>;
-		authStorageRemoveItem: (key: string) => Promise<void>;
 		hudOverlaySetIgnoreMouse: (ignore: boolean) => void;
 		hudOverlaySetPopoverOpen: (open: boolean) => void;
 		hudOverlaySetSourceSelectionActive: (active: boolean) => void;
@@ -1162,33 +1130,7 @@ interface Window {
 			message?: string;
 			error?: string;
 		}>;
-		installDownloadedUpdate: () => Promise<{
-			success: boolean;
-			message?: string;
-			code?: "restart-blocked";
-		}>;
-		downloadAvailableUpdate: (
-			installAfterDownload?: boolean,
-		) => Promise<{ success: boolean; message?: string }>;
-		deferDownloadedUpdate: (delayMs?: number) => Promise<{
-			success: boolean;
-			message?: string;
-		}>;
-		dismissUpdateToast: () => Promise<{ success: boolean }>;
-		skipUpdateVersion: () => Promise<{ success: boolean; message?: string }>;
-		getCurrentUpdateToastPayload: () => Promise<UpdateToastState | null>;
-		listReleaseVersions: () => Promise<{
-			success: boolean;
-			versions: { tag: string; version: string; prerelease: boolean; publishedAt: string }[];
-		}>;
-		downloadReleaseVersion: (tag: string) => Promise<{ success: boolean }>;
-		getUpdateStatusSummary: () => Promise<UpdateStatusSummary>;
-		isOfficialRelease: () => Promise<boolean>;
-		getExperimentalUpdatesEnabled: () => Promise<boolean | null>;
-		getAutomaticUpdateDownloadsEnabled: () => Promise<boolean>;
-		setAutomaticUpdateDownloadsEnabled: (
-			enabled: boolean,
-		) => Promise<{ success: boolean; enabled: boolean; error?: string }>;
+		checkForAppUpdates: () => Promise<void>;
 		getApplicationPreferences: () => Promise<{
 			success: boolean;
 			showInDock: boolean;
@@ -1203,24 +1145,6 @@ interface Window {
 			hideWhileRecording?: boolean;
 			launchAtLogin?: boolean;
 		}) => ReturnType<Window["electronAPI"]["getApplicationPreferences"]>;
-		setExperimentalUpdatesEnabled: (enabled: boolean) => Promise<{
-			success: boolean;
-			enabled: boolean;
-			error?: string;
-		}>;
-		previewUpdateToast: () => Promise<{ success: boolean }>;
-		checkForAppUpdates: () => Promise<{ success: boolean; logPath: string }>;
-		onUpdateToastStateChanged: (
-			callback: (payload: UpdateToastState | null) => void,
-		) => () => void;
-		onUpdateReadyToast: (
-			callback: (payload: {
-				version: string;
-				detail: string;
-				delayMs: number;
-				isPreview?: boolean;
-			}) => void,
-		) => () => void;
 		onMenuLoadProject: (callback: () => void) => () => void;
 		onMenuSaveProject: (callback: () => void) => () => void;
 		onMenuSaveProjectAs: (callback: () => void) => () => void;
@@ -1241,69 +1165,9 @@ interface Window {
 		isWindowFullscreen: () => Promise<boolean>;
 		onWindowFullscreenChanged: (callback: (isFullscreen: boolean) => void) => () => void;
 		getLinuxWindowSystem: () => Promise<"wayland" | "x11" | null>;
-		ackAuthCallbackUrl: (url: string) => Promise<void>;
-		getPendingAuthCallbackUrl: () => Promise<string | null>;
-		onAuthCallbackUrl: (callback: (url: string) => void) => () => void;
 		revealInFolder: (
 			filePath: string,
 		) => Promise<{ success: boolean; error?: string; message?: string }>;
-		cloudShareBeginExport?: (input: {
-			endpoint: string;
-			token: string;
-			title: string;
-			uploadId: string;
-		}) => Promise<{ success: boolean }>;
-		cloudShareUpload: (input: {
-			filePath: string;
-			endpoint: string;
-			token?: string;
-			title?: string;
-			notes?: string;
-			uploadId?: string;
-		}) => Promise<{
-			success: boolean;
-			uploadId?: string;
-			shareUrl?: string;
-			canceled?: boolean;
-			error?: string;
-		}>;
-		cloudShareManage: (input: {
-			endpoint: string;
-			token: string;
-			action: "list" | "delete";
-			shareCode?: string;
-			cursor?: string;
-		}) => Promise<{
-			success: boolean;
-			error?: string;
-			httpStatus?: number;
-			resourceMissing?: boolean;
-			videos?: Array<{
-				code: string;
-				createdAt?: string;
-				title: string;
-				size: number;
-				ready: boolean;
-				url: string;
-			}>;
-			nextCursor?: string;
-		}>;
-		cloudBilling: (
-			input: import("../src/types/cloudBilling").CloudBillingInput,
-		) => Promise<import("../src/types/cloudBilling").CloudBillingResult>;
-		cloudBillingCancel: () => Promise<{ success: boolean }>;
-		cloudShareUpdateToken: (input: {
-			uploadId: string;
-			token: string;
-		}) => Promise<{ success: boolean }>;
-		cloudShareCancel: (uploadId: string) => Promise<{ success: boolean }>;
-		onCloudShareProgress: (
-			callback: (progress: {
-				uploadId: string;
-				uploadedBytes: number;
-				totalBytes: number;
-			}) => void,
-		) => () => void;
 		openRecordingsFolder: () => Promise<{ success: boolean; error?: string; message?: string }>;
 		getRecordingsDirectory: () => Promise<{
 			success: boolean;
@@ -1366,8 +1230,6 @@ interface Window {
 			success: boolean;
 			runtime?: RendererExportRuntimeInfo;
 		}>;
-		/** Returns the configured remote announcement feed, or null when unavailable. */
-		getAnnouncements: () => Promise<unknown | null>;
 		/** Hide the OS cursor before browser capture starts. */
 		hideOsCursor: () => Promise<{ success: boolean }>;
 		/** Recording preferences (mic, system audio, webcam) */

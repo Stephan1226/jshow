@@ -32,7 +32,7 @@ export function getBrowserMicSidecarFilters(profile?: string | null) {
 	return BROWSER_MIC_SIDECAR_FILTERS;
 }
 
-export const RECORDING_AUDIO_SIDECAR_DEBUG_ENV = "RECORDLY_KEEP_RECORDING_AUDIO_SIDECARS";
+export const RECORDING_AUDIO_SIDECAR_DEBUG_ENV = "JSHOW_KEEP_RECORDING_AUDIO_SIDECARS";
 
 export function shouldKeepRecordingAudioSidecars(env: NodeJS.ProcessEnv = process.env) {
 	const value = env[RECORDING_AUDIO_SIDECAR_DEBUG_ENV]?.trim().toLowerCase();

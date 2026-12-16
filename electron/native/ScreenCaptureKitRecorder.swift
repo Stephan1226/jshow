@@ -255,7 +255,7 @@ final class AudioSampleQueue {
 	}
 
 	private func audioError(_ message: String) -> Error {
-		NSError(domain: "RecordlyCapture", code: 17, userInfo: [NSLocalizedDescriptionKey: message])
+		NSError(domain: "JshowCapture", code: 17, userInfo: [NSLocalizedDescriptionKey: message])
 	}
 }
 /// Bounds samples retained by asynchronous delivery before the recorder queue can inspect them.
@@ -317,8 +317,8 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		let interactiveStopParticipated: Bool
 	}
 
-	private let queue = DispatchQueue(label: "recordly.screencapturekit.video")
-	private let audioDeliveryQueue = DispatchQueue(label: "recordly.screencapturekit.audio-delivery")
+	private let queue = DispatchQueue(label: "jshow.screencapturekit.video")
+	private let audioDeliveryQueue = DispatchQueue(label: "jshow.screencapturekit.audio-delivery")
 	private let audioDeliveryBudget = AudioDeliveryBudget()
 	private var audioSampleQueues: [ObjectIdentifier: AudioSampleQueue] = [:]
 	private var captureFailure: Error?
@@ -381,11 +381,11 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 	func startCapture(configJSON: String) async throws {
 		guard !isRecording else {
-			throw NSError(domain: "RecordlyCapture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Recording is already in progress"])
+			throw NSError(domain: "JshowCapture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Recording is already in progress"])
 		}
 
 		guard let data = configJSON.data(using: .utf8) else {
-			throw NSError(domain: "RecordlyCapture", code: 2, userInfo: [NSLocalizedDescriptionKey: "Invalid JSON input"])
+			throw NSError(domain: "JshowCapture", code: 2, userInfo: [NSLocalizedDescriptionKey: "Invalid JSON input"])
 		}
 
 		let config = try JSONDecoder().decode(CaptureConfig.self, from: data)
@@ -445,7 +445,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		if let windowId = config.windowId {
 			trackedWindowId = windowId
 			guard let window = availableContent.windows.first(where: { $0.windowID == windowId }) else {
-				throw NSError(domain: "RecordlyCapture", code: 3, userInfo: [NSLocalizedDescriptionKey: "Window not found"])
+				throw NSError(domain: "JshowCapture", code: 3, userInfo: [NSLocalizedDescriptionKey: "Window not found"])
 			}
 
 			// Accessibility reports the visible frame at the native border.
@@ -476,12 +476,12 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 				? config.displayId.flatMap { displayId in availableContent.displays.first(where: { $0.displayID == displayId }) }
 				: nil
 			guard let display = preferredDisplay ?? Self.captureDisplay(for: visibleFrame, from: availableContent.displays) else {
-				throw NSError(domain: "RecordlyCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Window display not found"])
+				throw NSError(domain: "JshowCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Window display not found"])
 			}
 			let scaleFactor = ScreenCaptureRecorder.scaleFactor(for: display.displayID)
 			let captureRect = visibleFrame.intersection(display.frame)
 			guard captureRect.width >= 2, captureRect.height >= 2 else {
-				throw NSError(domain: "RecordlyCapture", code: 18, userInfo: [NSLocalizedDescriptionKey: "Capture area is outside the display"])
+				throw NSError(domain: "JshowCapture", code: 18, userInfo: [NSLocalizedDescriptionKey: "Capture area is outside the display"])
 			}
 			filter = SCContentFilter(
 				display: display,
@@ -507,7 +507,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			windowCropDisplayId = nil
 			let displayId = config.displayId ?? CGMainDisplayID()
 			guard let display = availableContent.displays.first(where: { $0.displayID == displayId }) else {
-				throw NSError(domain: "RecordlyCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Display not found"])
+				throw NSError(domain: "JshowCapture", code: 4, userInfo: [NSLocalizedDescriptionKey: "Display not found"])
 			}
 
 			filter = SCContentFilter(
@@ -542,7 +542,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		lastMicrophonePresentationTime = .invalid
 
 		guard let assistant = AVOutputSettingsAssistant(preset: .preset3840x2160) else {
-			throw NSError(domain: "RecordlyCapture", code: 5, userInfo: [NSLocalizedDescriptionKey: "Unable to create output settings assistant"])
+			throw NSError(domain: "JshowCapture", code: 5, userInfo: [NSLocalizedDescriptionKey: "Unable to create output settings assistant"])
 		}
 
 		let sourceVideoFormat = try CMVideoFormatDescription(
@@ -557,7 +557,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		assistant.sourceVideoFormat = sourceVideoFormat
 
 		guard var outputSettings = assistant.videoSettings else {
-			throw NSError(domain: "RecordlyCapture", code: 6, userInfo: [NSLocalizedDescriptionKey: "Output settings unavailable"])
+			throw NSError(domain: "JshowCapture", code: 6, userInfo: [NSLocalizedDescriptionKey: "Output settings unavailable"])
 		}
 
 		outputSettings[AVVideoWidthKey] = outputWidth
@@ -590,7 +590,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		videoInput.expectsMediaDataInRealTime = true
 
 		guard let assetWriter = assetWriter, assetWriter.canAdd(videoInput) else {
-			throw NSError(domain: "RecordlyCapture", code: 7, userInfo: [NSLocalizedDescriptionKey: "Unable to add video writer input"])
+			throw NSError(domain: "JshowCapture", code: 7, userInfo: [NSLocalizedDescriptionKey: "Unable to add video writer input"])
 		}
 
 		assetWriter.add(videoInput)
@@ -619,7 +619,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 		if writesSystemAudioToSeparateTrack {
 			guard let systemAudioOutputPath = config.systemAudioOutputPath, !systemAudioOutputPath.isEmpty else {
-				throw NSError(domain: "RecordlyCapture", code: 11, userInfo: [NSLocalizedDescriptionKey: "Missing system audio output path for audio capture"])
+				throw NSError(domain: "JshowCapture", code: 11, userInfo: [NSLocalizedDescriptionKey: "Missing system audio output path for audio capture"])
 			}
 
 			let systemAudioURL = URL(fileURLWithPath: systemAudioOutputPath)
@@ -628,7 +628,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			systemAudioInput.expectsMediaDataInRealTime = true
 
 			guard systemAudioWriter.canAdd(systemAudioInput) else {
-				throw NSError(domain: "RecordlyCapture", code: 12, userInfo: [NSLocalizedDescriptionKey: "Unable to add system audio writer input"])
+				throw NSError(domain: "JshowCapture", code: 12, userInfo: [NSLocalizedDescriptionKey: "Unable to add system audio writer input"])
 			}
 
 			systemAudioWriter.add(systemAudioInput)
@@ -636,7 +636,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			self.systemAudioInput = systemAudioInput
 
 			guard systemAudioWriter.startWriting() else {
-				throw NSError(domain: "RecordlyCapture", code: 13, userInfo: [NSLocalizedDescriptionKey: systemAudioWriter.error?.localizedDescription ?? "Unable to start system audio writing"])
+				throw NSError(domain: "JshowCapture", code: 13, userInfo: [NSLocalizedDescriptionKey: systemAudioWriter.error?.localizedDescription ?? "Unable to start system audio writing"])
 			}
 
 			systemAudioWriter.startSession(atSourceTime: .zero)
@@ -644,7 +644,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 		if writesMicrophoneToSeparateTrack {
 			guard let microphoneOutputPath = config.microphoneOutputPath, !microphoneOutputPath.isEmpty else {
-				throw NSError(domain: "RecordlyCapture", code: 14, userInfo: [NSLocalizedDescriptionKey: "Missing microphone output path for microphone capture"])
+				throw NSError(domain: "JshowCapture", code: 14, userInfo: [NSLocalizedDescriptionKey: "Missing microphone output path for microphone capture"])
 			}
 
 			let microphoneURL = URL(fileURLWithPath: microphoneOutputPath)
@@ -654,7 +654,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			microphoneInput.expectsMediaDataInRealTime = true
 
 			guard microphoneWriter.canAdd(microphoneInput) else {
-				throw NSError(domain: "RecordlyCapture", code: 15, userInfo: [NSLocalizedDescriptionKey: "Unable to add microphone writer input"])
+				throw NSError(domain: "JshowCapture", code: 15, userInfo: [NSLocalizedDescriptionKey: "Unable to add microphone writer input"])
 			}
 
 			microphoneWriter.add(microphoneInput)
@@ -662,7 +662,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			self.microphoneOnlyInput = microphoneInput
 
 			guard microphoneWriter.startWriting() else {
-				throw NSError(domain: "RecordlyCapture", code: 16, userInfo: [NSLocalizedDescriptionKey: microphoneWriter.error?.localizedDescription ?? "Unable to start microphone audio writing"])
+				throw NSError(domain: "JshowCapture", code: 16, userInfo: [NSLocalizedDescriptionKey: microphoneWriter.error?.localizedDescription ?? "Unable to start microphone audio writing"])
 			}
 
 			microphoneWriter.startSession(atSourceTime: .zero)
@@ -675,7 +675,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		try await stream.startCapture()
 
 		guard assetWriter.startWriting() else {
-			throw NSError(domain: "RecordlyCapture", code: 8, userInfo: [NSLocalizedDescriptionKey: assetWriter.error?.localizedDescription ?? "Unable to start video writing"])
+			throw NSError(domain: "JshowCapture", code: 8, userInfo: [NSLocalizedDescriptionKey: assetWriter.error?.localizedDescription ?? "Unable to start video writing"])
 		}
 
 		assetWriter.startSession(atSourceTime: .zero)
@@ -762,7 +762,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 					// overload. A replacement stream cannot resume audio, so never hide
 					// the terminal failure just because its original stream is obsolete.
 					guard self.isRecording else { return }
-					self.interruptCapture(NSError(domain: "RecordlyCapture", code: 18, userInfo: [NSLocalizedDescriptionKey: "Audio delivery exceeded its safe recording limit"]))
+					self.interruptCapture(NSError(domain: "JshowCapture", code: 18, userInfo: [NSLocalizedDescriptionKey: "Audio delivery exceeded its safe recording limit"]))
 				}
 			}
 			return
@@ -959,7 +959,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 	private func makeCaptureStream() throws -> SCStream {
 		guard let captureFilter, let captureConfiguration else {
-			throw NSError(domain: "RecordlyCapture", code: 18, userInfo: [NSLocalizedDescriptionKey: "Capture configuration is unavailable"])
+			throw NSError(domain: "JshowCapture", code: 18, userInfo: [NSLocalizedDescriptionKey: "Capture configuration is unavailable"])
 		}
 		let replacement = SCStream(filter: captureFilter, configuration: captureConfiguration, delegate: self)
 		try replacement.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
@@ -968,7 +968,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		}
 		if capturesMicrophone {
 			guard let microphoneType = SCStreamOutputType(rawValue: microphoneOutputTypeRawValue) else {
-				throw NSError(domain: "RecordlyCapture", code: 17, userInfo: [NSLocalizedDescriptionKey: "Microphone stream output type is unavailable"])
+				throw NSError(domain: "JshowCapture", code: 17, userInfo: [NSLocalizedDescriptionKey: "Microphone stream output type is unavailable"])
 			}
 			try replacement.addStreamOutput(self, type: microphoneType, sampleHandlerQueue: audioDeliveryQueue)
 		}
@@ -979,7 +979,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		// Retry each interruption, not just the first few in a long recording.
 		// A new stream must actually deliver video before recovery is successful.
 		var lastError: Error = await onCaptureQueue {
-			self.streamFailure ?? NSError(domain: "RecordlyCapture", code: 19, userInfo: [NSLocalizedDescriptionKey: "Screen capture stopped"])
+			self.streamFailure ?? NSError(domain: "JshowCapture", code: 19, userInfo: [NSLocalizedDescriptionKey: "Screen capture stopped"])
 		}
 		for attempt in 1...3 {
 			var candidate: SCStream?
@@ -1013,7 +1013,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 					if try status.get() { return }
 					try await Task.sleep(nanoseconds: 100_000_000)
 				}
-				throw NSError(domain: "RecordlyCapture", code: 20, userInfo: [NSLocalizedDescriptionKey: "Replacement screen stream did not deliver video"])
+				throw NSError(domain: "JshowCapture", code: 20, userInfo: [NSLocalizedDescriptionKey: "Replacement screen stream did not deliver video"])
 			} catch is CancellationError {
 				// Finalization waits for this task, then stops the current candidate.
 				return
@@ -1067,7 +1067,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 				guard self.isRecording else {
 					continuation.resume(returning: CaptureFinalizationResult(
 						outputResult: .failure(NSError(
-							domain: "RecordlyCapture",
+							domain: "JshowCapture",
 							code: 9,
 							userInfo: [NSLocalizedDescriptionKey: "No recording in progress"]
 						)),
@@ -1170,7 +1170,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		}
 		for input in [inlineAudioInput, systemAudioInput, microphoneOnlyInput].compactMap({ $0 }) {
 			if audioSampleQueues[ObjectIdentifier(input)] == nil {
-				audioFailure = audioFailure ?? NSError(domain: "RecordlyCapture", code: 19, userInfo: [NSLocalizedDescriptionKey: "Requested audio stream delivered no samples"])
+				audioFailure = audioFailure ?? NSError(domain: "JshowCapture", code: 19, userInfo: [NSLocalizedDescriptionKey: "Requested audio stream delivered no samples"])
 			}
 		}
 		audioSampleQueues.removeAll()
@@ -1277,7 +1277,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 	}
 
 	private func unfinalizedWriterError(status: AVAssetWriter.Status) -> Error {
-		NSError(domain: "RecordlyCapture", code: 10, userInfo: [
+		NSError(domain: "JshowCapture", code: 10, userInfo: [
 			NSLocalizedDescriptionKey: "Recording could not be finalized (writer status \(status.rawValue))",
 		])
 	}
@@ -1473,11 +1473,11 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		await validation?.value
 		defer { if isRecording { startWindowValidationIfNeeded() } }
 		guard isRecording, let displayId = windowCropDisplayId ?? captureDisplayId else {
-			throw NSError(domain: "RecordlyCapture", code: 19, userInfo: [NSLocalizedDescriptionKey: "No active capture display"])
+			throw NSError(domain: "JshowCapture", code: 19, userInfo: [NSLocalizedDescriptionKey: "No active capture display"])
 		}
 		let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
 		guard let display = content.displays.first(where: { $0.displayID == displayId }) else {
-			throw NSError(domain: "RecordlyCapture", code: 20, userInfo: [NSLocalizedDescriptionKey: "Capture display unavailable"])
+			throw NSError(domain: "JshowCapture", code: 20, userInfo: [NSLocalizedDescriptionKey: "Capture display unavailable"])
 		}
 		let exclusions = Set(processIds)
 		let filter = SCContentFilter(display: display, excludingApplications: content.applications.filter {
@@ -1601,7 +1601,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 final class RecorderService {
 	private let recorder = ScreenCaptureRecorder()
-	private let queue = DispatchQueue(label: "recordly.screencapturekit.commands")
+	private let queue = DispatchQueue(label: "jshow.screencapturekit.commands")
 	private let completionGroup = DispatchGroup()
 	private var succeeded = true
 	// Accessed only by serialized command operations.
