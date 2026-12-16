@@ -406,7 +406,8 @@
 			"fast": "Rapide",
 			"balanced": "Équilibré",
 			"quality": "Qualité"
-		}
+		},
+		"video": "Vidéo"
 	},
 	"audio": {
 		"title": "Audio",

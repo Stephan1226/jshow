@@ -455,7 +455,10 @@ export function ExportSettingsMenu({
 					>
 						<Download />
 						{tSettings("export.exportVideo", undefined, {
-							format: exportFormat === "gif" ? "GIF" : "Video",
+							format:
+								exportFormat === "gif"
+									? tSettings("export.gif")
+									: tSettings("export.video"),
 						})}
 					</Button>
 				</Card.Footer>

@@ -424,7 +424,8 @@
 			"fast": "速度優先",
 			"balanced": "バランス",
 			"quality": "画質優先"
-		}
+		},
+		"video": "動画"
 	},
 	"audio": {
 		"title": "音声",

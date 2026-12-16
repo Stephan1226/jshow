@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-async function setup(page: Page) {
+async function setup(page: Page, language: "en" | "ko" = "en") {
+	if (language === "ko")
+		await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
 	await installDesktopBridge(page, "filmstrip.mp4");
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.saveCaptionFile = async (title, payload) => {
@@ -13,17 +15,22 @@ async function setup(page: Page) {
 	await expect(page.locator('[data-variant="clip"]')).toHaveAttribute("data-end-ms", "6000", {
 		timeout: 20000,
 	});
-	await page.getByRole("radio", { name: "Captions", exact: true }).click();
+	await page
+		.getByRole("radio", { name: language === "ko" ? "자막" : "Captions", exact: true })
+		.click();
 }
-async function importCue(page: Page) {
-	await page.getByRole("button", { name: "Edit & import captions" }).click();
-	const dialog = page.getByRole("dialog", { name: "Edit & import captions" });
+async function importCue(page: Page, language: "en" | "ko" = "en") {
+	const title = language === "ko" ? "자막 편집 및 가져오기" : "Edit & import captions";
+	await page.getByRole("button", { name: title }).click();
+	const dialog = page.getByRole("dialog", { name: title });
 	await dialog.locator("input[type=file]").setInputFiles({
 		name: "한글.srt",
 		mimeType: "application/x-subrip",
 		buffer: Buffer.from("1\n00:00:00,250 --> 00:00:02,000\n질문 & 답변"),
 	});
-	await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+	await dialog
+		.getByRole("button", { name: language === "ko" ? "적용" : "Apply", exact: true })
+		.click();
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(1);
 }
 const openExport = (page: Page) =>
@@ -98,4 +105,24 @@ test("an empty or hidden track never claims captions will be burned", async ({ p
 		await expect(page.getByRole("switch", { name: "Burn captions into video" })).toHaveCount(0);
 		await page.keyboard.press("Escape");
 	}
+});
+
+test("Korean export describes irreversible captions and the editable MP4 alternative", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1000, height: 656 });
+	await setup(page, "ko");
+	await importCue(page, "ko");
+	await page.getByRole("button", { name: "내보내기", exact: true }).click();
+	const video = page.getByRole("button", { name: "동영상 내보내기", exact: true });
+	const warning = /다른 앱에서 자막만 따로 수정하거나 끌 수 없습니다/;
+	await expect(video).toHaveAccessibleDescription(warning);
+	await expect(page.locator("[data-caption-burn-warning]")).toBeInViewport({ ratio: 1 });
+	await page.getByRole("switch", { name: "영상에 자막 합성", exact: true }).press("Space");
+	await expect(video).toHaveAccessibleDescription(/자막이 없는 MP4와 편집 가능한 SRT·VTT 파일/);
+	await page.getByRole("row", { name: "GIF", exact: true }).click();
+	await expect(
+		page.getByRole("button", { name: "GIF 내보내기", exact: true }),
+	).toHaveAccessibleDescription(warning);
+	await expect(page.locator("[data-caption-burn-warning]")).toBeInViewport({ ratio: 1 });
 });

@@ -424,7 +424,8 @@
 			"fast": "Hızlı",
 			"balanced": "Dengeli",
 			"quality": "Kalite"
-		}
+		},
+		"video": "Video"
 	},
 	"audio": {
 		"title": "Ses",

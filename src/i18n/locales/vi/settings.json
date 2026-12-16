@@ -424,7 +424,8 @@
 			"fast": "Nhanh",
 			"balanced": "Cân bằng",
 			"quality": "Chất lượng cao"
-		}
+		},
+		"video": "Video"
 	},
 	"audio": {
 		"title": "Âm thanh",
