@@ -310,7 +310,22 @@
 		"generation": "Oluşturma",
 		"useCustomModel": "Özel kullan",
 		"generatingStatus": "Altyazılar oluşturuluyor. Bu biraz zaman alabilir.",
-		"editSaved": "Altyazı güncellendi"
+		"editSaved": "Altyazı güncellendi",
+		"tools": {
+			"title": "Altyazıları düzenle ve içe aktar",
+			"hint": "Zamanlar orijinal videoya göredir. İçe aktarılan dosyayı uygulamak mevcut altyazıları değiştirir.",
+			"import": "SRT veya VTT içe aktar",
+			"offset": "Tümünü kaydır (ms)",
+			"find": "Bul",
+			"replace": "Şununla değiştir",
+			"replaceAll": "Tümünü değiştir",
+			"invalidFile": "En fazla 2 MB boyutunda UTF-8 SRT veya WebVTT dosyası seçin. Boş, sırasız veya çakışan altyazıları kontrol edin.",
+			"range": "Tüm altyazıları orijinal video içinde tutan bir tam sayı girin (milisaniye).",
+			"invalidText": "Her altyazı 1 ile 4.096 karakter içermelidir.",
+			"stale": "Altyazılar değişti. Düzenleyiciyi yeniden açın.",
+			"previous": "Önceki sayfa",
+			"next": "Sonraki sayfa"
+		}
 	},
 	"crop": {
 		"title": "Videoyu Kırp",

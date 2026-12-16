@@ -108,7 +108,7 @@ function Preview() {
 				<aside style={{ width: 280, padding: 12 }}>
 					<CaptionGenerationSettings
 						advanced={true}
-						captionCueCount={cues.length}
+						cues={cues}
 						autoCaptionSettings={settings}
 						onAutoCaptionSettingsChange={setSettings}
 						whisperModelPath="/test-model"

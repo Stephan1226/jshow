@@ -165,6 +165,7 @@ export interface SettingsPanelProps {
 	onPickWhisperModel?: () => void;
 	onGenerateAutoCaptions?: () => void;
 	onClearAutoCaptions?: () => void;
+	captionEditor?: import("../captions/CaptionTools").CaptionEditorActions;
 	onDeleteWhisperSmallModel?: () => void;
 	captionCurrentTimeMs?: number;
 	selectedCaptionId?: string | null;

@@ -1,12 +1,6 @@
 import type { Span } from "dnd-timeline";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from "react";
 import {
-	type CaptionEditTarget,
-	normalizeCaptionEditText,
-	normalizeCaptionWords,
-	updateCaptionCuesForEditedTarget,
-} from "../captionEditing";
-import {
 	addCue,
 	type CaptionRetimeSpan,
 	createCaptionCue,
@@ -15,6 +9,7 @@ import {
 	retimeCue,
 	splitCue,
 } from "../captionOps";
+import { editCueText } from "../captions/subtitleFile";
 import { captionSpanToSource } from "../captionTimeline";
 import {
 	type AutoCaptionSettings,
@@ -96,34 +91,9 @@ export function useCaptionCommands({
 
 	const handleCaptionTextEdit = useCallback(
 		(id: string, text: string) => {
-			setAutoCaptions((captions) => {
-				const cue = captions.find((value) => value.id === id);
-				if (!cue) return captions;
-
-				const words = normalizeCaptionWords(cue);
-				if (words.length === 0) {
-					const normalized = normalizeCaptionEditText(text);
-					return captions.map((value) =>
-						value.id === id ? { ...value, text: normalized } : value,
-					);
-				}
-
-				const target: CaptionEditTarget = {
-					id: cue.id,
-					startMs: cue.startMs,
-					endMs: cue.endMs,
-					text: cue.text,
-					words: words.map((word, index) => ({
-						cueId: cue.id,
-						cueWordIndex: index,
-						startMs: word.startMs,
-						endMs: word.endMs,
-						text: word.text,
-						leadingSpace: Boolean(word.leadingSpace),
-					})),
-				};
-				return updateCaptionCuesForEditedTarget(captions, target, text);
-			});
+			setAutoCaptions((captions) =>
+				captions.map((cue) => (cue.id === id ? editCueText(cue, text) : cue)),
+			);
 		},
 		[setAutoCaptions],
 	);
@@ -197,6 +167,19 @@ export function useCaptionCommands({
 	}, [setAutoCaptionSettings, setAutoCaptions]);
 
 	return {
+		captionEditor: {
+			mediaDurationMs: () =>
+				Math.ceil((videoPlaybackRef.current?.video?.duration ?? 0) * 1000),
+			apply: (cues: CaptionCue[], imported: boolean) => {
+				cancelEdit();
+				setSelectedCaptionId(null);
+				setAutoCaptions(cues);
+				if (imported)
+					setAutoCaptionSettings((current) =>
+						current.enabled ? current : { ...current, enabled: true },
+					);
+			},
+		},
 		handleSelectCaption,
 		handleBeginCaptionEdit,
 		handleCaptionTextEdit,

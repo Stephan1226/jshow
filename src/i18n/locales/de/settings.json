@@ -292,6 +292,21 @@
 			"parakeet-v3": "25 europäische Sprachen",
 			"whisper-base": "Mehrsprachig · 99 Sprachen",
 			"whisper-small": "Mehrsprachig · 99 Sprachen"
+		},
+		"tools": {
+			"title": "Untertitel bearbeiten und importieren",
+			"hint": "Die Zeiten beziehen sich auf das Originalvideo. Beim Anwenden ersetzt die importierte Datei die aktuellen Untertitel.",
+			"import": "SRT oder VTT importieren",
+			"offset": "Alle verschieben (ms)",
+			"find": "Suchen",
+			"replace": "Ersetzen durch",
+			"replaceAll": "Alle ersetzen",
+			"invalidFile": "Wähle eine UTF-8-Datei im Format SRT oder WebVTT bis 2 MB. Prüfe leere, unsortierte und überlappende Untertitel.",
+			"range": "Gib ganze Millisekunden ein. Alle Untertitel müssen innerhalb des Originalvideos liegen.",
+			"invalidText": "Jeder Untertitel braucht 1 bis 4.096 Zeichen.",
+			"stale": "Untertitel wurden geändert. Öffne den Editor erneut.",
+			"previous": "Vorherige Seite",
+			"next": "Nächste Seite"
 		}
 	},
 	"crop": {

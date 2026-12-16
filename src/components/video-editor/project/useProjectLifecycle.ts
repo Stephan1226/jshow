@@ -45,6 +45,7 @@ type Input = {
 	setIsPlaying: Dispatch<SetStateAction<boolean>>;
 	setCurrentTime: Dispatch<SetStateAction<number>>;
 	setDuration: Dispatch<SetStateAction<number>>;
+	remountPreview: () => void;
 	applySessionPresentation: (
 		session:
 			| { hideOverlayCursorByDefault?: boolean; nativeCaptureUnavailable?: boolean }
@@ -139,6 +140,9 @@ export function useProjectLifecycle(input: Input) {
 			current.setIsPlaying(false);
 			current.setCurrentTime(0);
 			current.setDuration(0);
+			// Another project can point at the current video. Recreate the
+			// player to receive its duration again and clear the old playhead.
+			if (project.videoPath === videoUrl) current.remountPreview();
 			project.setError(null);
 			project.setVideoSourcePath(sourcePath);
 			project.setCurrentProjectPath(path ?? null);

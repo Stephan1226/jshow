@@ -292,6 +292,21 @@
 			"parakeet-v3": "25 langues européennes",
 			"whisper-base": "Multilingue · 99 langues",
 			"whisper-small": "Multilingue · 99 langues"
+		},
+		"tools": {
+			"title": "Modifier et importer les sous-titres",
+			"hint": "Les temps suivent la vidéo d’origine. Valider un import remplace les sous-titres actuels.",
+			"import": "Importer un SRT ou VTT",
+			"offset": "Tout décaler (ms)",
+			"find": "Rechercher",
+			"replace": "Remplacer par",
+			"replaceAll": "Tout remplacer",
+			"invalidFile": "Choisissez un fichier SRT ou WebVTT UTF-8 de 2 Mo maximum. Vérifiez les sous-titres vides, désordonnés ou superposés.",
+			"range": "Entrez un nombre entier de millisecondes qui garde tous les sous-titres dans la vidéo d’origine.",
+			"invalidText": "Chaque sous-titre doit contenir de 1 à 4 096 caractères.",
+			"stale": "Les sous-titres ont changé. Rouvrez l’éditeur.",
+			"previous": "Page précédente",
+			"next": "Page suivante"
 		}
 	},
 	"crop": {

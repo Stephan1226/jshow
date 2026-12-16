@@ -81,7 +81,12 @@ function webcamView(overrides: Partial<ComponentProps<typeof WebcamSettings>> = 
 function captionView(overrides: Partial<ComponentProps<typeof CaptionGenerationSettings>> = {}) {
 	return CaptionGenerationSettings({
 		advanced: true,
-		captionCueCount: 2,
+		cues: [0, 1].map((i) => ({
+			id: String(i),
+			startMs: i * 1000,
+			endMs: (i + 1) * 1000,
+			text: "sample",
+		})),
 		autoCaptionSettings: { ...DEFAULT_AUTO_CAPTION_SETTINGS, fontFamily: "Saved font" },
 		whisperModelPath: "/models/small.bin",
 		whisperModelDownloadStatus: "downloaded",
@@ -273,7 +278,7 @@ describe("caption generation settings controls", () => {
 
 	it("disables clearing an empty timeline and retains model download progress", () => {
 		const tree = captionView({
-			captionCueCount: 0,
+			cues: [],
 			whisperModelPath: null,
 			whisperModelDownloadStatus: "downloading",
 			whisperModelDownloadProgress: 42.7,

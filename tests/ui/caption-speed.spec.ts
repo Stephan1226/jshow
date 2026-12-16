@@ -28,6 +28,9 @@ test("captions render in preview and remain synchronized at 1x, 2x and 4x", asyn
 		.filter({ has: show })
 		.locator('[data-slot="switch-control"]')
 		.click();
+	// The default Reveal preset only shows words spoken so far. Use a full
+	// line for the exact inline text checks at the midpoint of each cue.
+	await page.getByRole("button", { name: "Minimal", exact: true }).click();
 	const strip = (await page.locator("[data-caption-add-target]").boundingBox())!;
 	await page.mouse.click(strip.x + strip.width / 6, strip.y + 8);
 	const caption = page.locator('[data-variant="caption"]');
@@ -45,7 +48,7 @@ test("captions render in preview and remain synchronized at 1x, 2x and 4x", asyn
 	await text.press("Enter");
 	const selectionColors = await caption.locator(".timeline-block").evaluate((node) => {
 		const probe = document.createElement("div");
-		probe.style.borderColor = "var(--accent)";
+		probe.style.borderColor = "color-mix(in srgb, var(--accent) 60%, white)";
 		document.body.append(probe);
 		const expected = getComputedStyle(probe).borderColor;
 		probe.remove();
