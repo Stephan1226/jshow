@@ -178,6 +178,7 @@ export function createModernExportOperations(session: ModernExportSession): Mode
 				totalFrames,
 				map,
 				metalEnabled(),
+				() => session.throwIfCancelled(),
 			);
 		},
 		tryExportNativeStaticLayout(

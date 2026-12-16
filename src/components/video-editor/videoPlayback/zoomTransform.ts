@@ -35,6 +35,7 @@ export function createMotionBlurState(): MotionBlurState {
 }
 
 interface TransformParams {
+	filterArea?: Container["filterArea"];
 	cameraContainer: Container;
 	zoomBlurFilter?: ZoomBlurFilter | null;
 	motionBlurFilter?: MotionBlurFilter | null;
@@ -167,6 +168,7 @@ export function computeFocusFromTransform({
 }
 
 export function applyZoomTransform({
+	filterArea,
 	cameraContainer,
 	zoomBlurFilter,
 	motionBlurFilter,
@@ -209,6 +211,15 @@ export function applyZoomTransform({
 
 	cameraContainer.scale.set(transform.scale);
 	cameraContainer.position.set(transform.x, transform.y);
+	// Pixi transforms filterArea into world space. Keep this surface aligned
+	// with the viewport so zoom centers stay in the same space on all sides
+	// even when unequal padding pushes the camera to a positive offset.
+	if (filterArea && transform.scale > 0) {
+		filterArea.x = -transform.x / transform.scale;
+		filterArea.y = -transform.y / transform.scale;
+		filterArea.width = stageSize.width / transform.scale;
+		filterArea.height = stageSize.height / transform.scale;
+	}
 	const resolvedTuning = resolveMotionBlurTuning(motionBlurTuning);
 	const blurEnabled = Number.isFinite(motionBlurAmount) && motionBlurAmount > 0;
 

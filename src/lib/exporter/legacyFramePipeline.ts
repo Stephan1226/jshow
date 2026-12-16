@@ -13,6 +13,7 @@ export async function renderFrame(
 		| "sourceRedactionTextureActive"
 		| "app"
 		| "videoContainer"
+		| "videoEffectsContainer"
 		| "cameraContainer"
 		| "compositeCtx"
 		| "currentVideoTime"
@@ -140,6 +141,7 @@ export async function renderFrame(
 	}
 
 	applyZoomTransform({
+		filterArea: context.videoEffectsContainer?.filterArea,
 		cameraContainer: context.cameraContainer,
 		zoomBlurFilter: context.zoomBlurFilter,
 		motionBlurFilter: context.motionBlurFilter,

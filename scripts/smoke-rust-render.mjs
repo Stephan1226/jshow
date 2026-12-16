@@ -238,6 +238,101 @@ try {
 		contrast(file("encoded-stripes.mp4")) > 0.85 * contrast(stripes),
 		"Chroma contrast must be retained",
 	);
+	// Compare the Metal shutter against an independent screen-space
+	// reconstruction. A fixed high bitrate here isolates filtering from the
+	// bitrate allocation of two different H.264 encoders on a dense grid.
+	const grid = file("grid.mp4");
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=white:size=640x360:rate=30:duration=1,drawgrid=width=23:height=21:thickness=5:color=black",
+		"-pix_fmt",
+		"yuv420p",
+		"-c:v",
+		"libx264",
+		"-crf",
+		"1",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+		grid,
+	);
+	const pan = [-23.10248, 9.1708, -2.31025, 0.91708, 7];
+	const sequence = run(grid, "grid-motion", {
+		...identity,
+		bitrate: 80_000_000,
+		zoomTelemetry: Array.from({ length: 30 }, (_, i) => ({
+			timeMs: (i * 1000) / 30,
+			x: -246.81,
+			y: -206.844,
+			scale: 1.8,
+			...(i % 2 ? { pan } : {}),
+		})),
+	});
+	assert.equal(sequence.status, 0, sequence.stderr);
+	const frames = convert(
+		"-i",
+		file("grid-motion.mp4"),
+		"-pix_fmt",
+		"yuv420p",
+		"-f",
+		"rawvideo",
+		"-",
+	);
+	const bytesPerFrame = 640 * 360 * 1.5;
+	assert.equal(frames.length, 30 * bytesPerFrame);
+	const sample = (x, y) => {
+		const i = Math.floor(y) * 640 + Math.floor(x);
+		const fx = x - Math.floor(x),
+			fy = y - Math.floor(y);
+		const row = (offset) => frames[offset] * (1 - fx) + frames[offset + 1] * fx;
+		return row(i) * (1 - fy) + row(i + 640) * fy;
+	};
+	let sum = 0,
+		count = 0;
+	const [dx, dy, sx, sy, pairs] = pan;
+	for (let y = 60; y < 300; y += 3)
+		for (let x = 65; x < 575; x += 3) {
+			let weighted = 0,
+				total = 0;
+			for (let i = 0; i < pairs; i++) {
+				const t = ((i + 0.5) * 2.5) / pairs,
+					weight = Math.exp(-0.5 * t * t);
+				weighted +=
+					weight *
+					(sample(x + sx + dx * t, y + sy + dy * t) +
+						sample(x + sx - dx * t, y + sy - dy * t));
+				total += 2 * weight;
+			}
+			for (const frame of [1, 7, 15, 29]) {
+				sum += (weighted / total - frames[frame * bytesPerFrame + y * 640 + x]) ** 2;
+				count++;
+			}
+		}
+	const rmse = Math.sqrt(sum / count);
+	console.log("Dense grid pan, luma RMSE", rmse);
+	assert(rmse < 4, "Grid motion no longer matches screen-space samples");
+	// Vertical movement has no horizontal component. Horizontal movement
+	// should blur the alternating columns and proves the shutter is active.
+	for (const [name, shutter, sharp] of [
+		["vertical", { pan: [0, 0.625, 0, 0.0625, 7] }, true],
+		["near-center", { radial: [320, 180, 0.000101] }, true],
+		["horizontal", { pan: [3.125, 0, 0.3125, 0, 7] }, false],
+	]) {
+		const result = run(stripes, name, {
+			...identity,
+			zoomTelemetry: Array.from({ length: 30 }, (_, i) => ({
+				timeMs: (i * 1000) / 30,
+				x: 0,
+				y: 0,
+				scale: 1,
+				...shutter,
+			})),
+		});
+		assert.equal(result.status, 0, result.stderr);
+		const ratio = contrast(file(name + ".mp4")) / contrast(stripes);
+		assert(sharp ? ratio > 0.85 : ratio < 0.3, name + " chroma contrast ratio " + ratio);
+	}
 	for (const [name, primaries, transfer] of [
 		["p3", 12, 1],
 		["srgb", 1, 13],

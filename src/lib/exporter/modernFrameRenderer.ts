@@ -185,6 +185,7 @@ export class FrameRenderer implements FrameRenderContext {
 		}
 
 		applyZoomTransform({
+			filterArea: this.scene.videoEffectsContainer?.filterArea,
 			cameraContainer: this.scene.cameraContainer,
 			zoomBlurFilter: this.scene.zoomBlurFilter,
 			motionBlurFilter: this.scene.motionBlurFilter,

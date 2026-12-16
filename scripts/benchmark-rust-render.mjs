@@ -86,7 +86,15 @@ async function compare(a, b, control = false) {
 	const lowest = Math.min(...perFrame);
 	console.log({ score, lowest, worstFrame: perFrame.indexOf(lowest) });
 	if (control) {
-		assert(lowest < 0.95, "Expected the unblurred control to differ on moving frames");
+		// A working pan must not conceal a missing zoom shutter, or vice versa.
+		for (const [mode, begin, end] of [
+			["zoom", 49, 60],
+			["pan", 100, 150],
+		]) {
+			const minimum = Math.min(...perFrame.slice(begin, end));
+			console.log(mode, "control minimum", minimum);
+			assert(minimum < 0.95, "Missing " + mode + " blur, control SSIM " + minimum);
+		}
 		return score;
 	}
 	assert(lowest > 0.96, "Unexpected individual frame divergence, SSIM " + lowest);
@@ -94,7 +102,7 @@ async function compare(a, b, control = false) {
 	return score;
 }
 
-async function run(mode, index, control = false) {
+async function run(mode, index, control = "") {
 	const output = path.join(dir, mode + "-" + index + ".mp4");
 	const start = performance.now();
 	const cleanEnv = Object.fromEntries(
@@ -147,7 +155,7 @@ async function run(mode, index, control = false) {
 	if (mode === "metal") assert.equal(hash(source), hash(output), "Source AAC changed");
 	const measured = { elapsedMs: report.elapsedMs, wallMs, mbps: Number(video.bit_rate) / 1e6 };
 	if (!control) samples[mode].push(measured);
-	console.log(control ? "motion off" : mode, index + 1, measured);
+	console.log(control || mode, index + 1, measured);
 	return output;
 }
 try {
@@ -156,33 +164,36 @@ try {
 		path.join(profile, "app-settings.json"),
 		JSON.stringify({ "jshow.locale": "en", "jshow.checkUpdates": false }),
 	);
-	convert(
-		"-f",
-		"lavfi",
-		"-i",
-		"testsrc2=size=1920x1080:rate=30:duration=8",
-		"-f",
-		"lavfi",
-		"-i",
-		"sine=frequency=550:sample_rate=48000:duration=8",
-		"-af",
-		"volume='between(mod(t,1),0.2,0.4)':eval=frame",
-		"-pix_fmt",
-		"yuv420p",
-		"-codec:v",
-		"libx264",
-		"-preset",
-		"veryfast",
-		"-crf",
-		"18",
-		"-bsf:v",
-		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
-		"-c:a",
-		"aac",
-		"-b:a",
-		"160k",
-		source,
-	);
+	const generate = (video) =>
+		convert(
+			"-y",
+			"-f",
+			"lavfi",
+			"-i",
+			video,
+			"-f",
+			"lavfi",
+			"-i",
+			"sine=frequency=550:sample_rate=48000:duration=8",
+			"-af",
+			"volume='between(mod(t,1),0.2,0.4)':eval=frame",
+			"-pix_fmt",
+			"yuv420p",
+			"-codec:v",
+			"libx264",
+			"-preset",
+			"veryfast",
+			"-crf",
+			"18",
+			"-bsf:v",
+			"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+			"-c:a",
+			"aac",
+			"-b:a",
+			"160k",
+			source,
+		);
+	generate("testsrc2=size=1920x1080:rate=30:duration=8");
 	assert.equal(probe(source)[0].color_transfer, "iec61966-2-1");
 	checkPulses(source);
 	if (motion) {
@@ -239,8 +250,119 @@ try {
 		const sharp = JSON.parse(await readFile(project, "utf8"));
 		sharp.editor.zoomMotionBlur = 0;
 		await writeFile(project, JSON.stringify(sharp));
-		const control = await run("metal", runs, true);
+		const control = await run("metal", runs, "motion off");
 		await compare(path.join(dir, "metal-0.mp4"), control, true);
+
+		// During a connected zoom the inferred center moves offscreen. A
+		// black strip over white used to pass even the per-frame SSIM check.
+		await rm(source + ".cursor.json");
+		generate("color=white:size=1920x1080:rate=30:duration=8");
+		await writeFile(
+			project,
+			JSON.stringify({
+				version: 2,
+				videoPath: source,
+				editor: {
+					padding: 0,
+					backgroundBlur: 0,
+					borderRadius: 0,
+					wallpaper: "#000000",
+					showCursor: false,
+					zoomMotionBlur: 0.35,
+					showShadow: false,
+					connectZooms: true,
+					zoomRegions: [
+						{
+							id: "left",
+							startMs: 1000,
+							endMs: 3000,
+							depth: 3,
+							mode: "manual",
+							focus: { cx: 0.01, cy: 0.5 },
+						},
+						{
+							id: "right",
+							startMs: 3250,
+							endMs: 5500,
+							depth: 6,
+							mode: "manual",
+							focus: { cx: 0.99, cy: 0.5 },
+						},
+					],
+				},
+			}),
+		);
+		for (const mode of ["stream", "metal"]) {
+			const file = await run(mode, runs + 1, "connected zoom " + mode);
+			const border = convert(
+				"-i",
+				file,
+				"-vf",
+				"select='between(n,93,97)',crop=2560:2:0:720",
+				"-fps_mode",
+				"passthrough",
+				"-pix_fmt",
+				"gray",
+				"-f",
+				"rawvideo",
+				"-",
+			);
+			assert.equal(border.length, 5 * 2560 * 2);
+			assert(
+				border.every((y) => y > 245),
+				mode + " darkened a white frame near the viewport edge",
+			);
+		}
+		// Unequal padding can translate the filter origin. Check the
+		// position of the blurred boundary within the native QHD output.
+		await writeFile(
+			project,
+			JSON.stringify({
+				version: 2,
+				videoPath: source,
+				editor: {
+					padding: { left: 0, right: 100, top: 0, bottom: 0, linked: false },
+					backgroundBlur: 0,
+					borderRadius: 0,
+					wallpaper: "#000000",
+					showCursor: false,
+					zoomMotionBlur: 0.35,
+					showShadow: false,
+					zoomRegions: [
+						{
+							id: "left",
+							startMs: 1600,
+							endMs: 5400,
+							depth: 3,
+							mode: "manual",
+							focus: { cx: 0.01, cy: 0.5 },
+						},
+					],
+				},
+			}),
+		);
+		const edges = [];
+		for (const mode of ["stream", "metal"]) {
+			const file = await run(mode, runs + 2, "unequal padding " + mode);
+			const row = convert(
+				"-i",
+				file,
+				"-vf",
+				"select='eq(n,51)',crop=2560:2:0:720",
+				"-frames:v",
+				"1",
+				"-pix_fmt",
+				"gray",
+				"-f",
+				"rawvideo",
+				"-",
+			);
+			const edge = row.findIndex((y) => y > 128);
+			assert(edge > 10 && edge < 100, mode + " failed to draw the left margin");
+			edges.push(edge);
+		}
+		console.log("unequal padding, QHD edge", edges);
+		assert(Math.abs(edges[0] - edges[1]) <= 2, "Unequal padding shifted the camera blur");
 	}
 	const time = (mode, key) => median(samples[mode].map((r) => r[key]));
 	console.log(

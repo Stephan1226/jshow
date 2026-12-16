@@ -182,7 +182,6 @@ export async function exportNativeStaticLayout(
 		: 0;
 	const webcamOverlay = hooks.getNativeStaticLayoutWebcamOverlay();
 	let cursorTelemetry = metal ? undefined : hooks.getNativeStaticLayoutCursorTelemetry();
-	const zoomTelemetry = hooks.getNativeStaticLayoutZoomTelemetry(layout, totalFrames);
 	const needsTimelineMap = hooks.shouldUseNativeStaticLayoutTimelineMap(
 		videoInfo,
 		effectiveDuration,
@@ -350,6 +349,8 @@ export async function exportNativeStaticLayout(
 
 	let editedAudioTemp: string | undefined;
 	try {
+		session.throwIfCancelled();
+		const zoomTelemetry = await hooks.getNativeStaticLayoutZoomTelemetry(layout, totalFrames);
 		session.throwIfCancelled();
 		if (metal && needsPointer) {
 			cursorTelemetry = await sampleMetalPointer(
