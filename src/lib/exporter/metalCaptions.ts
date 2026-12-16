@@ -1,3 +1,4 @@
+import { MAX_CAPTION_LENGTH, MAX_CUES, MAX_TEXT_LENGTH, MAX_WORDS } from "@/shared/captionLimits";
 import {
 	CAPTION_ATLAS_BYTES,
 	CAPTION_ATLAS_EDGE,
@@ -148,7 +149,20 @@ export async function buildMetalCaptions(
 		throw new CaptionAtlasLimit();
 	// Keep a speculative native attempt bounded on very large saved projects.
 	// A fallback can still render the original track without building an atlas.
-	if (config.autoCaptions.length > 12000) throw new CaptionAtlasLimit();
+	signal.throwIfAborted();
+	if (config.autoCaptions.length > MAX_CUES) throw new CaptionAtlasLimit();
+	let wordCount = 0,
+		characterCount = 0;
+	for (const cue of config.autoCaptions) {
+		if (cue.text.length > MAX_CAPTION_LENGTH || (cue.words?.length ?? 0) > MAX_CAPTION_LENGTH)
+			throw new CaptionAtlasLimit();
+		const glyphCount = cue.words?.reduce((n, word) => n + word.text.length, 0) ?? 0;
+		if (glyphCount > MAX_CAPTION_LENGTH) throw new CaptionAtlasLimit();
+		characterCount += Math.max(cue.text.length, glyphCount);
+		wordCount += cue.words?.length || cue.text.match(/\S+/g)?.length || 0;
+		if (wordCount > MAX_WORDS || characterCount > MAX_TEXT_LENGTH)
+			throw new CaptionAtlasLimit();
+	}
 	const fontFamily = await ensureCaptionRasterFont(config, signal);
 	signal.throwIfAborted();
 	const canvas = document.createElement("canvas");

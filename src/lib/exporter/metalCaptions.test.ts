@@ -68,3 +68,21 @@ describe("Metal caption sprites", () => {
 		).rejects.toMatchObject({ name: "AbortError" });
 	});
 });
+
+it("declines pathological restored caption payloads before measuring glyphs", async () => {
+	const cue = config.autoCaptions[0],
+		signal = new AbortController().signal;
+	for (const words of [
+		[{ ...cue, text: "A".repeat(5000) }],
+		Array(5000).fill({ ...cue, text: "\u200b" }),
+	]) {
+		await expect(
+			buildMetalCaptions(
+				{ ...config, autoCaptions: [{ ...cue, words }] },
+				30,
+				undefined,
+				signal,
+			),
+		).rejects.toThrow(CaptionAtlasLimit);
+	}
+});

@@ -1,6 +1,7 @@
 import type { SpeedRegion, TrimRegion } from "@/components/video-editor/types";
 import { getEffectiveVideoStreamDurationSeconds } from "@/lib/mediaTiming";
 import { renderFrameCount } from "@/shared/renderFrameCount";
+import { sourceMicros } from "./clipSourceClock";
 import { withMediaDeadline } from "./mediaDeadline";
 import {
 	buildVideoDecodeFailure,
@@ -453,7 +454,7 @@ export async function decodeVideoStreamAttempt(
 					segmentFrameIndex,
 					targetFrameRate,
 				);
-				if (Math.round(sourceTimeSec * 1_000_000) >= frameTimeUs) {
+				if (sourceMicros(sourceTimeSec * 1000) >= frameTimeUs) {
 					break;
 				}
 

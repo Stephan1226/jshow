@@ -384,7 +384,11 @@ function buildCaptionLines(options: {
 	for (let startIndex = wordCount - 1; startIndex >= 0; startIndex -= 1) {
 		let lineWidth = plainWordWidths[startIndex];
 
-		for (let endIndex = startIndex; endIndex < wordCount; endIndex += 1) {
+		// Some restored transcripts have thousands of individually timed
+		// zero-width tokens with no spaces. Width alone cannot bound the
+		// line-break search on that input.
+		const searchEnd = Math.min(wordCount, startIndex + 512);
+		for (let endIndex = startIndex; endIndex < searchEnd; endIndex += 1) {
 			if (endIndex > startIndex) {
 				if (options.words[endIndex].forcedBreakBefore) {
 					break;
@@ -582,6 +586,11 @@ export function prepareCaptionLayout(
 		if (indices) indices.push(index);
 		else wordIndices.set(word.cueId, [index]);
 	});
+	// Saved word timings can arrive out of order. Stable sorting preserves
+	// the last spoken word when two starts coincide.
+	for (const indices of wordIndices.values())
+		if (indices.length > 1)
+			indices.sort((a, b) => sourceWords[a].startMs - sourceWords[b].startMs);
 	const preparePage = (page: CaptionPageLayout) => {
 		const visibleWords = page.lines.flatMap((line) => line.words);
 		const hasWordTimings = visibleWords.every((word) => word.hasRealTiming);
@@ -634,15 +643,15 @@ export function prepareCaptionLayout(
 		// The visible page owns the cue through overlaps and bridged gaps.
 		const currentCue = prepared.cue;
 		// Hold emphasis through acoustic gaps; a cue lead-in cannot highlight its predecessor.
-		let activeWordIndex = -1;
-		for (const index of wordIndices.get(currentCue.id) ?? []) {
-			const word = sourceWords[index];
-			if (
-				timeMs >= word.startMs &&
-				(activeWordIndex < 0 || word.startMs >= sourceWords[activeWordIndex].startMs)
-			)
-				activeWordIndex = index;
+		const indices = wordIndices.get(currentCue.id) ?? [];
+		let lo = 0,
+			hi = indices.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if (sourceWords[indices[mid]].startMs <= timeMs) lo = mid + 1;
+			else hi = mid;
 		}
+		const activeWordIndex = lo ? indices[lo - 1] : -1;
 		const activeWord = words[activeWordIndex];
 		let visibleLines = prepared.page.lines.map((line) => ({
 			...line,

@@ -17,7 +17,7 @@ describe("explicit clip export timeline", () => {
 			{ id: "a", startMs: 0, endMs: 1000, sourceStartMs: 0, speed: 3 },
 			{ id: "b", startMs: 2000, endMs: 4000, sourceStartMs: 6000, speed: 3 },
 		]);
-		expect(runs).toEqual([
+		expect(runs).toMatchObject([
 			[
 				{ startSec: 0, endSec: 3, speed: 3, outputStartSec: 0, outputEndSec: 1 },
 				{ startSec: 6, endSec: 12, speed: 3, outputStartSec: 2, outputEndSec: 4 },

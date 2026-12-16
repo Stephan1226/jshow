@@ -7,8 +7,10 @@ import {
 	type TrimRegion,
 } from "@/components/video-editor/types";
 import { renderFrameCount } from "@/shared/renderFrameCount";
+import { clipClock, clipSourceTimeMs } from "./clipSourceClock";
 
 export interface VideoSegment {
+	clock?: ReturnType<typeof clipClock>;
 	startSec: number;
 	endSec: number;
 	speed: number;
@@ -73,6 +75,7 @@ export function buildClipDecodeRuns(clips: ClipRegion[]): VideoSegment[][] {
 	const runs: VideoSegment[][] = [];
 	for (const clip of sortClipRegions(clips)) {
 		const segment: VideoSegment = {
+			clock: clipClock(clip),
 			startSec: getClipSourceStartMs(clip) / 1000,
 			endSec: getClipSourceEndMs(clip) / 1000,
 			speed: clip.speed,
@@ -96,6 +99,12 @@ export function segmentFrameCount(segment: VideoSegment, fps: number): number {
 }
 
 export function segmentSourceTime(segment: VideoSegment, index: number, fps: number): number {
+	if (segment.clock) {
+		const frame =
+			(segment.outputFrameStart ??
+				renderFrameCount(segment.clock.outputStartMs / 1000, fps)) + index;
+		return clipSourceTimeMs(segment.clock, (frame * 1000) / fps) / 1000;
+	}
 	if (segment.outputFrameStart !== undefined)
 		return segment.startSec + (index / fps) * segment.speed;
 	const outputOffset =
@@ -129,6 +138,7 @@ export function sliceVideoSegmentsToFrameWindow(
 		const sourceStart = segmentSourceTime(segment, first - segmentStart, fps);
 		result.push({
 			startSec: sourceStart,
+			clock: segment.clock,
 			// Keep the original cut boundary when selecting the presented frame.
 			endSec: segment.endSec,
 			speed: segment.speed,

@@ -1,8 +1,5 @@
-import {
-	type ClipRegion,
-	getClipSourceStartMs,
-	sortClipRegions,
-} from "@/components/video-editor/types";
+import { type ClipRegion, sortClipRegions } from "@/components/video-editor/types";
+import { clipClock, clipSourceTimeMs } from "./clipSourceClock";
 import type { NativeStaticLayoutTimelineSegment } from "./nativeExportTimeline";
 
 export function metalEnabled() {
@@ -16,8 +13,8 @@ export function metalClipTimeline(clips: ClipRegion[]): NativeStaticLayoutTimeli
 	let previousOutput = 0;
 	let previousSource = 0;
 	for (const clip of sortClipRegions(clips)) {
-		const sourceStartMs = getClipSourceStartMs(clip);
-		const { startMs: outputStartMs, endMs: outputEndMs, speed } = clip;
+		const clock = clipClock(clip);
+		const { sourceStartMs, sourceEndMs, outputStartMs, outputEndMs, speed } = clock;
 		if (
 			![sourceStartMs, outputStartMs, outputEndMs, speed].every(Number.isFinite) ||
 			outputStartMs !== previousOutput ||
@@ -27,13 +24,13 @@ export function metalClipTimeline(clips: ClipRegion[]): NativeStaticLayoutTimeli
 			speed > 30
 		)
 			return [];
-		const sourceEndMs = sourceStartMs + (outputEndMs - outputStartMs) * speed;
+
 		if (
 			(clip.sourceMinMs !== undefined && sourceStartMs < clip.sourceMinMs) ||
 			(clip.sourceMaxMs !== undefined && sourceEndMs > clip.sourceMaxMs)
 		)
 			return [];
-		segments.push({ sourceStartMs, sourceEndMs, outputStartMs, outputEndMs, speed });
+		segments.push(clock);
 		previousSource = sourceEndMs;
 		previousOutput = outputEndMs;
 	}
@@ -52,8 +49,6 @@ export function sourceClock(segments: NativeStaticLayoutTimelineSegment[]) {
 			else hi = mid;
 		}
 		const segment = segments[lo];
-		return segment
-			? segment.sourceStartMs + Math.max(0, outputMs - segment.outputStartMs) * segment.speed
-			: outputMs;
+		return segment ? clipSourceTimeMs(segment, outputMs) : outputMs;
 	};
 }
