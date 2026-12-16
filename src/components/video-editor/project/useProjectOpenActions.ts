@@ -524,9 +524,11 @@ export function useProjectOpenActions({
 	}, [handleOpenProjectBrowser, project.projectBrowserOpen]);
 
 	useEffect(() => {
-		const removeLoad = window.electronAPI.onMenuLoadProject(
-			() => void handleOpenProjectBrowser(),
-		);
+		const removeLoad = project.loading
+			? undefined
+			: window.electronAPI.onMenuLoadProject(() => {
+					if (!project.projectBrowserOpen) void handleOpenProjectBrowser();
+				});
 		const removeSave = window.electronAPI.onMenuSaveProject(handleSaveProject);
 		const removeSaveAs = window.electronAPI.onMenuSaveProjectAs(handleSaveProjectAs);
 		return () => {
@@ -534,7 +536,13 @@ export function useProjectOpenActions({
 			removeSave?.();
 			removeSaveAs?.();
 		};
-	}, [handleOpenProjectBrowser, handleSaveProject, handleSaveProjectAs]);
+	}, [
+		handleOpenProjectBrowser,
+		handleSaveProject,
+		handleSaveProjectAs,
+		project.loading,
+		project.projectBrowserOpen,
+	]);
 
 	const handleDeleteProjects = useCallback(
 		async (

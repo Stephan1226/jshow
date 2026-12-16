@@ -101,8 +101,9 @@ let quitCleanupState: "idle" | "waiting" | "ready" = "idle";
 // priority over a general request to bring the application forward.
 let reopenAfterCleanup = false;
 let pendingMenuAction: ProjectMenuAction | undefined;
+let finishDeferredExit: (() => void) | undefined;
 function deferWhileClosing() {
-	if (quitCleanupState !== "waiting") return false;
+	if (!isAppQuitting || quitCleanupState === "ready") return false;
 	reopenAfterCleanup = true;
 	return true;
 }
@@ -114,7 +115,7 @@ function showPendingDocument() {
 	if (
 		!startupWindowsReady ||
 		!pendingDocument ||
-		quitCleanupState === "waiting" ||
+		isAppQuitting ||
 		desktopRecordingActive ||
 		exportingRenderers.size
 	)
@@ -135,6 +136,7 @@ ipcMain.handle("take-project-document", (event) => {
 	const editor = BrowserWindow.fromWebContents(event.sender);
 	if (
 		!editor ||
+		isAppQuitting ||
 		!isOwnedEditorWindow(editor) ||
 		!isTrustedRenderer(event) ||
 		desktopRecordingActive ||
@@ -337,7 +339,7 @@ const appLinks = createAppLinkRelay({
 });
 
 function bringAppForward() {
-	if (deferWhileClosing() || isAppQuitting) return;
+	if (deferWhileClosing()) return;
 	focusOrCreateMainWindow();
 	// Windows refuses focus() from a background process (the browser owns the
 	// foreground), so the window would only flash in the taskbar. Briefly making
@@ -640,8 +642,11 @@ function isOwnedEditorWindow(window: BrowserWindow): boolean {
 
 function sendEditorMenuAction(channel: ProjectMenuAction, capturedTarget?: BrowserWindow) {
 	if (!startupWindowsReady) return;
-	if (deferWhileClosing()) {
-		if (!capturedTarget) pendingMenuAction = channel;
+	if (isAppQuitting) {
+		// Save commands belong to the document that is closing. Never
+		// replay them on a newly created editor or a different document.
+		if (!capturedTarget && channel === "menu-load-project" && deferWhileClosing())
+			pendingMenuAction = channel;
 		return;
 	}
 	if (getOnboardingWindow()) {
@@ -987,7 +992,14 @@ function createEditorWindowWrapper() {
 	});
 
 	const closeAfterSave = () => {
-		if (process.platform === "win32" && !isAppQuitting && !getOnboardingWindow())
+		if (isAppQuitting) {
+			// Preventing close to await an asynchronous save canceled the
+			// original quit attempt. Continue without requesting a second save.
+			isForceClosing = true;
+			app.quit();
+			return;
+		}
+		if (process.platform === "win32" && !getOnboardingWindow())
 			closeEditorWindowToHud(editorWindow);
 		else closeEditorWindowBypassingUnsavedPrompt(editorWindow);
 	};
@@ -1016,10 +1028,7 @@ function createEditorWindowWrapper() {
 		},
 		close: closeAfterSave,
 		cancel: () => {
-			if (isAppQuitting) {
-				isAppQuitting = false;
-				setDesktopPresenceQuitting(false);
-			}
+			if (isAppQuitting) resumeAfterQuit();
 		},
 	});
 	editorWindow.once("closed", closeSave.dispose);
@@ -1072,17 +1081,36 @@ app.on("quit", () => {
 	void appLinks.close();
 });
 
+function resumeAfterQuit() {
+	const menu = pendingMenuAction;
+	const reopen = reopenAfterCleanup;
+	reopenAfterCleanup = false;
+	pendingMenuAction = undefined;
+	quitCleanupState = "idle";
+	isAppQuitting = false;
+	setDesktopPresenceQuitting(false);
+	if (!reopen) return;
+	if (pendingDocument) showPendingDocument();
+	else if (menu) sendEditorMenuAction(menu);
+	else bringAppForward();
+}
+
 app.on("will-quit", (event) => {
 	setRecordingZoomShortcutActive(false);
 	if (quitCleanupState === "ready") return;
 	if (quitCleanupState === "waiting") {
 		event.preventDefault();
+		// A subsequent explicit quit supersedes an earlier launch request.
+		reopenAfterCleanup = false;
+		pendingMenuAction = undefined;
+		pendingDocument = null;
+		finishDeferredExit?.();
 		return;
 	}
 	const cleanup = cleanupNativeVideoExportSessions();
 	const diagnosticWrites = drainAppProcessDiagnostics();
 	const captions = captionJob.shutdown();
-	if (!cleanup && !diagnosticWrites && !captions) return;
+	if (!cleanup && !diagnosticWrites && !captions && !reopenAfterCleanup) return;
 	event.preventDefault();
 	quitCleanupState = "waiting";
 	let timeout: NodeJS.Timeout | undefined;
@@ -1091,21 +1119,24 @@ app.on("will-quit", (event) => {
 	});
 	// A native recognition window already in progress must deliver its
 	// callback before Node exits. Cancel all further windows immediately.
-	const otherCleanup = Promise.race([Promise.allSettled([cleanup, diagnosticWrites]), deadline]);
-	void Promise.allSettled([otherCleanup, captions]).finally(() => {
+	const drained = Promise.allSettled([cleanup, diagnosticWrites]);
+	void Promise.allSettled([Promise.race([drained, deadline]), captions]).then(async () => {
 		clearTimeout(timeout);
+		// The exit deadline is best effort. Reusing this process requires
+		// actual cleanup, even if a slow write passed that deadline.
 		if (reopenAfterCleanup) {
-			const menu = pendingMenuAction;
-			reopenAfterCleanup = false;
-			pendingMenuAction = undefined;
-			quitCleanupState = "idle";
-			isAppQuitting = false;
-			captionJob.resume();
-			setDesktopPresenceQuitting(false);
-			if (pendingDocument) showPendingDocument();
-			else if (menu) sendEditorMenuAction(menu);
-			else bringAppForward();
-			return;
+			await Promise.race([
+				drained,
+				new Promise<void>((resolve) => {
+					finishDeferredExit = resolve;
+				}),
+			]);
+			finishDeferredExit = undefined;
+			if (reopenAfterCleanup) {
+				captionJob.resume();
+				resumeAfterQuit();
+				return;
+			}
 		}
 		quitCleanupState = "ready";
 		app.quit();
