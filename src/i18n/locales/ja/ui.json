@@ -59,7 +59,7 @@
 	"importFromClips": "クリップから読み込む",
 	"importFromDevice": "デバイスから読み込む…",
 	"libraryNavigation": "ライブラリのナビゲーション",
-	"originalRecordings": "元の録画",
+	"originalRecordings": "元の録画ファイル",
 	"folders": "フォルダー",
 	"newFolder": "新しいフォルダー",
 	"untitledFolder": "名称未設定フォルダー",
@@ -258,5 +258,10 @@
 		"changed": "ライブラリが変更されました。選択内容をもう一度確認してください。"
 	},
 	"exportVideo": "書き出し",
-	"checkOnLaunch": "起動時にアップデートを確認"
+	"checkOnLaunch": "起動時にアップデートを確認",
+	"revealSource": "元の動画を表示",
+	"revealSourceHint": "フォルダ内の元の動画を選択",
+	"revealSourceFailed": "元の動画を表示できません。移動または削除されていないか確認してください。",
+	"showCombined": "結合した動画を表示",
+	"originalListMissing": "このデバイスには元の録画リストがありません。結合した動画は表示できます。"
 }

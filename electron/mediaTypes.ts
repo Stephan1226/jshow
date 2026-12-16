@@ -2,6 +2,7 @@ import path from "node:path";
 
 export const MEDIA_CONTENT_TYPES: Record<string, string> = {
 	".mp4": "video/mp4",
+	".m4v": "video/mp4",
 	".webm": "video/webm",
 	".mov": "video/quicktime",
 	".mkv": "video/x-matroska",

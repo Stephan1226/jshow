@@ -10,10 +10,12 @@ import type { useExportDimensions } from "../export/useExportDimensions";
 import type { useExportSession } from "../export/useExportSession";
 import type { useExportSettings } from "../export/useExportSettings";
 import type { useExportStatusViewModel } from "../export/useExportStatusViewModel";
+import { fromFileUrl } from "../projectMediaPaths";
 import type { useProjectState } from "../state/useProjectState";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { AppFrameHeader } from "./AppFrameHeader";
 import { EditorExportMenu } from "./EditorExportMenu";
+import { RevealSourceButton } from "./RevealSourceButton";
 
 type Props = {
 	t: ReturnType<typeof useI18n>["t"];
@@ -97,6 +99,8 @@ export function EditorHeader(props: Props) {
 			renameButtonRef.current?.focus();
 		}
 	}, [isEditingProjectName]);
+	const source = fromFileUrl(project.videoSourcePath || project.videoPath || "");
+	const canReveal = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(source);
 	const recordingUnavailable =
 		exportSession.isExporting ||
 		exportSession.isOptimizingGif ||
@@ -190,6 +194,7 @@ export function EditorHeader(props: Props) {
 			<div className="editor-header-end sliding-highlight-group flex min-w-0 items-center justify-self-end gap-3">
 				<SlidingHighlight items=".button--ghost" />
 				<div className="flex items-center gap-1">
+					{canReveal && <RevealSourceButton key={source} source={source} />}
 					<Button
 						type="button"
 						variant="ghost"

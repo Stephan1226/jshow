@@ -258,5 +258,10 @@
 		"changed": "De bibliotheek is gewijzigd. Controleer je selectie opnieuw."
 	},
 	"exportVideo": "Exporteren",
-	"checkOnLaunch": "Bij opstarten controleren op updates"
+	"checkOnLaunch": "Bij opstarten controleren op updates",
+	"revealSource": "Toon origineel",
+	"revealSourceHint": "Toon de originele video in de map",
+	"revealSourceFailed": "Kan de originele video niet tonen. Controleer of deze verplaatst of verwijderd is.",
+	"showCombined": "Samengevoegde video tonen",
+	"originalListMissing": "De lijst met originele opnamen is op dit apparaat niet beschikbaar. Je kunt de samengevoegde video wel vinden."
 }

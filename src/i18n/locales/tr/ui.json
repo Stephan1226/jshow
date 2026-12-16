@@ -258,5 +258,10 @@
 		"changed": "Kitaplık değişti. Seçiminizi tekrar gözden geçirin."
 	},
 	"exportVideo": "Dışa aktar",
-	"checkOnLaunch": "Başlangıçta güncellemeleri denetle"
+	"checkOnLaunch": "Başlangıçta güncellemeleri denetle",
+	"revealSource": "Orijinali göster",
+	"revealSourceHint": "Orijinal videoyu klasöründe göster",
+	"revealSourceFailed": "Orijinal video gösterilemedi. Dosyanın taşınıp taşınmadığını veya silinip silinmediğini kontrol edin.",
+	"showCombined": "Birleştirilmiş videoyu göster",
+	"originalListMissing": "Orijinal kayıt listesi bu cihazda yok. Birleştirilmiş videoyu bulabilirsiniz."
 }

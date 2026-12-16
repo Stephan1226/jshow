@@ -59,7 +59,7 @@
 	"importFromClips": "從片段匯入",
 	"importFromDevice": "從裝置匯入…",
 	"libraryNavigation": "資料庫導覽",
-	"originalRecordings": "原始錄製內容",
+	"originalRecordings": "原始錄影",
 	"folders": "資料夾",
 	"newFolder": "新增資料夾",
 	"untitledFolder": "未命名資料夾",
@@ -258,5 +258,10 @@
 		"changed": "媒體庫已變更。請重新檢查所選項目。"
 	},
 	"exportVideo": "匯出",
-	"checkOnLaunch": "啟動時檢查更新"
+	"checkOnLaunch": "啟動時檢查更新",
+	"revealSource": "顯示原始檔",
+	"revealSourceHint": "在資料夾中顯示原始影片",
+	"revealSourceFailed": "無法顯示原始影片。請檢查檔案是否已移動或刪除。",
+	"showCombined": "顯示合併影片",
+	"originalListMissing": "此裝置上沒有原始錄影清單。你仍可查看合併後的影片。"
 }

@@ -59,7 +59,7 @@
 	"importFromClips": "Importer depuis les clips",
 	"importFromDevice": "Importer depuis l’appareil…",
 	"libraryNavigation": "Navigation de la bibliothèque",
-	"originalRecordings": "Enregistrements originaux",
+	"originalRecordings": "Enregistrements d’origine",
 	"folders": "Dossiers",
 	"newFolder": "Nouveau dossier",
 	"untitledFolder": "Dossier sans titre",
@@ -258,5 +258,10 @@
 		"changed": "La bibliothèque a changé. Vérifiez à nouveau votre sélection."
 	},
 	"exportVideo": "Exporter",
-	"checkOnLaunch": "Rechercher les mises à jour au démarrage"
+	"checkOnLaunch": "Rechercher les mises à jour au démarrage",
+	"revealSource": "Voir l’original",
+	"revealSourceHint": "Afficher la vidéo d’origine dans son dossier",
+	"revealSourceFailed": "Impossible d’afficher la vidéo d’origine. Vérifiez si elle a été déplacée ou supprimée.",
+	"showCombined": "Afficher la vidéo assemblée",
+	"originalListMissing": "La liste des enregistrements d’origine est indisponible sur cet appareil. Vous pouvez retrouver la vidéo assemblée."
 }

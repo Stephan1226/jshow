@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { GearSix, House, Plus } from "@/components/ui/icons";
+import { FolderOpen, GearSix, House, Plus } from "@/components/ui/icons";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { FolderRow } from "./FolderRow";
@@ -132,6 +132,34 @@ export function DashboardSidebar({
 				</div>
 				<div className="sliding-highlight-group flex min-h-0 flex-col gap-1 pt-6">
 					<SlidingHighlight />
+					<span className="contents" title={uiText("editor.openRecordingsFolder")}>
+						<Button
+							variant="ghost"
+							className={navClass(false)}
+							disabled={busy}
+							aria-label={uiText("editor.openRecordingsFolder")}
+							onClick={() =>
+								void run(async () => {
+									const opened = await window.electronAPI
+										.openRecordingsFolder()
+										.catch(() => null);
+									if (!opened?.success)
+										throw new Error(
+											uiText("settings.appPreferences.openFolderFailed"),
+										);
+								})
+							}
+						>
+							<FolderOpen
+								weight="fill"
+								className="size-[18px] shrink-0"
+								aria-hidden="true"
+							/>
+							<span className="truncate">
+								{uiText("settings.dashboard.recordingsFolder")}
+							</span>
+						</Button>
+					</span>
 					<Button
 						variant="ghost"
 						className={navClass(section === "settings")}

@@ -6,7 +6,7 @@ import { _electron as electron, expect } from "@playwright/test";
 
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-e2e-"));
-const media = path.join(profile, "recordings", "screen 한글 01.mp4");
+const media = path.join(profile, "recordings", "screen 한글 #1 + 01.mp4");
 await mkdir(path.dirname(media));
 await copyFile("tests/ui/fixtures/preview.mp4", media);
 await writeFile(
@@ -50,6 +50,21 @@ try {
 		),
 	);
 	assert.deepEqual(exposed, []);
+	await app.evaluate(({ shell }) => {
+		globalThis.revealedSource = null;
+		shell.showItemInFolder = (source) => {
+			globalThis.revealedSource = source;
+		};
+	});
+	const original = page.getByRole("button", { name: "Show original", exact: true });
+	const assertRevealed = async (expected) => {
+		await app.evaluate(() => {
+			globalThis.revealedSource = null;
+		});
+		await original.click();
+		await expect.poll(() => app.evaluate(() => globalThis.revealedSource)).toBe(expected);
+	};
+	await assertRevealed(media);
 	assert.equal(
 		await page.evaluate(() => window.electronAPI.getAppSetting("jshow.checkUpdates")),
 		false,
@@ -73,10 +88,12 @@ try {
 	await expect(page.getByRole("grid", { name: "Format" })).toBeVisible();
 	await page.screenshot({ path: ".tmp/desktop-editor.png", animations: "disabled" });
 	await page.keyboard.press("Escape");
+	const second = path.join(profile, "Outside recordings.m4v");
+	await copyFile(media, second);
 	const project = path.join(profile, "Finder-test.jshow");
 	await writeFile(
 		project,
-		JSON.stringify({ version: 2, videoPath: media, editor: { wallpaper: "#145a62" } }),
+		JSON.stringify({ version: 2, videoPath: second, editor: { wallpaper: "#145a62" } }),
 	);
 	await app.evaluate(({ app }, filePath) => {
 		app.emit("open-file", { preventDefault() {} }, filePath);
@@ -91,11 +108,39 @@ try {
 				.evaluateAll((nodes) => nodes.some((node) => node.readyState >= 2)),
 		)
 		.toBe(true);
+	await assertRevealed(second);
+	await app.evaluate(({ dialog }, file) => {
+		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+	}, media);
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Import from device…", exact: true }).click();
+	await expect(page.getByText("Video added to timeline", { exact: true }).first()).toBeVisible({
+		timeout: 45000,
+	});
+	const list = page.getByRole("dialog", { name: "Original recordings" });
+	for (const file of [second, media]) {
+		await app.evaluate(() => {
+			globalThis.revealedSource = null;
+		});
+		await original.click();
+		await expect(list).toBeVisible();
+		await list
+			.getByRole("button")
+			.filter({ hasText: path.basename(file) })
+			.click();
+		await expect.poll(() => app.evaluate(() => globalThis.revealedSource)).toBe(file);
+		await expect(list).toHaveCount(0);
+	}
+	await original.click();
+	await list.getByRole("button", { name: "Show combined video", exact: true }).click();
+	await expect
+		.poll(() => app.evaluate(() => globalThis.revealedSource))
+		.toContain(".jshow-media");
 	assert.deepEqual(failures, []);
 	console.log(
 		"PASS · Electron " +
 			runtime.version +
-			" loaded local media with no account or sharing bridge and opened the export menu and a Finder document",
+			" verified export controls, Finder project switching, M4V playback and both originals of an imported sequence",
 	);
 } catch (error) {
 	for (const page of app?.windows() ?? []) {

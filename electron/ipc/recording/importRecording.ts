@@ -15,6 +15,7 @@ import { rememberApprovedLocalReadPath, resolveApprovedLocalMediaPath } from "..
 import { getRecordingsDir, getTelemetryPathForVideo } from "../utils";
 import { getCompanionAudioStartDelayMs, getUsableCompanionAudioCandidates } from "./diagnostics";
 import { listRecordings } from "./library";
+import { indexOriginals, originalsIndexPath } from "./sequenceOriginals";
 import { isLibrarySequenceSource } from "./sequenceSource";
 import { composeSequenceWebcam, sequenceWebcamOutputs } from "./sequenceWebcam";
 
@@ -229,6 +230,11 @@ export async function importRecording(
 			signal,
 		);
 		signal?.throwIfAborted();
+		await indexOriginals(output, current, added).catch(() => {
+			// Keep an otherwise valid import usable if the optional profile cache is offline.
+			console.warn("Could not save the original recording list");
+		});
+		signal?.throwIfAborted();
 		await rememberApprovedLocalReadPath(output);
 		return {
 			path: output,
@@ -250,6 +256,7 @@ function recordingImportOutputs(output: string) {
 	const stem = output.slice(0, -4);
 	return [
 		...sequenceWebcamOutputs(output),
+		originalsIndexPath(output),
 		output,
 		`${stem}.system.wav`,
 		`${stem}.mic.wav`,

@@ -5,6 +5,7 @@ import path from "node:path";
 import { BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { RECORDINGS_DIR } from "../../appPaths";
 import { buildMediaUrl, getMediaServerBaseUrl, inspectMediaPreview } from "../../mediaServer";
+import { getMediaContentType } from "../../mediaTypes";
 import { nativeT } from "../../nativeI18n";
 import { isTrustedRenderer } from "../../trustedRenderer";
 import { LEGACY_PROJECT_FILE_EXTENSIONS, PROJECT_FILE_EXTENSION } from "../constants";
@@ -47,6 +48,8 @@ import { discardRecordingFiles } from "../recording/discardFiles";
 import { findDuplicateRecordingSources } from "../recording/duplicateSources";
 import { discardRecordingImport, importRecording } from "../recording/importRecording";
 import { listRecordings, setRecordingsRemoved, trashRecordingSources } from "../recording/library";
+import { readOriginals, resolveOriginal } from "../recording/sequenceOriginals";
+import { isLibrarySequenceSource } from "../recording/sequenceSource";
 import { getRecordingThumbnail } from "../recording/thumbnail";
 import {
 	currentProjectContextVersion,
@@ -488,6 +491,35 @@ export function registerProjectHandlers() {
 			}
 		},
 	);
+	handle("reveal-source-recording", async (_, filePath: unknown, choice: unknown) => {
+		if (typeof filePath !== "string" || !path.isAbsolute(filePath)) return { success: false };
+		try {
+			// Use the same canonical file and read permission as the media player.
+			const source = await resolveApprovedLocalMediaPath(filePath);
+			if (!source || !getMediaContentType(source).startsWith("video/"))
+				return { success: false };
+			let target = source;
+			if (isLibrarySequenceSource(source) && choice !== "combined") {
+				const originals = await readOriginals(source);
+				if (choice === undefined) {
+					return {
+						success: true,
+						originals: originals.map((item) => ({
+							name: path.basename(item.path),
+							combined: isLibrarySequenceSource(item.path),
+						})),
+					};
+				}
+				const original = await resolveOriginal(originals, choice);
+				if (!original) return { success: false };
+				target = original;
+			} else if (choice !== undefined && choice !== "combined") return { success: false };
+			shell.showItemInFolder(target);
+			return { success: true };
+		} catch {
+			return { success: false };
+		}
+	});
 	handle("reveal-in-folder", async (_, filePath: string) => {
 		try {
 			// shell.showItemInFolder doesn't return a value, it throws on error

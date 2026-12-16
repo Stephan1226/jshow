@@ -59,7 +59,7 @@
 	"importFromClips": "从片段导入",
 	"importFromDevice": "从设备导入…",
 	"libraryNavigation": "资料库导航",
-	"originalRecordings": "原始录制",
+	"originalRecordings": "原始录像",
 	"folders": "文件夹",
 	"newFolder": "新建文件夹",
 	"untitledFolder": "未命名文件夹",
@@ -258,5 +258,10 @@
 		"changed": "媒体库已更改。请重新检查所选项。"
 	},
 	"exportVideo": "导出",
-	"checkOnLaunch": "启动时检查更新"
+	"checkOnLaunch": "启动时检查更新",
+	"revealSource": "查看原片",
+	"revealSourceHint": "在文件夹中显示原始视频",
+	"revealSourceFailed": "无法显示原始视频。请检查文件是否已移动或删除。",
+	"showCombined": "查看合并视频",
+	"originalListMissing": "此设备上没有原始录像列表。你仍可查看合并后的视频。"
 }

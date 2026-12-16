@@ -1170,6 +1170,10 @@ interface Window {
 		revealInFolder: (
 			filePath: string,
 		) => Promise<{ success: boolean; error?: string; message?: string }>;
+		revealSourceRecording: (
+			filePath: string,
+			choice?: number | "combined",
+		) => Promise<{ success: boolean; originals?: { name: string; combined: boolean }[] }>;
 		openRecordingsFolder: () => Promise<{ success: boolean; error?: string; message?: string }>;
 		getRecordingsDirectory: () => Promise<{
 			success: boolean;
