@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	copyFileSync,
+	cpSync,
 	createReadStream,
 	existsSync,
 	mkdirSync,
@@ -14,14 +15,17 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import JSON5 from "json5";
+import { checkedRevision, releaseEnvironment } from "./isolated-release.mjs";
 import { whisperSourceSha256, whisperVersion } from "./whisper-source.mjs";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const native = "electron/native/bin/darwin-arm64";
+const addon = "node_modules/uiohook-napi/build/Release/uiohook_napi.node";
 const publicTarOptions = [
 	"--no-mac-metadata",
 	"--uid",
@@ -45,25 +49,6 @@ const helpers = [
 	"whisper-runtime.json",
 ];
 
-export function releaseEnvironment(base) {
-	const env = Object.fromEntries(
-		Object.entries(base).filter(
-			([key]) =>
-				!/^(?:CSC_|WIN_CSC_|APPLE_|JSHOW_|WHISPER_RUNTIME_|ELECTRON_RUN_AS_NODE|ELECTRON_SKIP_BINARY_DOWNLOAD|GH_TOKEN|GITHUB_TOKEN|GITLAB_TOKEN|npm_config_(?:arch|platform)|RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS)/i.test(
-					key,
-				),
-		),
-	);
-	return {
-		...env,
-		JSHOW_ARCH: "arm64",
-		JSHOW_REBUILD_WHISPER: "1",
-		WHISPER_RUNTIME_ARCHS: "arm64",
-		CSC_IDENTITY_AUTO_DISCOVERY: "false",
-		COPYFILE_DISABLE: "1",
-	};
-}
-
 export function macConfig(base, output) {
 	assert.equal(base.productName, "jshow");
 	assert.equal(base.appId, "com.stephan1226.jshow");
@@ -71,10 +56,17 @@ export function macConfig(base, output) {
 	return {
 		...base,
 		publish: null,
+		npmRebuild: false,
 		directories: { ...base.directories, output },
-		files: base.files.flatMap((file) =>
-			file === "electron/native/bin" ? helpers.map((name) => native + "/" + name) : [file],
-		),
+		files: [
+			...base.files.flatMap((file) =>
+				file === "electron/native/bin"
+					? helpers.map((name) => native + "/" + name)
+					: [file],
+			),
+			"!node_modules/uiohook-napi/bin/**",
+			"!node_modules/uiohook-napi/prebuilds/**",
+		],
 		mac: { ...base.mac, identity: "-", notarize: false, hardenedRuntime: true },
 	};
 }
@@ -104,16 +96,6 @@ function script(name, ...args) {
 	node(process.env.npm_execpath, "run", name, ...args);
 }
 
-function cleanRevision() {
-	const revision = output("git", ["rev-parse", "--verify", "HEAD"]);
-	assert.match(revision, /^[a-f0-9]{40}$/);
-	assert.equal(
-		output("git", ["status", "--porcelain", "--untracked-files=normal"]),
-		"",
-		"Commit source changes before creating a release.",
-	);
-	return revision;
-}
 async function packSource(work, out, stem, revision) {
 	const name = stem + "-source";
 	const source = path.join(work, name);
@@ -122,6 +104,23 @@ async function packSource(work, out, stem, revision) {
 	run("git", ["archive", "--format=tar", "--output=" + archive, revision]);
 	run("/usr/bin/tar", ["-xf", archive, "-C", source]);
 	writeFileSync(path.join(source, "GIT_REVISION"), revision + "\n");
+	// Include the statically linked libuiohook sources and build recipe
+	// from the lockfile-verified npm install, without any prebuilt objects.
+	const hook = path.join(source, "vendor/uiohook-napi");
+	mkdirSync(hook, { recursive: true });
+	for (const file of [
+		"binding.gyp",
+		"libuiohook",
+		"src",
+		"dist",
+		"package.json",
+		"LICENSE",
+		"README.md",
+	]) {
+		cpSync(path.join(root, "node_modules/uiohook-napi", file), path.join(hook, file), {
+			recursive: true,
+		});
+	}
 	const crate = path.join(source, "electron/native/render");
 	// Vendor from the same locked graph as the binary. Verify resolution
 	// with an empty Cargo home to avoid relying on a local registry cache.
@@ -181,13 +180,23 @@ function verifyApp(app, version, revision) {
 	const bins = path.join(resources, "app.asar.unpacked/electron/native/bin");
 	assert.deepEqual(readdirSync(bins), ["darwin-arm64"]);
 	assert.deepEqual(readdirSync(path.join(bins, "darwin-arm64")).sort(), [...helpers].sort());
+	const unpacked = path.join(resources, "app.asar.unpacked");
+	const hook = path.join(unpacked, "node_modules/uiohook-napi");
+	assert.deepEqual(
+		readdirSync(hook, { recursive: true }).filter((f) => f.endsWith(".node")),
+		["build/Release/uiohook_napi.node"],
+	);
+	// Loading the module exercises binary compatibility without starting hooks.
+	const binding = createRequire(import.meta.url)(path.join(unpacked, addon));
+	assert.equal(typeof binding.start, "function");
+	assert.equal(typeof binding.stop, "function");
 	return resources;
 }
 
-async function checkBuildPaths(dir) {
-	const paths = [root, os.homedir()]
+export async function checkBuildPaths(dir, forbidden = [root, os.homedir()]) {
+	const paths = forbidden
 		.filter((folder) => folder.length > 4)
-		.map((text) => Buffer.from(text + "/"));
+		.map((text) => Buffer.from(path.resolve(text) + "/"));
 	if (!paths.length) return;
 	const overlap = Math.max(...paths.map((p) => p.length));
 	for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
@@ -211,7 +220,8 @@ async function main() {
 	);
 	const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 	assert.match(version, /^\d+\.\d+\.\d+$/);
-	const revision = cleanRevision();
+	const revision = checkedRevision(root);
+	assert.equal(process.argv[2], revision, "Run via npm run release:mac");
 	const stem = "jshow-" + version;
 	const target = path.join(root, "release", version);
 	assert(
@@ -251,6 +261,11 @@ async function main() {
 			"typecheck",
 		])
 			script(name);
+		// node-gyp emits absolute paths in the Mach-O STABS. Keep only
+		// the freshly rebuilt runtime and strip it before the bundle is signed.
+		const stripped = path.join(work, "uiohook_napi.node");
+		run("/usr/bin/strip", ["-S", "-o", stripped, addon]);
+		renameSync(stripped, addon);
 		node("node_modules/vite/bin/vite.js", "build");
 		script("normalize:electron-main-cjs");
 		script("smoke:electron-main-cjs");
@@ -276,13 +291,29 @@ async function main() {
 		const app = path.join(build, "mac-arm64", "jshow.app");
 		verifyApp(app, version, revision);
 		const zip = path.join(dist, stem + "-arm64.zip");
-		run("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip]);
+		// Preserve symlinks and executable modes without Finder metadata,
+		// AppleDouble sidecars or Info-ZIP UID/GID extra fields.
+		run("/usr/bin/zip", ["-q", "-X", "-y", "-r", zip, "jshow.app"], { cwd: path.dirname(app) });
+		const names = output("/usr/bin/unzip", ["-Z1", zip]);
+		assert(
+			names
+				.split("\n")
+				.every((name) => name.startsWith("jshow.app/") && !name.includes("/._")),
+			"Unexpected ZIP metadata",
+		);
 		run("/usr/bin/ditto", ["-x", "-k", zip, verify]);
 		const extracted = path.join(verify, "jshow.app");
 		const resources = verifyApp(extracted, version, revision);
 		await checkBuildPaths(extracted);
 		run(process.execPath, ["scripts/smoke-packaged-binaries.mjs"], {
 			env: { ...env, JSHOW_RELEASE_DIR: verify },
+		});
+		run(process.execPath, ["scripts/benchmark-rust-render.mjs"], {
+			env: {
+				...env,
+				JSHOW_BENCH_APP: path.join(extracted, "Contents/MacOS/jshow"),
+				JSHOW_BENCH_RUNS: "1",
+			},
 		});
 		await packSource(work, dist, stem, revision);
 		run("/usr/bin/tar", [
@@ -304,7 +335,7 @@ async function main() {
 			checksums.push((await sha256(path.join(dist, name))) + "  " + name);
 		writeFileSync(path.join(dist, "SHA256SUMS.txt"), checksums.join("\n") + "\n");
 		run("/usr/bin/shasum", ["-a", "256", "-c", "SHA256SUMS.txt"], { cwd: dist });
-		assert.equal(cleanRevision(), revision, "The checkout changed during packaging.");
+		assert.equal(checkedRevision(root), revision, "The checkout changed during packaging.");
 		mkdirSync(path.dirname(target), { recursive: true });
 		renameSync(dist, target);
 		console.log(
