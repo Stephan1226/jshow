@@ -45,6 +45,10 @@ For 3.0.0, publish all five files together on the [release page](https://github.
 | `whisper.cpp-1.8.4.tar.gz` | Original verified CLI source archive |
 | `SHA256SUMS.txt` | SHA-256 checksums of the four archives |
 
+## Compare export queue settings
+
+`npm run benchmark:export-queues` starts each run with a fresh profile. Directory creation is outside the measured interval. The default synthetic input runs at 60 fps and the export runs at 30 fps. Set `JSHOW_BENCH_EXPORT_FPS` to change the input and `JSHOW_BENCH_EXPORT_OUTPUT_FPS` to select a 24, 30 or 60 fps export. The older `JSHOW_SMOKE_EXPORT_FPS` variable works when no benchmark output rate is specified.
+
 ## Check the build before publishing
 
 Run from the checkout with the prepared npm dependencies and the matching Apple Silicon tools. The online transcription test uses the installed macOS Yuna voice, synthesizes a Korean sentence and downloads Whisper Base into an isolated, temporary profile. Run `JSHOW_TEST_MIC_TRACK=1 npm run smoke:transcription` for a video-only recording with a separate synthetic microphone file. The recording test exercises the production sample processing and writer using synthetic frames. It never grants recording permissions or captures the user's screen. Test real ScreenCaptureKit and microphone permissions separately on the target system.

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import electron from "electron";
-import ffmpeg from "ffmpeg-static";
+import { fixtureFfmpeg as ffmpeg, fixtureEnvironment } from "./fixtures/environment.mjs";
 
 export const size = 640 * 360;
 export const convert = (...args) =>
@@ -15,11 +15,7 @@ export async function renderFixture(
 	variant,
 ) {
 	const output = path.join(dir, variant + "-" + mode + ".mp4");
-	const env = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([k]) => !k.startsWith("JSHOW_") && k !== "ELECTRON_RUN_AS_NODE",
-		),
-	);
+	const env = fixtureEnvironment(dir);
 	const app = process.env.JSHOW_TEST_APP || electron;
 	const result = spawnSync(app, [...(app === electron ? ["."] : []), "--user-data-dir=" + dir], {
 		env: {

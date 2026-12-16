@@ -4,8 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
-import ffmpeg from "ffmpeg-static";
-import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { fixtureFfmpeg as ffmpeg, fixtureEnvironment } from "./fixtures/environment.mjs";
 import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-caption-scale-"));

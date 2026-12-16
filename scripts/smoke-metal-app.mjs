@@ -6,8 +6,7 @@ import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
-import ffmpeg from "ffmpeg-static";
-import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { fixtureFfmpeg as ffmpeg, fixtureEnvironment } from "./fixtures/environment.mjs";
 import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {

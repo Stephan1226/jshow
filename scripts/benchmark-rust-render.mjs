@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import os from "node:os";
 import path from "node:path";
 import electron from "electron";
-import ffmpeg from "ffmpeg-static";
+import { fixtureFfmpeg as ffmpeg, fixtureEnvironment } from "./fixtures/environment.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64")
 	throw new Error("Benchmark requires Apple Silicon");
@@ -104,11 +104,7 @@ async function compare(a, b, control = false) {
 async function run(mode, index, control = "") {
 	const output = path.join(dir, mode + "-" + index + ".mp4");
 	const start = performance.now();
-	const cleanEnv = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([k]) => !k.startsWith("JSHOW_") && k !== "ELECTRON_RUN_AS_NODE",
-		),
-	);
+	const cleanEnv = fixtureEnvironment(profile);
 	const result = spawnSync(
 		app,
 		[...(app === electron ? ["."] : []), "--user-data-dir=" + profile],

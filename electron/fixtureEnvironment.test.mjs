@@ -1,7 +1,8 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { fixtureEnvironment } from "../scripts/fixtures/environment.mjs";
 import { checkFixtureProfile, quitElectron } from "../scripts/fixtures/quit-electron.mjs";
@@ -10,6 +11,8 @@ it("strips app overrides and keeps scratch writes in the test profile", () => {
 	const root = path.resolve(os.tmpdir(), "sample");
 	const base = {
 		Path: "path",
+		npm_config_platform: "win32",
+		NPM_CONFIG_ARCH: "x64",
 		JSHOW_SMOKE_EXPORT: "1",
 		VITE_DEV_SERVER_URL: "dev",
 		ffmpeg_bin: "external",
@@ -66,3 +69,20 @@ it.skipIf(process.platform === "win32")(
 		}
 	},
 );
+
+it("resolves the prepared media tool even under a shell override and a different working directory", () => {
+	const moduleUrl = new URL("../scripts/fixtures/environment.mjs", import.meta.url);
+	const command =
+		"import {fixtureFfmpeg} from " +
+		JSON.stringify(moduleUrl.href) +
+		";process.stdout.write(fixtureFfmpeg)";
+	const actual = execFileSync(process.execPath, ["--input-type=module", "-e", command], {
+		cwd: path.resolve(os.tmpdir()),
+		env: { ...fixtureEnvironment(path.resolve(os.tmpdir())), FFMPEG_BIN: "wrong" },
+		encoding: "utf8",
+	});
+	const file = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+	expect(actual).toEqual(
+		fileURLToPath(new URL("../../node_modules/ffmpeg-static/" + file, moduleUrl)),
+	);
+});
