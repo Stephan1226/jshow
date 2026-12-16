@@ -147,3 +147,27 @@ describe("saved editor history", () => {
 		expect(hasUnsavedProjectChanges(current, saved)).toBe(true);
 	});
 });
+
+it("round-trips visibility and subtitles together, with fallback for older snapshots", () => {
+	const stack = createEditorHistoryStack();
+	const original = editor("Original");
+	original.autoCaptionSettings.enabled = false;
+	const next = editor("Replacement");
+	next.autoCaptionSettings.enabled = true;
+	recordEditorHistorySnapshot(stack, createProjectHistorySnapshot(original));
+	recordEditorHistorySnapshot(stack, createProjectHistorySnapshot(next));
+	const saved = persistEditorHistory(stack)!;
+	const restored = restoreEditorHistory(saved, next);
+	expect(undoEditorHistoryStack(restored, restored.current!)).toMatchObject({
+		captionsEnabled: false,
+		autoCaptions: [{ text: "Original" }],
+	});
+	expect(redoEditorHistoryStack(restored, restored.current!)).toMatchObject({
+		captionsEnabled: true,
+		autoCaptions: [{ text: "Replacement" }],
+	});
+	delete saved.current.captionsEnabled;
+	delete saved.past[0].captionsEnabled;
+	const legacy = restoreEditorHistory(saved, next);
+	expect(undoEditorHistoryStack(legacy, legacy.current!)?.captionsEnabled).toBe(true);
+});

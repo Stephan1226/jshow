@@ -32,6 +32,7 @@ type UseProjectOpenActionsInput = {
 	setIsPlaying: Set<boolean>;
 	setCurrentTime: Set<number>;
 	setDuration: Set<number>;
+	remountPreview: () => void;
 	applyLoadedProject: (
 		candidate: unknown,
 		path?: string | null,
@@ -54,6 +55,7 @@ export function useProjectOpenActions({
 	setIsPlaying,
 	setCurrentTime,
 	setDuration,
+	remountPreview,
 	applyLoadedProject,
 	saveProject,
 	refreshProjectLibrary,
@@ -354,6 +356,7 @@ export function useProjectOpenActions({
 			setIsPlaying(false);
 			setCurrentTime(0);
 			setDuration(0);
+			if (project.videoPath === sourceVideoUrl) remountPreview();
 			project.setVideoSourcePath(sourcePath);
 			project.setVideoPath(sourceVideoUrl);
 			project.setCurrentProjectPath(null);
@@ -390,6 +393,7 @@ export function useProjectOpenActions({
 		setIsPlaying,
 		setCurrentTime,
 		setDuration,
+		remountPreview,
 		resetSourceScopedEditorState,
 		applySessionPresentation,
 		refreshProjectLibrary,

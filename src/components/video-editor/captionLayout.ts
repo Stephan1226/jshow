@@ -137,7 +137,10 @@ function isWithinCaptionCoverage(sorted: CaptionCue[], timeMs: number) {
 		}
 		const next = sorted[index + 1];
 		const bridgesGap =
-			next !== undefined && next.startMs - cue.endMs < CAPTION_BLOCK_GAP_BREAK_MS;
+			next !== undefined &&
+			!cue.exactTiming &&
+			!next.exactTiming &&
+			next.startMs - cue.endMs < CAPTION_BLOCK_GAP_BREAK_MS;
 		const effectiveEndMs = bridgesGap ? Math.max(cue.endMs, next.startMs) : cue.endMs;
 		if (timeMs < effectiveEndMs) {
 			return true;
@@ -352,6 +355,13 @@ function buildCaptionPages(
 	});
 	for (let index = 0; index < pages.length - 1; index += 1) {
 		const gap = pages[index + 1].startMs - pages[index].endMs;
+		const currentId = pages[index].lines[0].words[0].cueId;
+		const nextId = pages[index + 1].lines[0].words[0].cueId;
+		if (
+			currentId !== nextId &&
+			(cuesById.get(currentId)?.exactTiming || cuesById.get(nextId)?.exactTiming)
+		)
+			continue;
 		if (gap < CAPTION_BLOCK_GAP_BREAK_MS) {
 			pages[index].endMs = pages[index + 1].startMs;
 		}

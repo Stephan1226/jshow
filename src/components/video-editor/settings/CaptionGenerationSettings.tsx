@@ -18,13 +18,15 @@ import {
 	isCaptionModelId,
 } from "@/shared/captionModels";
 import { applyCaptionPreset } from "../captionPresets";
+import { type CaptionEditorActions, CaptionTools } from "../captions/CaptionTools";
 import { SliderControl } from "../SliderControl";
-import { type AutoCaptionAnimation, type AutoCaptionSettings } from "../types";
+import { type AutoCaptionAnimation, type AutoCaptionSettings, type CaptionCue } from "../types";
 import { CaptionStylePicker } from "./CaptionStylePicker";
 
 interface CaptionGenerationSettingsProps {
 	advanced: boolean;
-	captionCueCount: number;
+	cues: CaptionCue[];
+	captionEditor?: CaptionEditorActions;
 	autoCaptionSettings: AutoCaptionSettings;
 	captionModelId?: CaptionModelId;
 	captionModelLoading?: boolean;
@@ -49,7 +51,8 @@ const CAPTION_ANIMATION_OPTIONS: Array<{ value: AutoCaptionAnimation; label: str
 
 export function CaptionGenerationSettings({
 	advanced,
-	captionCueCount,
+	cues,
+	captionEditor,
 	autoCaptionSettings,
 	captionModelId = "parakeet-v3",
 	captionModelLoading = false,
@@ -63,6 +66,7 @@ export function CaptionGenerationSettings({
 	onClearAutoCaptions,
 	onDeleteWhisperSmallModel,
 }: CaptionGenerationSettingsProps) {
+	const captionCueCount = cues.length;
 	const te = useScopedT("editing");
 	const tSettings = useScopedT("settings");
 	const { locale, t } = useI18n();
@@ -109,6 +113,13 @@ export function CaptionGenerationSettings({
 						onCheckedChange={(enabled) => updateAutoCaptionSettings({ enabled })}
 					/>
 				</div>
+				{captionEditor && (
+					<CaptionTools
+						cues={cues}
+						actions={captionEditor}
+						disabled={isGeneratingCaptions}
+					/>
+				)}
 				<Select
 					aria-label={tSettings("captions.speechModel", "Speech model")}
 					value={captionModelId}

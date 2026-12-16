@@ -292,6 +292,22 @@
 			"parakeet-v3": "25 Europese talen",
 			"whisper-base": "Meertalig · 99 talen",
 			"whisper-small": "Meertalig · 99 talen"
+		},
+		"tools": {
+			"title": "Ondertitels bewerken en importeren",
+			"hint": "De tijden volgen de originele video. Als je de import toepast, vervang je de huidige ondertitels.",
+			"import": "SRT of VTT importeren",
+			"offset": "Alles verschuiven (ms)",
+			"find": "Zoeken",
+			"replace": "Vervangen door",
+			"replaceAll": "Alles vervangen",
+			"invalidFile": "Kies een UTF-8-bestand in SRT- of WebVTT-formaat van maximaal 2 MB. Controleer op lege, ongeordende of overlappende ondertitels.",
+			"range": "Voer hele milliseconden in zodat alle ondertitels binnen de originele video blijven.",
+			"invalidText": "Elke ondertitel moet 1 tot 4096 tekens bevatten.",
+			"stale": "De ondertitels zijn gewijzigd. Open de editor opnieuw.",
+			"previous": "Vorige pagina",
+			"next": "Volgende pagina",
+			"limit": "De tekst mag maximaal 500.000 tekens en 100.000 woorden bevatten."
 		}
 	},
 	"crop": {

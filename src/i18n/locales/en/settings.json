@@ -310,7 +310,23 @@
 		"generation": "Generation",
 		"useCustomModel": "Use custom",
 		"generatingStatus": "Generating captions. This can take a moment.",
-		"editSaved": "Caption updated"
+		"editSaved": "Caption updated",
+		"tools": {
+			"title": "Edit & import captions",
+			"hint": "Times follow the original video. Applying an imported file replaces the current captions.",
+			"import": "Import SRT or VTT",
+			"offset": "Shift all (ms)",
+			"find": "Find",
+			"replace": "Replace with",
+			"replaceAll": "Replace all",
+			"invalidFile": "Use a UTF-8 SRT or WebVTT file up to 2 MB. Check for empty, unordered or overlapping captions.",
+			"range": "Use a whole number of milliseconds that keeps every caption inside the original video.",
+			"invalidText": "Each caption needs 1–4,096 characters.",
+			"stale": "Captions changed. Reopen this editor before applying edits.",
+			"previous": "Previous page",
+			"next": "Next page",
+			"limit": "The transcript can contain up to 500,000 characters and 100,000 words."
+		}
 	},
 	"crop": {
 		"title": "Crop Video",

@@ -37,6 +37,7 @@ export function useEditorHistory({
 		annotationRegions,
 		audioRegions,
 		autoCaptions,
+		autoCaptionSettings: { enabled: captionsEnabled },
 		sourceAudioTrackSettingsByClip,
 		defaultSourceAudioTrackSettings,
 		selectedZoomId,
@@ -49,6 +50,7 @@ export function useEditorHistory({
 		setAnnotationRegions,
 		setAudioRegions,
 		setAutoCaptions,
+		setAutoCaptionSettings,
 		setSourceAudioTrackSettingsByClip,
 		setDefaultSourceAudioTrackSettings,
 		setSelectedZoomId,
@@ -76,6 +78,7 @@ export function useEditorHistory({
 			annotationRegions,
 			audioRegions,
 			autoCaptions,
+			captionsEnabled,
 			sourceAudioTrackSettingsByClip,
 			defaultSourceAudioTrackSettings,
 			selectedZoomId,
@@ -90,6 +93,7 @@ export function useEditorHistory({
 			annotationRegions,
 			audioRegions,
 			autoCaptions,
+			captionsEnabled,
 			sourceAudioTrackSettingsByClip,
 			defaultSourceAudioTrackSettings,
 			selectedZoomId,
@@ -108,6 +112,11 @@ export function useEditorHistory({
 			setAnnotationRegions(cloned.annotationRegions);
 			setAudioRegions(cloned.audioRegions);
 			setAutoCaptions(cloned.autoCaptions);
+			setAutoCaptionSettings((current) =>
+				current.enabled === cloned.captionsEnabled
+					? current
+					: { ...current, enabled: cloned.captionsEnabled },
+			);
 			setSourceAudioTrackSettingsByClip(cloned.sourceAudioTrackSettingsByClip);
 			setDefaultSourceAudioTrackSettings(cloned.defaultSourceAudioTrackSettings);
 			setSelectedZoomId(cloned.selectedZoomId);
@@ -141,6 +150,7 @@ export function useEditorHistory({
 			setAnnotationRegions,
 			setAudioRegions,
 			setAutoCaptions,
+			setAutoCaptionSettings,
 			setSourceAudioTrackSettingsByClip,
 			setDefaultSourceAudioTrackSettings,
 			setSelectedZoomId,

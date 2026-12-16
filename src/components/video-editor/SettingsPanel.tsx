@@ -235,7 +235,8 @@ export function SettingsPanel(input: SettingsPanelProps) {
 				return (
 					<CaptionGenerationSettings
 						advanced={advanced}
-						captionCueCount={autoCaptions.length}
+						cues={autoCaptions}
+						captionEditor={props.captionEditor}
 						autoCaptionSettings={autoCaptionSettings}
 						captionModelId={captionModelId}
 						captionModelLoading={captionModelLoading}

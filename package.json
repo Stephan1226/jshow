@@ -44,6 +44,8 @@
 		"smoke:electron-main-cjs": "node scripts/smoke-electron-main-cjs.mjs",
 		"smoke:packaged-binaries": "node scripts/smoke-packaged-binaries.mjs",
 		"smoke:desktop": "node scripts/smoke-desktop.mjs",
+		"smoke:captions": "node scripts/smoke-captions.mjs",
+		"smoke:caption-scale": "node scripts/smoke-caption-scale.mjs",
 		"checksums:release": "node scripts/write-release-checksums.mjs",
 		"test": "vitest --run",
 		"test:watch": "vitest",

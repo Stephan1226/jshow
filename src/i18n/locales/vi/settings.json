@@ -310,7 +310,23 @@
 		"generation": "Tạo phụ đề",
 		"useCustomModel": "Dùng mô hình tùy chỉnh",
 		"generatingStatus": "Đang tạo phụ đề. Có thể mất một lúc.",
-		"editSaved": "Đã cập nhật phụ đề"
+		"editSaved": "Đã cập nhật phụ đề",
+		"tools": {
+			"title": "Sửa và nhập phụ đề",
+			"hint": "Thời gian tính theo video gốc. Áp dụng tệp nhập sẽ thay thế phụ đề hiện tại.",
+			"import": "Nhập SRT hoặc VTT",
+			"offset": "Dịch tất cả (ms)",
+			"find": "Tìm",
+			"replace": "Thay bằng",
+			"replaceAll": "Thay tất cả",
+			"invalidFile": "Chọn tệp SRT hoặc WebVTT UTF-8 tối đa 2 MB. Kiểm tra phụ đề trống, sai thứ tự hoặc chồng lấn.",
+			"range": "Nhập số nguyên mili giây để giữ tất cả phụ đề trong phạm vi video gốc.",
+			"invalidText": "Mỗi phụ đề phải có từ 1 đến 4.096 ký tự.",
+			"stale": "Phụ đề đã thay đổi. Hãy mở lại trình chỉnh sửa.",
+			"previous": "Trang trước",
+			"next": "Trang sau",
+			"limit": "Toàn bộ phụ đề có thể chứa tối đa 500.000 ký tự và 100.000 từ."
+		}
 	},
 	"crop": {
 		"title": "Cắt video",

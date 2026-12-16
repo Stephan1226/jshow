@@ -292,6 +292,22 @@
 			"parakeet-v3": "25 idiomas europeos",
 			"whisper-base": "Multilingüe · 99 idiomas",
 			"whisper-small": "Multilingüe · 99 idiomas"
+		},
+		"tools": {
+			"title": "Editar e importar subtítulos",
+			"hint": "Los tiempos corresponden al vídeo original. Al aplicar el archivo importado se sustituyen los subtítulos actuales.",
+			"import": "Importar SRT o VTT",
+			"offset": "Desplazar todos (ms)",
+			"find": "Buscar",
+			"replace": "Reemplazar por",
+			"replaceAll": "Reemplazar todo",
+			"invalidFile": "Usa un archivo SRT o WebVTT en UTF-8 de hasta 2 MB. Revisa los subtítulos vacíos, desordenados o superpuestos.",
+			"range": "Usa un número entero de milisegundos que mantenga todos los subtítulos dentro del vídeo original.",
+			"invalidText": "Cada subtítulo debe tener de 1 a 4096 caracteres.",
+			"stale": "Los subtítulos han cambiado. Vuelve a abrir el editor.",
+			"previous": "Página anterior",
+			"next": "Página siguiente",
+			"limit": "El texto admite hasta 500 000 caracteres y 100 000 palabras."
 		}
 	},
 	"crop": {

@@ -15,6 +15,7 @@ export type EditorHistorySnapshot = {
 	annotationRegions: AnnotationRegion[];
 	audioRegions: AudioRegion[];
 	autoCaptions: CaptionCue[];
+	captionsEnabled: boolean;
 	sourceAudioTrackSettingsByClip: Record<string, SourceAudioTrackSettings>;
 	defaultSourceAudioTrackSettings: SourceAudioTrackSettings;
 	selectedZoomId: string | null;
