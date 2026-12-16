@@ -32,7 +32,7 @@ test("clears all zooms from the toolbar, zoom panel and timeline shortcut in one
 	const clips = page.locator('[data-variant="clip"]');
 	const zooms = page.locator('[data-variant="zoom"]');
 	const clearButton = { name: "Clear All Zooms", exact: true };
-	const toolbarClear = page.locator(".editor-playback-tools").getByRole("button", clearButton);
+	const toolbarClear = page.locator(".editor-playback").getByRole("button", clearButton);
 	const zoomPanelClear = page.locator(".settings-panel").getByRole("button", clearButton);
 	const undo = page.getByRole("button", { name: "Undo", exact: true });
 	await expect(clips).toHaveAttribute("data-end-ms", "6000", { timeout: 30000 });
@@ -64,15 +64,24 @@ test("clears all zooms from the toolbar, zoom panel and timeline shortcut in one
 		await expect(zooms).toHaveCount(2);
 	}
 
-	await page.setViewportSize({ width: 800, height: 800 });
-	await expect(toolbarClear).toBeInViewport();
-	await expect
-		.poll(() =>
-			page
-				.locator(".editor-playback")
-				.evaluate((toolbar) => toolbar.scrollWidth - toolbar.clientWidth),
-		)
-		.toBeLessThanOrEqual(1);
+	// Exercise hover geometry at full size before the toolbar contracts.
+	await toolbarClear.hover();
+	await page.mouse.move(5, 5);
+	for (const width of [800, 960, 1080]) {
+		await page.setViewportSize({ width, height: 800 });
+		await expect(toolbarClear).toBeInViewport({ ratio: 1 });
+		await expect
+			.poll(() =>
+				page
+					.locator(".editor-playback")
+					.evaluate((toolbar) => toolbar.scrollWidth - toolbar.clientWidth),
+			)
+			.toBeLessThanOrEqual(1);
+	}
+	await toolbarClear.click();
+	await expect(zooms).toHaveCount(0);
+	await undo.click();
+	await expect(zooms).toHaveCount(2);
 });
 
 for (const action of ["button", "shortcut"] as const) {

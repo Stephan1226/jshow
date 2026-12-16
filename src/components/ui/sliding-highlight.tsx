@@ -195,6 +195,10 @@ export function SlidingHighlight({
 									},
 								)
 							: undefined;
+					// The exit animation owns its transform until it finishes.
+					// A hidden highlight left at its last button can still extend
+					// the scroll area after the toolbar shrinks.
+					element.style.removeProperty("transform");
 					if (selectionCutout) {
 						const exit = indicator.animation;
 						if (exit) {
