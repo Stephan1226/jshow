@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "Chỉ gộp được các đoạn video liền nhau có cùng tốc độ và cài đặt âm thanh.",
 	"mergeClips": "Gộp clip",
 	"captionStyleClassic": "Cổ điển",
-	"captionStyleReveal": "Hiện dần"
+	"captionStyleReveal": "Hiện dần",
+	"captionAudioMissing": "Không tìm thấy rãnh âm thanh. Hãy nhập tệp SRT hoặc VTT, hoặc bật micrô hay âm thanh máy tính trước khi ghi hình."
 }

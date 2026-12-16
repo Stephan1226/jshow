@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "L’unione richiede riprese continue con la stessa velocità e le stesse impostazioni audio.",
 	"mergeClips": "Unisci clip",
 	"captionStyleClassic": "Classico",
-	"captionStyleReveal": "Rivela"
+	"captionStyleReveal": "Rivela",
+	"captionAudioMissing": "Nessuna traccia audio trovata. Importa un file SRT o VTT oppure attiva il microfono o l’audio del computer prima di registrare."
 }

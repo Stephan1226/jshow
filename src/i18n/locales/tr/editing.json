@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "Birleştirme, eşleşen hız ve ses ayarlarına sahip kesintisiz çekim gerektirir.",
 	"mergeClips": "Klipleri birleştir",
 	"captionStyleClassic": "Klasik",
-	"captionStyleReveal": "Açığa Çıkarma"
+	"captionStyleReveal": "Açığa Çıkarma",
+	"captionAudioMissing": "Ses parçası bulunamadı. Bir SRT veya VTT dosyası içe aktarın ya da kayda başlamadan önce mikrofonu veya bilgisayar sesini açın."
 }

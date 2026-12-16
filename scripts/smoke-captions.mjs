@@ -84,6 +84,41 @@ try {
 	await language.click();
 	await page.getByRole("option", { name: "Korean", exact: true }).click();
 	await expect(language).toContainText("Korean");
+	// This fixture has video only. No first-use download should be dispatched.
+	await app.evaluate(({ ipcMain }) => {
+		globalThis.captionDownloads = 0;
+		ipcMain.removeHandler("download-caption-model");
+		ipcMain.handle("download-caption-model", () => {
+			globalThis.captionDownloads++;
+			return { success: false, error: "Download intercepted in caption QA" };
+		});
+	});
+	const audioStatus = () =>
+		page.evaluate((file) => window.electronAPI.getCaptionAudioStatus(file), media);
+	assert.equal(await audioStatus(), "missing");
+	const generate = button("Download 148 MB & generate captions");
+	await generate.click();
+	await expect(page.getByText(/No audio track found.*SRT or VTT/)).toBeVisible();
+	await expect(generate).toBeEnabled();
+	assert.equal(await app.evaluate(() => globalThis.captionDownloads), 0);
+	const mic = media.replace(/\.mp4$/, ".mic.m4a");
+	execFileSync(ffmpeg, [
+		"-v",
+		"error",
+		"-f",
+		"lavfi",
+		"-i",
+		"sine=frequency=410:duration=1",
+		"-c:a",
+		"aac",
+		mic,
+	]);
+	assert.equal(await audioStatus(), "unknown");
+	await rm(mic);
+	assert.equal(await audioStatus(), "missing");
+	console.log(
+		"PASS · silent MP4 skips model download and permits manual caption import, separate microphone file still eligible",
+	);
 	const editor = await tools();
 	await editor.locator("input[type=file]").setInputFiles(srt);
 	await expect(editor.getByText("2 captions")).toBeVisible();

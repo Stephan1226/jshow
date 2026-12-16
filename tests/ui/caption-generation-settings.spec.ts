@@ -282,3 +282,49 @@ test("a fresh Korean editor offers Whisper and keeps the selected spoken languag
 	await page.getByRole("option", { name: "자동 감지", exact: true }).click();
 	await expect(spoken).toContainText("자동 감지");
 });
+
+test("Korean editor skips the model download for video-only input and still accepts VTT", async ({
+	page,
+}) => {
+	await installDesktopBridge(page, "filmstrip.mp4");
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.getCurrentVideoPath = async () => ({
+			success: true,
+			path: "/recordings/silent.mp4",
+		});
+		window.electronAPI.getLocalMediaUrl = async () => ({
+			success: true,
+			url: location.origin + "/video?path=%2Frecordings%2Fsilent.mp4",
+		});
+		window.electronAPI.getCaptionAudioStatus = async () => "missing";
+		window.electronAPI.downloadCaptionModel = async () => {
+			document.documentElement.dataset.unexpectedDownload = "1";
+			return { success: false };
+		};
+	});
+	await page.route("**/video?path=*", (route) =>
+		route.fulfill({
+			path: path.resolve("tests/ui/fixtures/filmstrip.mp4"),
+			contentType: "video/mp4",
+		}),
+	);
+	await page.goto("/?windowType=editor");
+	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
+	await page.getByRole("radio", { name: "자막", exact: true }).click();
+	const generate = page.getByRole("button", { name: "148MB 다운로드 및 자막 생성", exact: true });
+	await generate.click();
+	const message = page.getByText(/오디오 트랙이 없습니다.*SRT 또는 VTT/);
+	await expect(message).toBeVisible();
+	await expect(generate).toBeEnabled();
+	await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-download", "1");
+	await page.getByRole("button", { name: "자막 편집 및 가져오기", exact: true }).click();
+	const dialog = page.getByRole("dialog", { name: "자막 편집 및 가져오기" });
+	await dialog.locator("input[type=file]").setInputFiles({
+		name: "편집.vtt",
+		mimeType: "text/vtt",
+		buffer: Buffer.from("WEBVTT\n\n00:01.000 --> 00:03.000\n오디오 없이 작성한 자막"),
+	});
+	await dialog.getByRole("button", { name: "적용", exact: true }).click();
+	await expect(page.locator('[data-variant="caption"]')).toHaveCount(1);
+});

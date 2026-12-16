@@ -864,6 +864,9 @@ interface Window {
 				error?: string;
 			}) => void,
 		) => () => void;
+		getCaptionAudioStatus: (
+			videoPath: string,
+		) => Promise<import("../src/shared/captionModels").CaptionAudioStatus>;
 		getCaptionModelStatus: (
 			modelId: import("../src/shared/captionModels").CaptionModelId,
 		) => Promise<{ success: boolean; exists: boolean; path?: string | null; error?: string }>;

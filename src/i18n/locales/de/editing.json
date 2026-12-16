@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "Zum Zusammenführen muss das Material zusammenhängend sein und dieselbe Geschwindigkeit und dieselben Audioeinstellungen haben.",
 	"mergeClips": "Clips zusammenführen",
 	"captionStyleClassic": "Klassisch",
-	"captionStyleReveal": "Einblenden"
+	"captionStyleReveal": "Einblenden",
+	"captionAudioMissing": "Keine Audiospur gefunden. Importiere eine SRT- oder VTT-Datei oder aktiviere vor der Aufnahme das Mikrofon oder den Computerton."
 }

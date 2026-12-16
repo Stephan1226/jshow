@@ -25,6 +25,9 @@ export const CAPTION_MODELS = [
 	},
 ] as const;
 
+// A stream is not proof of speech. Unknown input must still be tried by the normal decoder.
+export type CaptionAudioStatus = "track" | "missing" | "unknown";
+
 export type CaptionModelId = (typeof CAPTION_MODELS)[number]["id"];
 export type CaptionModelDownloadProgress = {
 	modelId: CaptionModelId;

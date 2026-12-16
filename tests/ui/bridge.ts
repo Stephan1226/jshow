@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+
 declare global {
 	interface Window {
 		__jshowTestBridgeReady?: boolean;
@@ -200,6 +201,7 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 						success: true,
 						exists: false,
 					}),
+					getCaptionAudioStatus: async () => "unknown",
 					getCaptionModelStatus: async () => ({
 						success: true,
 						exists: false,

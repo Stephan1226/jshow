@@ -172,5 +172,6 @@
 	"mergeClipsUnavailable": "Samenvoegen vereist aaneengesloten beeldmateriaal met dezelfde snelheid en audio-instellingen.",
 	"mergeClips": "Clips samenvoegen",
 	"captionStyleClassic": "Klassiek",
-	"captionStyleReveal": "Onthullen"
+	"captionStyleReveal": "Onthullen",
+	"captionAudioMissing": "Geen audiospoor gevonden. Importeer een SRT- of VTT-bestand of schakel vóór de opname de microfoon of het computergeluid in."
 }
