@@ -38,11 +38,12 @@ try {
 	page.setDefaultTimeout(15000);
 	page.on("pageerror", (e) => errors.push(e.message));
 	const button = (name) => page.getByRole("button", { name, exact: true });
-	const open = async (file) => {
+	const open = async (file, beforeReady) => {
 		await app.evaluate(
 			({ app }, target) => app.emit("open-file", { preventDefault: () => undefined }, target),
 			file,
 		);
+		if (beforeReady) await beforeReady();
 		await expect(page.locator(".editor-header-title")).toContainText(
 			path.basename(file, ".jshow"),
 			{ timeout: 15000 },
@@ -52,6 +53,18 @@ try {
 			"6000",
 			{ timeout: 15000 },
 		);
+		await expect
+			.poll(
+				() =>
+					page
+						.locator("video")
+						.evaluateAll((videos) =>
+							videos.some((v) => v.readyState >= 2 && v.duration === 6),
+						),
+				{ timeout: 10000 },
+			)
+			.toBe(true);
+		await expect(page.getByLabel("Loading preview")).toHaveCount(0);
 	};
 	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
 	await open(project);
@@ -71,13 +84,15 @@ try {
 	await editor.getByRole("textbox", { name: "Shift all (ms)", exact: true }).fill("150");
 	await button("Apply").click();
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(2);
-	await app.evaluate(({ BrowserWindow }) => {
-		const window = BrowserWindow.getAllWindows().find((w) =>
-			w.webContents.getURL().includes("windowType=editor"),
-		);
-		if (!window) throw new Error("Editor window missing");
-		window.webContents.send("menu-save-project");
-	});
+	const saveCurrent = () =>
+		app.evaluate(({ BrowserWindow }) => {
+			const window = BrowserWindow.getAllWindows().find((w) =>
+				w.webContents.getURL().includes("windowType=editor"),
+			);
+			if (!window) throw new Error("Editor window missing");
+			window.webContents.send("menu-save-project");
+		});
+	await saveCurrent();
 	const saved = async () => JSON.parse(await readFile(project, "utf8")).editor;
 	await expect.poll(async () => (await saved()).autoCaptions?.length, { timeout: 15000 }).toBe(2);
 	const data = await saved();
@@ -89,9 +104,40 @@ try {
 			["Hello just showing", 2150, 4350],
 		],
 	);
+	// Hold only this scratch document's first atomic rename, so the Finder
+	// event is guaranteed to arrive while the first write is still in flight.
+	await app.evaluate((_electron, destination) => {
+		const fs = process.getBuiltinModule("node:fs/promises");
+		const rename = fs.rename;
+		globalThis.testRenamePending = false;
+		fs.rename = async (from, to) => {
+			if (to !== destination) return rename(from, to);
+			fs.rename = rename;
+			await new Promise((resolve) => {
+				globalThis.testRenamePending = true;
+				const timeout = setTimeout(resolve, 10000);
+				globalThis.releaseTestRename = () => {
+					clearTimeout(timeout);
+					resolve();
+				};
+			});
+			return rename(from, to);
+		};
+	}, intro);
 	await open(intro);
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(0);
-	await open(project);
+	await saveCurrent();
+	await expect.poll(() => app.evaluate(() => globalThis.testRenamePending)).toBe(true);
+	await page.evaluate(() => {
+		window.electronAPI.onProjectDocumentReady(() => {
+			document.documentElement.dataset.testFinder = "received";
+		});
+	});
+	await open(project, async () => {
+		await expect(page.locator("html")).toHaveAttribute("data-test-finder", "received");
+		await app.evaluate(() => globalThis.releaseTestRename());
+	});
+	assert(JSON.parse(await readFile(intro, "utf8")).projectId, "First save did not assign an ID");
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(2);
 	await tools();
 	await expect(editor.locator("textarea").first()).toHaveValue("안녕하세요 just showing");
@@ -118,6 +164,10 @@ try {
 	}
 	throw error;
 } finally {
+	if (page && !page.isClosed())
+		await page
+			.evaluate(() => window.electronAPI.setHasUnsavedChanges(false))
+			.catch(() => undefined);
 	await app?.close();
 	await rm(profile, { recursive: true, force: true, maxRetries: 3 });
 }

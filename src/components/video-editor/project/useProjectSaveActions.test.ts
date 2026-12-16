@@ -20,7 +20,6 @@ vi.mock("@/components/ui/toast", () => ({
 	toast: { error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock("../dashboard/useProjectFolders", () => ({ moveProjectFolderReferences: vi.fn() }));
-vi.mock("../cloud/projectShareLinks", () => ({ moveProjectShareLink: vi.fn() }));
 
 import { toast } from "@/components/ui/toast";
 import { createEditorHistoryStack, recordEditorHistorySnapshot } from "../editorHistory";
@@ -39,10 +38,11 @@ const remount = vi.fn();
 afterEach(() => vi.unstubAllGlobals());
 function render(
 	path = "/projects/A.jshow",
-	projectId = "A",
+	projectId: string | null = "A",
 	thumbnail = async () => null as string | null,
 	extraProject: Record<string, unknown> = {},
 	history?: ReturnType<typeof persistEditorHistory>,
+	editor: Record<string, unknown> = {},
 ) {
 	hooks.cursor = 0;
 	hooks.effects = [];
@@ -55,7 +55,7 @@ function render(
 			...extraProject,
 		},
 		currentSourcePath: source,
-		currentProjectSnapshot: { version: 2, videoPath: source, projectId, editor: {}, history },
+		currentProjectSnapshot: { version: 2, videoPath: source, projectId, editor, history },
 		currentPersistedEditorState: {},
 		projectDisplayName: projectId,
 		hasUnsavedChanges: true,
@@ -298,4 +298,76 @@ it("does not overwrite a newly saved copy with queued original-project metadata"
 	expect(setters.setLastSavedSnapshot).toHaveBeenCalledWith(
 		expect.objectContaining({ projectId: "copy-id" }),
 	);
+});
+
+it("retains the next queued save when an older project receives its first id", async () => {
+	const first = deferred<{ success: true; path: string; projectId: string }>();
+	const result = {
+		success: true,
+		path: "/projects/Legacy.jshow",
+		projectId: "assigned",
+	} as const;
+	bridge.saveProjectFile.mockImplementationOnce(() => first.promise).mockResolvedValue(result);
+	const a = render(result.path, null);
+	const saving = a.saveProject(false, options);
+	const next = a.saveProject(false, options);
+	first.resolve(result);
+	expect(await saving).toBe(true);
+	expect(await next).toBe(true);
+	expect(bridge.saveProjectFile).toHaveBeenCalledTimes(2);
+	const [data, , destination] = bridge.saveProjectFile.mock.calls[1];
+	expect(data.projectId).toBe(result.projectId);
+	expect(destination).toBe(result.path);
+});
+
+it("rejects queued old saves when an existing id changes", async () => {
+	const a = render();
+	bridge.saveProjectFile.mockResolvedValue({
+		success: true,
+		path: "/projects/A.jshow",
+		projectId: "different",
+	});
+	const saving = a.saveProject(false, options);
+	const stale = a.saveProject(false, options);
+	expect(await saving).toBe(true);
+	expect(await stale).toBe(false);
+	expect(bridge.saveProjectFile).toHaveBeenCalledTimes(1);
+});
+
+it("carries the first ID through a queued rename without losing newer edits or history", async () => {
+	const original = "/projects/Legacy.jshow";
+	const renamed = "/projects/Renamed.jshow";
+	const write = deferred<{ success: true; path: string; projectId: string }>();
+	bridge.saveProjectFile
+		.mockImplementationOnce(() => write.promise)
+		.mockResolvedValue({ success: true, path: renamed, projectId: "assigned" });
+	bridge.saveProjectFileNamed.mockImplementation(async (data) => ({
+		success: true,
+		path: renamed,
+		projectId: data.projectId ?? "unrelated",
+	}));
+	const initial = render(original, null);
+	const pending = initial.saveProject(false, options);
+	const naming = render(original, null, undefined, {
+		projectNameDraft: "Renamed",
+		setIsSavingProjectName: vi.fn(),
+		setIsEditingProjectName: vi.fn(),
+	});
+	const rename = naming.handleProjectNameSubmit();
+	const stack = createEditorHistoryStack();
+	recordEditorHistorySnapshot(stack, createProjectHistorySnapshot({}));
+	const autoCaptions = [{ id: "new", text: "새 자막", startMs: 0, endMs: 1000 }];
+	recordEditorHistorySnapshot(stack, createProjectHistorySnapshot({ autoCaptions }));
+	const history = persistEditorHistory(stack);
+	const newest = render(original, null, undefined, {}, history, { autoCaptions });
+	const next = newest.saveProject(false, options);
+	await vi.waitFor(() => expect(bridge.saveProjectFile).toHaveBeenCalledTimes(1));
+	write.resolve({ success: true, path: original, projectId: "assigned" });
+	expect(await pending).toBe(true);
+	await rename;
+	expect(bridge.saveProjectFileNamed.mock.calls[0][0].projectId).toBe("assigned");
+	expect(await next).toBe(true);
+	const [data, , target] = bridge.saveProjectFile.mock.calls[1];
+	expect(target).toBe(renamed);
+	expect(data).toMatchObject({ projectId: "assigned", editor: { autoCaptions }, history });
 });

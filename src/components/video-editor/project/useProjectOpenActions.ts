@@ -14,7 +14,8 @@ import {
 	recordAppDiagnostic,
 	setDiagnosticView,
 } from "@/lib/feedback/diagnostics";
-import { fromFileUrl, resolveVideoUrl } from "../projectPersistence";
+import { hasUnsavedProjectChanges } from "../projectDirtyState";
+import { type EditorProjectData, fromFileUrl, resolveVideoUrl } from "../projectPersistence";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useProjectState } from "../state/useProjectState";
 import { DEFAULT_WEBCAM_TIME_OFFSET_MS } from "../types";
@@ -29,6 +30,7 @@ type UseProjectOpenActionsInput = {
 	appearance: ReturnType<typeof useAppearanceState>;
 	videoPlaybackRef: RefObject<VideoPlaybackRef | null>;
 	hasUnsavedChanges: boolean;
+	currentProjectSnapshot: EditorProjectData | null;
 	setIsPlaying: Set<boolean>;
 	setCurrentTime: Set<number>;
 	setDuration: Set<number>;
@@ -52,6 +54,7 @@ export function useProjectOpenActions({
 	appearance,
 	videoPlaybackRef,
 	hasUnsavedChanges,
+	currentProjectSnapshot,
 	setIsPlaying,
 	setCurrentTime,
 	setDuration,
@@ -64,6 +67,10 @@ export function useProjectOpenActions({
 	handleSaveProject,
 	handleSaveProjectAs,
 }: UseProjectOpenActionsInput) {
+	const latestSave = useRef({ currentProjectSnapshot, saveProject, hasUnsavedChanges });
+	useLayoutEffect(() => {
+		latestSave.current = { currentProjectSnapshot, saveProject, hasUnsavedChanges };
+	}, [currentProjectSnapshot, saveProject, hasUnsavedChanges]);
 	const latestOpen = useRef<(path: string) => Promise<unknown>>(async () => undefined);
 	const latestRelink = useRef<(path: string) => Promise<unknown>>(async () => undefined);
 	const opening = useRef(false);
@@ -202,7 +209,37 @@ export function useProjectOpenActions({
 			const operation = beginAppOperation("project.open");
 			opening.current = true;
 			try {
-				if (!(await confirmReplaceSourceWithUnsavedChanges("open another project"))) return;
+				// Edits can arrive while a thumbnail or disk write is pending.
+				// Drain newer snapshots before Electron switches its active file.
+				let captured = latestSave.current;
+				const stillCurrent = () => {
+					const latest = latestSave.current;
+					const before = captured.currentProjectSnapshot;
+					const now = latest.currentProjectSnapshot;
+					if (now === before) return true;
+					if (!before || !now || before.videoPath !== now.videoPath) return false;
+					if (before.projectId && before.projectId !== now.projectId) return false;
+					return (
+						!latest.hasUnsavedChanges ||
+						!hasUnsavedProjectChanges(now, { ...before, projectId: now.projectId })
+					);
+				};
+				while (captured.hasUnsavedChanges) {
+					if (!(await captured.saveProject(false, { remountPreviewAfterSave: false })))
+						return;
+					if (stillCurrent()) break;
+					const latest = latestSave.current;
+					if (
+						!mounted.current ||
+						latest.currentProjectSnapshot?.videoPath !==
+							captured.currentProjectSnapshot?.videoPath ||
+						(captured.currentProjectSnapshot?.projectId &&
+							captured.currentProjectSnapshot.projectId !==
+								latest.currentProjectSnapshot?.projectId)
+					)
+						return;
+					captured = latest;
+				}
 				operation.step("read-project");
 				const result = await window.electronAPI.openProjectFileAtPath(projectPath);
 				if (result.canceled) return;
@@ -215,7 +252,20 @@ export function useProjectOpenActions({
 					return;
 				}
 				operation.step("apply-project");
-				if (!(await applyLoadedProject(result.project, result.path ?? null))) {
+				if (
+					!stillCurrent() ||
+					!(await applyLoadedProject(result.project, result.path ?? null, stillCurrent))
+				) {
+					if (!stillCurrent()) {
+						reportOpenError(
+							translate(
+								"notifications.newerEdits",
+								"The current project was edited while opening another file. Try again.",
+							),
+							projectPath,
+						);
+						return;
+					}
 					operation.finish("failed");
 					reportOpenError("Invalid project file format", projectPath);
 					return;
@@ -240,13 +290,7 @@ export function useProjectOpenActions({
 				opening.current = false;
 			}
 		},
-		[
-			applyLoadedProject,
-			confirmReplaceSourceWithUnsavedChanges,
-			project,
-			refreshProjectLibrary,
-			reportOpenError,
-		],
+		[applyLoadedProject, project, refreshProjectLibrary, reportOpenError],
 	);
 	useLayoutEffect(() => {
 		latestOpen.current = handleOpenProjectFromLibrary;

@@ -41,6 +41,7 @@ vi.mock("@/i18n/runtime", () => ({
 vi.mock("../projectPersistence", async () => ({
 	fromFileUrl: (await import("../projectMediaPaths")).fromFileUrl,
 	resolveVideoUrl: vi.fn(),
+	stripProjectUserPreferences: (value: object) => ({ ...value }),
 }));
 
 import { toast } from "@/components/ui/toast";
@@ -238,12 +239,7 @@ it("does not invalidate an active relink for a discarded render of another proje
 	const request = actions.handleRelinkProjectRecording(target);
 	await vi.waitFor(() => expect(relink).toHaveBeenCalled());
 	// React began work for a different identity, but discarded it before commit.
-	render(
-		{ ...project, currentProjectPath: "/projects/uncommitted.jshow" },
-		undefined,
-		{},
-		false,
-	);
+	render({ ...project, currentProjectPath: "/projects/uncommitted.jshow" }, undefined, {}, false);
 	pending.resolve(result);
 	expect(await request).toBe(true);
 	expect(actions.applyLoadedProject).toHaveBeenCalledWith(
@@ -283,11 +279,7 @@ it.each([
 	);
 	retry?.();
 	await vi.waitFor(() =>
-		expect(applyCommitted).toHaveBeenCalledWith(
-			result.project,
-			target,
-			...(missing ? [expect.any(Function)] : []),
-		),
+		expect(applyCommitted).toHaveBeenCalledWith(result.project, target, expect.any(Function)),
 	);
 	expect(saveDiscarded).not.toHaveBeenCalled();
 	expect(missing ? relink : open).toHaveBeenCalledTimes(missing ? 1 : 2);
@@ -345,4 +337,55 @@ it.each([
 	} else {
 		expect(toast.info).not.toHaveBeenCalled();
 	}
+});
+
+function editSnapshot(text: string) {
+	return {
+		version: 2,
+		videoPath: source,
+		editor: { autoCaptions: [{ id: "cue", startMs: 0, endMs: 1000, text }] },
+	} as unknown as Parameters<typeof useProjectOpenActions>[0]["currentProjectSnapshot"];
+}
+
+it("flushes edits made while saving before a Finder switch", async () => {
+	const opening = vi.fn().mockResolvedValue(result);
+	bridge({ openProjectFileAtPath: opening });
+	const first = deferred<boolean>();
+	const second = deferred<boolean>();
+	const project = initialProject();
+	const initial = render(project, undefined, {
+		hasUnsavedChanges: true,
+		currentProjectSnapshot: editSnapshot("initial"),
+		saveProject: () => first.promise,
+	});
+	const request = initial.handleOpenProjectFromLibrary(target);
+	const saveLatest = vi.fn(() => second.promise);
+	render(project, undefined, {
+		hasUnsavedChanges: true,
+		currentProjectSnapshot: editSnapshot("newest"),
+		saveProject: saveLatest,
+	});
+	first.resolve(true);
+	await vi.waitFor(() => expect(saveLatest).toHaveBeenCalledOnce());
+	expect(opening).not.toHaveBeenCalled();
+	second.resolve(true);
+	expect(await request).toBe(true);
+	expect(opening).toHaveBeenCalledWith(target);
+});
+it("keeps edits made between the file read and the editor handoff", async () => {
+	const reading = deferred<typeof result>();
+	const opening = vi.fn(() => reading.promise);
+	bridge({ openProjectFileAtPath: opening });
+	const project = initialProject();
+	const actions = render(project, undefined, { currentProjectSnapshot: editSnapshot("old") });
+	const request = actions.handleOpenProjectFromLibrary(target);
+	await vi.waitFor(() => expect(opening).toHaveBeenCalledOnce());
+	render(project, undefined, {
+		hasUnsavedChanges: true,
+		currentProjectSnapshot: editSnapshot("new"),
+	});
+	reading.resolve(result);
+	await request;
+	expect(actions.applyLoadedProject).not.toHaveBeenCalled();
+	expect(toast.error).toHaveBeenCalled();
 });

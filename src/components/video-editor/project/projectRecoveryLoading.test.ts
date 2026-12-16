@@ -67,7 +67,7 @@ it.each([
 	} as unknown as Parameters<typeof useProjectOpenActions>[0]);
 	commitLayoutEffects();
 	await actions.handleOpenProjectFromLibrary(path);
-	expect(apply).toHaveBeenCalledWith(recoveredProject, path);
+	expect(apply).toHaveBeenCalledWith(recoveredProject, path, expect.any(Function));
 	if (applied) {
 		expect(closeBrowser).toHaveBeenCalledWith(false);
 		expect(toast.warning).toHaveBeenCalledWith("Recovered the previous saved version");

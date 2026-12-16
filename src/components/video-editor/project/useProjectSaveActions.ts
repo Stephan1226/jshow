@@ -8,6 +8,13 @@ import type { useProjectState } from "../state/useProjectState";
 import { cloneStructured, getErrorMessage } from "../videoEditorUtils";
 import { startProjectAutosave } from "./projectAutosave";
 
+// A queued save can predate the first write's ID. Reuse the assigned
+// identity without replacing any newer edits, history or project properties.
+// A real Save As still gets a fresh ID in the main process.
+function withAssignedId(snapshot: EditorProjectData, assigned: string | null) {
+	return !snapshot.projectId && assigned ? { ...snapshot, projectId: assigned } : snapshot;
+}
+
 type SaveProjectOptions = {
 	parentOperationId?: string;
 	silent?: boolean;
@@ -123,7 +130,7 @@ export function useProjectSaveActions({
 				const remount = options?.remountPreviewAfterSave ?? true;
 				const operation = beginAppOperation("project.save", options?.parentOperationId);
 				try {
-					const projectData =
+					const snapshot =
 						currentProjectSnapshot?.videoPath === currentSourcePath
 							? currentProjectSnapshot
 							: createProjectData(
@@ -131,6 +138,7 @@ export function useProjectSaveActions({
 									currentPersistedEditorState,
 									lastSavedSnapshot?.projectId ?? null,
 								);
+					const projectData = withAssignedId(snapshot, activeProjectIdRef.current);
 					const fileNameBase =
 						currentSourcePath
 							.split(/[\\/]/)
@@ -189,8 +197,15 @@ export function useProjectSaveActions({
 					toast.dismiss("project-save-error");
 					const savedProjectId = result.projectId ?? projectData.projectId ?? null;
 					if (activeProjectIdRef.current !== savedProjectId) {
+						// Assigning the first id during a normal save is not a
+						// project switch. Save As, a different id, or a changed
+						// target must still invalidate queued snapshots.
+						if (
+							activeProjectIdRef.current !== null ||
+							(targetPath && result.path && targetPath !== result.path)
+						)
+							sessionVersion = ++sessionVersionRef.current;
 						activeProjectIdRef.current = savedProjectId;
-						sessionVersion = ++sessionVersionRef.current;
 					}
 					if (result.path) {
 						activePathRef.current = result.path;
@@ -304,7 +319,7 @@ export function useProjectSaveActions({
 				)
 					return false;
 				try {
-					const projectData =
+					const snapshot =
 						currentProjectSnapshot?.videoPath === currentSourcePath
 							? currentProjectSnapshot
 							: createProjectData(
@@ -312,6 +327,7 @@ export function useProjectSaveActions({
 									currentPersistedEditorState,
 									lastSavedSnapshot?.projectId ?? null,
 								);
+					const projectData = withAssignedId(snapshot, activeProjectIdRef.current);
 					const previousPath = activePathRef.current;
 					const thumbnail = await captureProjectThumbnail();
 					if (sessionVersionRef.current !== sessionVersion) return false;
@@ -345,8 +361,14 @@ export function useProjectSaveActions({
 					toast.dismiss("project-save-error");
 					const savedProjectId = result.projectId ?? projectData.projectId ?? null;
 					if (activeProjectIdRef.current !== savedProjectId) {
+						// A first rename may also assign the original's id.
+						// A new copy remains a distinct session.
+						if (
+							activeProjectIdRef.current !== null ||
+							(mode === "copy" && previousPath !== result.path)
+						)
+							sessionVersion = ++sessionVersionRef.current;
 						activeProjectIdRef.current = savedProjectId;
-						sessionVersion = ++sessionVersionRef.current;
 					}
 					if (
 						mode === "rename" &&
