@@ -66,8 +66,7 @@ static void report(NSString *description, NSError *error) {
             error ? error.localizedDescription.UTF8String : "");
 }
 
-static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL exact,
-                                   uint32_t expectedWidth, uint32_t expectedHeight) {
+static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL exact) {
     CGImageRef image = NULL;
     size_t width = 1, height = 1;
     if (*path) {
@@ -78,14 +77,6 @@ static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL 
         NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src, 0, NULL));
         size_t w = [props[(__bridge id)kCGImagePropertyPixelWidth] unsignedIntegerValue];
         size_t h = [props[(__bridge id)kCGImagePropertyPixelHeight] unsignedIntegerValue];
-        // The caption texture must exactly match the coordinates validated
-        // in Rust. Reject a mismatched or multi-frame image before decoding.
-        if (expectedWidth && (w != expectedWidth || h != expectedHeight ||
-            CGImageSourceGetCount(src) != 1 || !CGImageSourceGetType(src) ||
-            !CFEqual(CGImageSourceGetType(src), CFSTR("public.png")))) {
-            CFRelease(src);
-            return nil;
-        }
         if (w && h && w <= 32768 && h <= 32768 && w * h <= 100000000) {
             NSDictionary *options = @{
                 (__bridge id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
@@ -135,6 +126,23 @@ static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL 
     return texture;
 }
 
+static id<MTLTexture> captionTexture(id<MTLDevice> device, const uint8_t *pixels, uint32_t width,
+                                      uint32_t height) {
+    MTLTextureDescriptor *desc =
+        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                           width:width
+                                                          height:height
+                                                       mipmapped:NO];
+    desc.usage = MTLTextureUsageShaderRead;
+    desc.storageMode = MTLStorageModeShared;
+    id<MTLTexture> texture = [device newTextureWithDescriptor:desc];
+    [texture replaceRegion:MTLRegionMake2D(0, 0, width, height)
+               mipmapLevel:0
+                 withBytes:pixels
+               bytesPerRow:width * 4];
+    return texture;
+}
+
 static void dispatchGrid(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipelineState> pipeline,
                          NSUInteger width, NSUInteger height) {
     NSUInteger columns = pipeline.threadExecutionWidth;
@@ -145,7 +153,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipe
 }
 
 static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, const char *cursor,
-                            const char *captions, uint32_t captionWidth, uint32_t captionHeight,
+                            const uint8_t *captions, uint32_t captionWidth, uint32_t captionHeight,
                             uint32_t color, float blur) {
     m->device = MTLCreateSystemDefaultDevice();
     if (!m->device || ![m->device supportsFamily:MTLGPUFamilyApple7])
@@ -175,9 +183,9 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
         return NO;
     }
 
-    id<MTLTexture> image = imageTexture(m->device, wallpaper, NO, 0, 0);
-    m->atlas = imageTexture(m->device, cursor, YES, 0, 0);
-    m->captions = *captions ? imageTexture(m->device, captions, YES, captionWidth, captionHeight) : m->atlas;
+    id<MTLTexture> image = imageTexture(m->device, wallpaper, NO);
+    m->atlas = imageTexture(m->device, cursor, YES);
+    m->captions = captions ? captionTexture(m->device, captions, captionWidth, captionHeight) : m->atlas;
     MTLTextureDescriptor *desc =
         [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
                                                            width:m->width
@@ -356,7 +364,7 @@ static BOOL prepareWriter(Media *m, const char *destination, uint32_t bitrate) {
 }
 
 void *js_open(const char *source, const char *destination, const char *wallpaper, const char *cursor,
-              const char *captions, uint32_t captionWidth, uint32_t captionHeight,
+              const uint8_t *captions, uint32_t captionWidth, uint32_t captionHeight,
               const char *metal, uint32_t width, uint32_t height, int32_t fps, uint32_t bitrate,
               uint32_t color, float blur, uint32_t *atlasSize, double *endMs) {
     @autoreleasepool {

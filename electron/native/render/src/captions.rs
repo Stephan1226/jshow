@@ -29,6 +29,71 @@ impl CaptionTrack {
         [self.width, self.height]
     }
 
+    // An atlas is a zlib stream over (width, height) as two big-endian u32s
+    // and exactly width*height unpremultiplied RGBA8 pixels in canvas order.
+    // The stream checksum covers the dimensions too. Never let a tolerant
+    // image decoder silently rotate or partially reconstruct the glyphs.
+    #[cfg(target_os = "macos")]
+    pub fn load_pixels(&self, path: &std::ffi::CStr) -> Result<Vec<u8>, &'static str> {
+        use std::{
+            ffi::{c_int, c_ulong},
+            fs,
+            io::Read,
+        };
+        #[link(name = "z")]
+        unsafe extern "C" {
+            fn uncompress2(
+                dst: *mut u8,
+                dst_len: *mut c_ulong,
+                src: *const u8,
+                src_len: *mut c_ulong,
+            ) -> c_int;
+        }
+        const MAX_PACKED: u64 = 32 * 1024 * 1024;
+        let filename = path.to_str().map_err(|_| "Invalid caption texture path")?;
+        let file = fs::File::open(filename).map_err(|_| "Cannot open caption texture")?;
+        let mut packed = Vec::new();
+        file.take(MAX_PACKED + 1)
+            .read_to_end(&mut packed)
+            .map_err(|_| "Cannot read caption texture")?;
+        if packed.is_empty() || packed.len() as u64 > MAX_PACKED {
+            return Err("Invalid compressed caption size");
+        }
+        // Allocate from dimensions already bounded by validate(), not any
+        // size advertised by the compressed file.
+        let mut decoded = vec![0u8; 8 + self.width as usize * self.height as usize * 4];
+        let mut src_len = packed.len() as c_ulong;
+        let mut dst_len = decoded.len() as c_ulong;
+        // SAFETY: the source and destination are different live allocations.
+        // Their exact available lengths are passed to this synchronous call.
+        let status = unsafe {
+            uncompress2(
+                decoded.as_mut_ptr(),
+                &mut dst_len,
+                packed.as_ptr(),
+                &mut src_len,
+            )
+        };
+        if status != 0
+            || dst_len as usize != decoded.len()
+            || src_len as usize != packed.len()
+            || decoded[..4] != self.width.to_be_bytes()
+            || decoded[4..8] != self.height.to_be_bytes()
+        {
+            return Err("Corrupt or mismatched caption texture");
+        }
+        // Interpolate premultiplied colors at glyph edges in Metal.
+        for pixel in decoded[8..].chunks_exact_mut(4) {
+            let alpha = u16::from(pixel[3]);
+            if alpha != 255 {
+                for channel in &mut pixel[..3] {
+                    *channel = ((u16::from(*channel) * alpha + 127) / 255) as u8;
+                }
+            }
+        }
+        Ok(decoded)
+    }
+
     pub fn validate(&self, frames: u32) -> Result<(), &'static str> {
         if !(1..=8192).contains(&self.width)
             || !(1..=8192).contains(&self.height)

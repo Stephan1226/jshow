@@ -2,9 +2,10 @@
 // using the user's recording permissions or any personal media.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { deflateSync } from "node:zlib";
 import ffmpeg from "ffmpeg-static";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {
@@ -174,7 +175,7 @@ try {
 
 	// A 2×2 RGBA atlas stands in for shaped text. The first row is
 	// opaque blue/green. The second has half-opacity and transparent blue.
-	const subtitle = file("captions.png");
+	const subtitle = file("captions.rgba.z");
 	const rgba = Buffer.alloc(128 * 64 * 4);
 	for (let y = 0; y < 64; y++) {
 		for (let x = 0; x < 128; x++) {
@@ -183,25 +184,14 @@ try {
 			rgba[i + 3] = y < 32 ? 255 : x < 64 ? 128 : 0;
 		}
 	}
-	execFileSync(
-		ffmpeg,
-		[
-			"-v",
-			"error",
-			"-f",
-			"rawvideo",
-			"-pix_fmt",
-			"rgba",
-			"-s",
-			"128x64",
-			"-i",
-			"pipe:0",
-			"-frames:v",
-			"1",
-			subtitle,
-		],
-		{ input: rgba, timeout: 10000 },
-	);
+	function pack(w, h, bytes) {
+		const header = Buffer.alloc(8);
+		header.writeUInt32BE(w, 0);
+		header.writeUInt32BE(h, 4);
+		return deflateSync(Buffer.concat([header, bytes]));
+	}
+	const packed = pack(128, 64, rgba);
+	await writeFile(subtitle, packed);
 	const blue = [0, 0, 64, 32],
 		green = [64, 0, 64, 32];
 	const span = (firstFrame, endFrame, rect, centerX, centerY, scale = 1, opacity = 1) => ({
@@ -268,22 +258,66 @@ try {
 		const [r, g, b] = layered(f, 260, 220);
 		assert(
 			r > 100 && r < 150 && g < 24 && b > 100 && b < 150,
-			"pose or PNG alpha applied incorrectly: " + [r, g, b],
+			"pose or atlas alpha applied incorrectly: " + [r, g, b],
 		);
 	}
 	for (const f of [18, 19, 23, 24, 28, 29])
 		color(layered(f, 260, 220), 0, "transparent or absent caption at " + f);
-	for (const [i, png] of ["", atlas, media].entries()) {
-		const failure = spawnSync(
+	// A one-texel white sprite is surrounded by black on all sides.
+	// Without per-sprite clamping its first and last pixels turn gray at 8×.
+	const mono = Buffer.alloc(3 * 3 * 4);
+	for (let i = 3; i < mono.length; i += 4) mono[i] = 255;
+	mono.fill(255, 16, 20);
+	const edgeTexture = file("edge.rgba.z");
+	await writeFile(edgeTexture, pack(3, 3, mono));
+	const edges = render(
+		"edges",
+		{ captionTrack: { width: 3, height: 3, spans: [span(0, 30, [1, 1, 1, 1], 320, 180, 8)] } },
+		"",
+		"",
+		edgeTexture,
+	);
+	for (const x of [316, 323]) {
+		for (const y of [176, 183]) {
+			const corner = edges(1, x, y);
+			assert(
+				corner.every((value) => value > 210),
+				"Adjacent atlas cell bled into magnified sprite: " + corner,
+			);
+		}
+	}
+	const badTexture = file("invalid.rgba.z");
+	const corrupted = Buffer.from(packed);
+	corrupted[corrupted.length - 1] ^= 1;
+	for (const [i, bytes] of [
+		packed.subarray(0, -1),
+		corrupted,
+		Buffer.concat([packed, Buffer.from([0])]),
+		pack(64, 128, rgba),
+		pack(128, 64, rgba.subarray(0, -1)),
+		pack(128, 64, Buffer.concat([rgba, Buffer.from([0])])),
+		await readFile(atlas),
+	].entries()) {
+		await writeFile(badTexture, bytes);
+		const error = spawnSync(
 			helper,
-			[media, file("invalid-caption-" + i + ".mp4"), "", "", png],
-			{
-				input: JSON.stringify({ ...scene, captionTrack }),
-				encoding: "utf8",
-				timeout: 15000,
-			},
+			[media, file("damaged-" + i + ".mp4"), "", "", badTexture],
+			{ input: JSON.stringify({ ...scene, captionTrack }), encoding: "utf8", timeout: 15000 },
 		);
-		assert.equal(failure.status, 1, "Unexpected caption texture accepted: " + failure.stderr);
+		assert.equal(error.status, 1);
+		assert.match(error.stderr, /Corrupt or mismatched caption texture/);
+	}
+	for (const [i, [request, texture]] of [
+		[scene, subtitle],
+		[{ ...scene, captionTrack }, ""],
+	].entries()) {
+		const error = spawnSync(helper, [media, file("unpaired-" + i + ".mp4"), "", "", texture], {
+			input: JSON.stringify(request),
+			encoding: "utf8",
+			timeout: 15000,
+		});
+		assert.equal(error.status, 1);
+		assert.match(error.stderr, /Caption plan and atlas must be supplied together/);
 	}
 	console.log(
 		"PASS · captions over cursor, exact cuts, gaps, zoom, opaque and translucent sprites, invalid textures",
@@ -357,6 +391,27 @@ try {
 		contrast(file("encoded-stripes.mp4")) > 0.85 * contrast(stripes),
 		"Chroma contrast must be retained",
 	);
+	// Test against the clean 4:2:0 path, not only uniform red frames.
+	for (const opacity of [0.001, 0.5, 1]) {
+		const dest = file("opacity-" + opacity + ".mp4");
+		execFileSync(helper, [stripes, dest, "", "", subtitle], {
+			input: JSON.stringify({
+				...identity,
+				captionTrack: {
+					width: 128,
+					height: 64,
+					spans: [span(0, 30, blue, 320, 180, 1, opacity)],
+				},
+			}),
+			timeout: 15000,
+		});
+		const ratio = contrast(dest) / contrast(file("encoded-stripes.mp4"));
+		console.log("Caption opacity", opacity, "underlying chroma contrast", ratio);
+		assert(
+			Math.abs(ratio - (1 - opacity)) < 0.07,
+			"Caption transition changed the underlying chroma",
+		);
+	}
 	// Compare the Metal shutter against an independent screen-space
 	// reconstruction. A fixed high bitrate here isolates filtering from the
 	// bitrate allocation of two different H.264 encoders on a dense grid.

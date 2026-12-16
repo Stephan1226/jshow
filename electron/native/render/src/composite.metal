@@ -211,6 +211,8 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
     // block. That would blur fine colored text even at original resolution.
     bool clean = !matrix601;
     float2 uvSum = 0;
+    float2 captionChroma = 0;
+    float captionCoverage = 0;
     for (uint i = 0; i < 4; ++i) {
         uint2 gid = block * 2 + uint2(i & 1, i >> 1);
         float2 p = float2(gid) + 0.5;
@@ -243,9 +245,11 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                 float4 value = captions.sample(bilinear, coord / full);
                 float alpha = value.a * f.captionPose.w;
                 if (alpha > 0.0) {
-                    clean = false;
                     float3 straight = saturate(value.rgb / max(value.a,0.0001));
-                    yuv = mix(yuv, rgb_to_yuv(artwork(straight,use709)),alpha);
+                    float3 tint = rgb_to_yuv(artwork(straight,use709));
+                    captionChroma += alpha * tint.yz;
+                    captionCoverage += alpha;
+                    yuv = mix(yuv, tint, alpha);
                 }
             }
         }
@@ -259,6 +263,12 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
         // full-resolution chroma and averaging it a second time would
         // halve the contrast of vertical color bands during a vertical pan.
         outChroma = cameraLayer<true>(luma,chroma,raster,f,center,matrix601,viewport).yz;
+        // Even one faint glyph edge must not filter the underlying chroma
+        // twice. Composite the premultiplied contribution in NV12 space.
+        if (captionCoverage > 0.0) {
+            float2 contribution = (128.0*captionCoverage + 224.0*captionChroma) / 255.0;
+            outChroma = outChroma * (1.0-0.25*captionCoverage) + 0.25*contribution;
+        }
     }
     outputUV.write(float4(outChroma,0,1),block);
 }
