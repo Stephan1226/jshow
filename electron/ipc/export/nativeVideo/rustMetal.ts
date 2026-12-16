@@ -4,6 +4,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { app, type WebContents } from "electron";
+import {
+	CAPTION_ATLAS_BYTES,
+	CAPTION_ATLAS_EDGE,
+	CAPTION_ATLAS_PIXELS,
+	CAPTION_FRAME_LIMIT,
+	type MetalCaptionLayer,
+} from "../../../../src/shared/metalCaptions";
 import { renderFrameCount } from "../../../../src/shared/renderFrameCount";
 import { getFfprobeBinaryPath } from "../../ffmpeg/binary";
 import { getPrebundledNativeHelperPath } from "../../paths/binaries";
@@ -22,7 +29,25 @@ import type {
 const backend = "rust-metal" as const;
 const stallTimeoutMs = 120_000;
 
-// Keep paths, in-memory audio and the PNG out of the child protocol.
+function validateCaptionLayer({ track, packed }: MetalCaptionLayer) {
+	if (
+		!(packed instanceof ArrayBuffer) ||
+		!packed.byteLength ||
+		packed.byteLength > CAPTION_ATLAS_BYTES ||
+		!track ||
+		![track.width, track.height].every(
+			(n) => Number.isSafeInteger(n) && n > 0 && n <= CAPTION_ATLAS_EDGE,
+		) ||
+		track.width * track.height > CAPTION_ATLAS_PIXELS ||
+		!Array.isArray(track.spans) ||
+		!track.spans.length ||
+		track.spans.length > CAPTION_FRAME_LIMIT
+	) {
+		throw new Error("Invalid caption layer");
+	}
+}
+
+// Keep paths, in-memory audio and image data out of the child protocol.
 // Rust rejects unknown scene fields. Only the main process names files.
 export function encodeRenderPlan(o: Options) {
 	if (
@@ -35,6 +60,7 @@ export function encodeRenderPlan(o: Options) {
 	) {
 		throw new Error("Unsupported external render layer");
 	}
+	if (o.captionLayer !== undefined) validateCaptionLayer(o.captionLayer);
 	const json = JSON.stringify({
 		width: o.width,
 		height: o.height,
@@ -58,6 +84,7 @@ export function encodeRenderPlan(o: Options) {
 		cursorSize: o.cursorSize,
 		cursorTelemetry: o.cursorTelemetry,
 		cursorAtlasEntries: o.cursorAtlasEntries,
+		captionTrack: o.captionLayer?.track,
 	});
 	if (Buffer.byteLength(json) > 128 * 1024 * 1024) throw new Error("Render plan too large");
 	return json;
@@ -72,6 +99,7 @@ async function runRenderer(
 	session: Session,
 	output: string,
 	atlas: string,
+	captionTexture: string | undefined,
 	onProgress: (value: Progress) => void,
 ) {
 	const totalFrames = renderFrameCount(o.durationSec, o.frameRate);
@@ -79,7 +107,9 @@ async function runRenderer(
 	const binary = getPrebundledNativeHelperPath("jshow-render");
 	const started = getNowMs();
 	requireActive(session);
-	const child = spawn(binary, [o.inputPath, output, o.backgroundImagePath ?? "", atlas], {
+	const args = [o.inputPath, output, o.backgroundImagePath ?? "", atlas];
+	if (captionTexture) args.push(captionTexture);
+	const child = spawn(binary, args, {
 		stdio: "pipe",
 	});
 	session.currentProcess = child;
@@ -253,11 +283,23 @@ export async function exportRustMetal(
 				flag: "wx",
 			});
 		}
+		let captionTexture: string | undefined;
+		if (options.captionLayer !== undefined) {
+			requireActive(session);
+			validateCaptionLayer(options.captionLayer);
+			captionTexture = path.join(scratch, "captions.rgba.z");
+			await fs.writeFile(captionTexture, new Uint8Array(options.captionLayer.packed), {
+				mode: 0o600,
+				flag: "wx",
+			});
+			requireActive(session);
+		}
 		const elapsedMs = await runRenderer(
 			options,
 			session,
 			output,
 			pointer ? atlas : "",
+			captionTexture,
 			onProgress,
 		);
 		requireActive(session);

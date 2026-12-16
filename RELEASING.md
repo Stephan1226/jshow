@@ -55,6 +55,7 @@ npm run smoke:recording
 npm run smoke:captions
 npm run smoke:metal-app
 npm run smoke:metal-pointer
+npm run smoke:metal-captions
 out=release/3.0.0
 (cd "$out" && shasum -a 256 -c SHA256SUMS.txt)
 scratch=$(mktemp -d)
@@ -63,6 +64,8 @@ codesign --verify --deep --strict "$scratch/jshow.app"
 app="$scratch/jshow.app/Contents/MacOS/jshow"
 JSHOW_RELEASE_DIR="$scratch" npm run smoke:packaged-binaries
 JSHOW_TEST_APP="$app" npm run smoke:transcription
+JSHOW_TEST_APP="$app" npm run smoke:metal-captions
+JSHOW_BENCH_APP="$app" JSHOW_BENCH_CAPTIONS=1 npm run benchmark:render
 JSHOW_BENCH_APP="$app" JSHOW_BENCH_MOTION=1 npm run benchmark:render
 ```
 

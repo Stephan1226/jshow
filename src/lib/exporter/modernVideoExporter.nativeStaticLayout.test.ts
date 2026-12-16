@@ -1291,3 +1291,27 @@ it("honors cancellation from the stage callback before sending native start", as
 	expect(result).toMatchObject({ success: false, error: "Export cancelled" });
 	expect(window.electronAPI.nativeStaticLayoutExport).not.toHaveBeenCalled();
 });
+
+it("enables a caption layer only on Metal and within timeline limits", () => {
+	const exporter = createExporter({
+		autoCaptions: [{ id: "subtitle", text: "한글", startMs: 0, endMs: 900 }],
+		autoCaptionSettings: { enabled: true },
+	});
+	const { operations, session } = exporterInternals(exporter);
+	const reasons = (duration = 60) =>
+		operations.getNativeStaticLayoutSkipReasons({ audioMode: "none" }, videoInfo, duration);
+	expect(reasons()).toContain("unsupported-caption-overlay");
+	window.electronAPI.rustMetalAvailable = true;
+	expect(reasons()).toEqual([]);
+	expect(reasons(8001)).toContain("caption-plan-too-large");
+	session.config.trimRegions = [{ id: "lead", startMs: 0, endMs: 2000 }];
+	expect(reasons(58)).toContain("unsupported-source-clock-captions");
+	session.config.clipRegions = [
+		{ id: "a", sourceStartMs: 2000, startMs: 0, endMs: 58000, speed: 1 },
+	];
+	expect(reasons(58)).toEqual([]);
+	const abort = new AbortController();
+	session.native.captionPreparation = abort;
+	exporter.cancel();
+	expect(abort.signal.aborted).toBe(true);
+});

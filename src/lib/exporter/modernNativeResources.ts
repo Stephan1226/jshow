@@ -7,6 +7,7 @@ export class ModernNativeResources {
 	nativeBackgroundAssets: NativeStaticLayoutBackgroundAssets;
 	nativeExportSessionId: string | null = null;
 	nativeStaticLayoutSessionId: string | null = null;
+	captionPreparation: AbortController | null = null;
 	lastNativeExportError: string | null = null;
 	nativeStaticLayoutSkipReason: string | null = null;
 	nativeStaticLayoutSkipReasons: string[] = [];
@@ -38,6 +39,7 @@ export class ModernNativeResources {
 		this.nativeH264Encoder = null;
 	}
 	cancel(): void {
+		this.captionPreparation?.abort();
 		this.disposeEncoder();
 
 		const nativeExportSessionId = this.nativeExportSessionId;

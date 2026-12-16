@@ -134,3 +134,49 @@ it.each([
 	expect(remove).toHaveBeenCalledWith("/scratch/owned.png");
 	expect(nativeStaticLayoutExportSessions.size).toBe(0);
 });
+
+describe("Metal caption IPC", () => {
+	const captionLayer: NonNullable<Options["captionLayer"]> = {
+		packed: new Uint8Array([42, 73, 27]).buffer,
+		track: {
+			width: 8,
+			height: 4,
+			spans: [
+				{
+					rect: [0, 0, 8, 4],
+					firstFrame: 1,
+					endFrame: 3,
+					centerX: 16,
+					centerY: 18,
+					opacity: 0.75,
+					scale: 1,
+				},
+			],
+		},
+	};
+	it("never puts compressed pixels or the input file in the helper JSON", () => {
+		const json = encodeRenderPlan({ ...options, captionLayer });
+		expect(JSON.parse(json).captionTrack).toEqual(captionLayer.track);
+		expect(json).not.toMatch(/packed|captionLayer|\/private|42,73,27/);
+		expect(JSON.parse(encodeRenderPlan(options))).not.toHaveProperty("captionTrack");
+	});
+	it("rejects empty, malformed and oversized layers before spawning a helper", () => {
+		for (const broken of [
+			{ packed: new ArrayBuffer(0) },
+			{ packed: "forged" },
+			{ packed: new ArrayBuffer(32 * 1024 * 1024 + 1) },
+			{ track: { ...captionLayer.track, width: 8193 } },
+			{ track: { ...captionLayer.track, width: 8192, height: 4097 } },
+			{ track: { ...captionLayer.track, width: 2.5 } },
+			{ track: { ...captionLayer.track, spans: [] } },
+			{ track: { ...captionLayer.track, spans: new Array(240001) } },
+		]) {
+			expect(() =>
+				encodeRenderPlan({
+					...options,
+					captionLayer: { ...captionLayer, ...broken } as typeof captionLayer,
+				}),
+			).toThrow(/Invalid caption layer/);
+		}
+	});
+});

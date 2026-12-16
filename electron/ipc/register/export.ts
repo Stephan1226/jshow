@@ -579,6 +579,8 @@ export function registerExportHandlers() {
 					throw new Error("Native static layout export requires an input path");
 				}
 				if (!isTrustedRenderer(event)) throw new Error("Untrusted export request");
+				if (options.captionLayer !== undefined && process.platform !== "darwin")
+					throw new Error("Caption layers require the Metal renderer");
 				const publishProgress = (progress: NativeStaticLayoutExportProgress) => {
 					if (!event.sender.isDestroyed())
 						event.sender.send("native-static-layout-export-progress", progress);
