@@ -145,7 +145,7 @@ test("Clips supports selection, remove all, undo and real timeline drag insertio
 						!context ||
 						!canvas.width ||
 						!canvas.height ||
-						!canvas.checkVisibility({ checkOpacity: true })
+						!canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })
 					)
 						return false;
 					return [0.37, 0.5, 0.63].every((fraction) => {
@@ -390,6 +390,7 @@ test("generating captions leaves the current media session intact and shows the 
 	await expect(reveal).toHaveAttribute("aria-pressed", "true");
 	await expect(preview).toHaveText("Generated");
 	const visuals = preview.locator("[data-caption-word-visual]");
+	await expect(visuals).toBeVisible();
 	await expect(visuals).toHaveCSS("opacity", "1");
 	await expect(preview.locator('[data-caption-word-state="active"]')).toHaveText("Generated");
 	expect(await video.evaluate((node, previous) => node === previous, before)).toBe(true);
@@ -415,6 +416,7 @@ test("generating captions leaves the current media session intact and shows the 
 	await seek(page, clip, 1200);
 	await expect(preview).toHaveText("Generated caption");
 	await expect(preview.locator('[data-caption-word-state="active"]')).toHaveText("caption");
+	await expect(visuals.last()).toBeVisible();
 	await expect(visuals.last()).toHaveCSS("opacity", "1");
 	await page.getByRole("button", { name: "Play", exact: true }).click();
 	await expect
@@ -424,8 +426,10 @@ test("generating captions leaves the current media session intact and shows the 
 					words
 						.filter(
 							(word) =>
-								word.checkVisibility({ checkOpacity: true }) &&
-								getComputedStyle(word).opacity === "1",
+								word.checkVisibility({
+									opacityProperty: true,
+									visibilityProperty: true,
+								}) && getComputedStyle(word).opacity === "1",
 						)
 						.map((word) => word.textContent),
 				),

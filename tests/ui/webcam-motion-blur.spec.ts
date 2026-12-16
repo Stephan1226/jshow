@@ -164,7 +164,10 @@ test("switching landscape to portrait does not stop the camera at 56 pixels mid-
 								time < after ||
 								!layer.width ||
 								!layer.height ||
-								!layer.checkVisibility({ checkOpacity: true })
+								!layer.checkVisibility({
+									opacityProperty: true,
+									visibilityProperty: true,
+								})
 							)
 								return -1;
 							const pixels = layer
