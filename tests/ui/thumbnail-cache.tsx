@@ -12,10 +12,14 @@ const wallpaperMode = location.search.includes("wallpapers");
 window.electronAPI = {
 	getAssetBasePath: async () => "file:///Applications/jshow.app/Contents/Resources/assets/",
 	generateWallpaperThumbnail: async (path: string) => {
-		if (path.includes("golden-gate"))
-			return new Promise(() => {
-				/* Simulate a decoder that has not completed. */
+		if (path.includes("golden-gate")) {
+			document.documentElement.dataset.waitingForHarbor = "true";
+			await new Promise<void>((resolve) => {
+				window.addEventListener("complete-harbor-thumbnail", () => resolve(), {
+					once: true,
+				});
 			});
+		}
 		const response = await fetch("/tests/ui/fixtures/recording-thumbnail.jpg");
 		return { success: true, data: new Uint8Array(await response.arrayBuffer()) };
 	},

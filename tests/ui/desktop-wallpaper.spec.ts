@@ -18,12 +18,10 @@ test("desktop image is the first choice after add, selected by default, with the
 	await expect(tiles.nth(1)).toBeEnabled();
 	await expect(tiles.nth(1)).toHaveText("");
 	await expect(tiles.nth(2)).toHaveAttribute("aria-label", "Custom wallpaper 1");
-	await expect(
-		page.getByRole("button", { name: "macOS Hello Black", exact: true }),
-	).toBeVisible();
+	await expect(page.getByRole("button", { name: "Night Orbit", exact: true })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Midnight 8", exact: true })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Iridescent 9", exact: true })).toHaveCount(0);
-	await page.getByRole("button", { name: "macOS Hello Black", exact: true }).click();
+	await page.getByRole("button", { name: "Night Orbit", exact: true }).click();
 	await expect(page.getByTestId("selected-wallpaper")).toHaveText(
 		"/wallpapers/macos-hello-black.jpg",
 	);
@@ -47,7 +45,7 @@ test("desktop image stays visible and selectable without a tag while its thumbna
 		)
 		.toBe(true);
 	const selected = await page.getByTestId("selected-wallpaper").innerText();
-	await page.getByRole("button", { name: "macOS Hello Black", exact: true }).click();
+	await page.getByRole("button", { name: "Night Orbit", exact: true }).click();
 	await desktop.click();
 	await expect(page.getByTestId("selected-wallpaper")).toHaveText(selected);
 	await expect(desktop).toHaveAttribute("aria-pressed", "true");
@@ -106,9 +104,7 @@ test("unavailable desktop keeps a working fallback", async ({ page }) => {
 	await expect(
 		page.getByRole("button", { name: "Desktop wallpaper", exact: true }),
 	).toBeDisabled();
-	await expect(
-		page.getByRole("button", { name: "macOS Hello Black", exact: true }),
-	).toBeVisible();
+	await expect(page.getByRole("button", { name: "Night Orbit", exact: true })).toBeVisible();
 });
 
 test("desktop tile recovers from a transient lookup failure without reopening the editor", async ({

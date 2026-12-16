@@ -305,6 +305,7 @@ async function main() {
 		const extracted = path.join(verify, "jshow.app");
 		const resources = verifyApp(extracted, version, revision);
 		await checkBuildPaths(extracted);
+		node("scripts/smoke-wallpapers.mjs", path.join(resources, "assets/wallpapers"));
 		run(process.execPath, ["scripts/smoke-packaged-binaries.mjs"], {
 			env: { ...env, JSHOW_RELEASE_DIR: verify },
 		});

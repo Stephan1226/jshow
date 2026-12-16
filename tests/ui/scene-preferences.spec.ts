@@ -163,7 +163,7 @@ test("saved presets keep distinct backgrounds through switching and reload", asy
 		await expect(page.getByRole("dialog", { name: "Presets", exact: true })).toBeHidden();
 	};
 
-	await page.getByRole("button", { name: "Tahoe Dark", exact: true }).click();
+	await page.getByRole("button", { name: "Tide Dark", exact: true }).click();
 	await expect(background).toHaveCSS("background-image", /tahoe-dark\.jpg/);
 	await save("Dark wallpaper");
 	await showColors(page);
@@ -199,7 +199,7 @@ for (const [captureSourceKind, expectedPadding] of [
 		await openScene(page, "/?windowType=editor");
 		const padding = page.getByRole("slider", { name: "Padding", exact: true });
 		await expect(padding).toHaveValue(captureSourceKind === "window" ? "36" : "12");
-		await page.getByRole("button", { name: "Tahoe Dark", exact: true }).click();
+		await page.getByRole("button", { name: "Tide Dark", exact: true }).click();
 		const toolbar = page.getByRole("button", { name: "Open presets", exact: true });
 		const defaultPreset = page.getByRole("button", { name: "Default", exact: true });
 		await toolbar.click();
@@ -239,7 +239,7 @@ for (const [selection, expected] of [
 		const background = page.locator("[data-preview-background]");
 		await expect(background).toHaveCSS("background-image", /tahoe-light\.jpg/);
 		if (selection === "manual background") {
-			await page.getByRole("button", { name: "Tahoe Dark", exact: true }).click();
+			await page.getByRole("button", { name: "Tide Dark", exact: true }).click();
 		}
 		await page.evaluate(() => window.dispatchEvent(new Event("resolve-test-wallpaper")));
 		await expect(
@@ -345,7 +345,7 @@ test("image, video, solid color and gradient selections survive creating another
 	const cases = [
 		{
 			tab: "Image",
-			label: "Golden Gate Day",
+			label: "Morning Harbor",
 			wallpaper: "/wallpapers/golden-gate-day-no-vignette.png",
 		},
 		{ tab: "Video", label: "Wispy Sky", wallpaper: "/wallpapers/wispysky.mp4" },
