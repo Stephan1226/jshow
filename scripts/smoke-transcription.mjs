@@ -1,10 +1,19 @@
-// Opt-in, online macOS test. Use the production model downloader and Whisper
-// binary with a new profile and synthetic speech. No microphone or screen input.
+// Opt-in macOS test. Use the production model downloader and local recognizer
+// with a new profile and synthetic speech. No microphone or screen input.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import {
+	copyFile,
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	realpath,
+	rm,
+	writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
@@ -43,33 +52,59 @@ async function stop(child) {
 	});
 }
 
-if (process.platform !== "darwin")
-	throw new Error("Use a Mac with the Korean Yuna voice installed.");
+const parakeet = process.argv.includes("--parakeet");
+const cachedModel = parakeet && process.env.JSHOW_PARAKEET_SMOKE_MODEL;
+const voice = parakeet ? "Daniel" : "Yuna";
+if (process.platform !== "darwin") throw new Error(`Use a Mac with the ${voice} voice installed.`);
 const packaged = process.env.JSHOW_TEST_APP;
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-speech-"));
-const media = path.join(profile, "recordings", "한국어 음성.mp4");
-const separateMic = process.env.JSHOW_TEST_MIC_TRACK === "1";
+const media = path.join(profile, "recordings", parakeet ? "Long pauses.mp4" : "한국어 음성.mp4");
+const separateMic = !parakeet && process.env.JSHOW_TEST_MIC_TRACK === "1";
 const combined = separateMic ? path.join(profile, "combined.mp4") : media;
-const wav = path.join(profile, "한국어.wav");
+const wav = path.join(profile, "speech.wav");
+const modelDir = path.join(
+	profile,
+	"captions",
+	parakeet ? "parakeet-tdt-0.6b-v3-int8" : "whisper-base",
+);
+const english = "Welcome to the screen recording. We can edit the video and add subtitles.";
 let browser;
 let child;
 try {
 	await mkdir(path.dirname(media));
 	await writeFile(
 		path.join(profile, "app-settings.json"),
-		JSON.stringify({ "jshow.locale": "ko", "jshow.checkUpdates": false }),
+		JSON.stringify({ "jshow.locale": parakeet ? "en" : "ko", "jshow.checkUpdates": false }),
 	);
-	execFileSync("/usr/bin/say", [
-		"-v",
-		"Yuna",
-		"-r",
-		"160",
-		"--file-format=WAVE",
-		"--data-format=LEI16@16000",
-		"-o",
-		wav,
-		"안녕하세요. 지금부터 화면 녹화를 시작하겠습니다. 자막을 편집하고 원본 영상을 확인해 보세요.",
-	]);
+	if (cachedModel) {
+		await mkdir(modelDir, { recursive: true });
+		for (const file of [
+			"recordly-model.json",
+			"tokens.txt",
+			"encoder.int8.onnx",
+			"decoder.int8.onnx",
+			"joiner.int8.onnx",
+		]) {
+			await copyFile(path.join(cachedModel, file), path.join(modelDir, file));
+		}
+	}
+	execFileSync(
+		"/usr/bin/say",
+		[
+			"-v",
+			voice,
+			"-r",
+			parakeet ? "155" : "160",
+			"--file-format=WAVE",
+			"--data-format=LEI16@16000",
+			"-o",
+			wav,
+			parakeet
+				? english
+				: "안녕하세요. 지금부터 화면 녹화를 시작하겠습니다. 자막을 편집하고 원본 영상을 확인해 보세요.",
+		],
+		{ timeout: 20000 },
+	);
 	execFileSync(
 		ffmpeg,
 		[
@@ -82,7 +117,20 @@ try {
 			"color=c=0x306664:s=640x360:r=24",
 			"-i",
 			wav,
-			"-shortest",
+			// Both utterances cross a decoder window seam. AAC also tests
+			// that nonzero codec padding is treated as audio.
+			...(parakeet
+				? [
+						"-filter_complex",
+						"[1:a]asplit[a][b];[a]adelay=27000:all=1[c];[b]adelay=57000:all=1[d];[c][d]amix=inputs=2:normalize=0,apad=whole_dur=66[speech]",
+						"-map",
+						"0:v:0",
+						"-map",
+						"[speech]",
+						"-t",
+						"66",
+					]
+				: ["-shortest"]),
 			"-c:v",
 			"libx264",
 			"-pix_fmt",
@@ -145,58 +193,75 @@ try {
 	page.setDefaultTimeout(12000);
 	const button = (name) => page.getByRole("button", { name, exact: true });
 	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
-	await page.getByRole("radio", { name: "자막", exact: true }).click();
-	await expect(page.getByRole("button", { name: /음성 모델/ })).toContainText("Whisper Base");
-	const language = page.getByRole("button", { name: /음성 언어/ });
-	await expect(language).toContainText("자동 감지");
-	await language.click();
-	await page.getByRole("option", { name: "한국어", exact: true }).click();
-	await expect(language).toContainText("한국어");
+	await page.getByRole("radio", { name: parakeet ? "Captions" : "자막", exact: true }).click();
+	if (parakeet) {
+		await expect(page.getByRole("button", { name: /Speech model/ })).toContainText(
+			"Parakeet v3",
+		);
+	} else {
+		await expect(page.getByRole("button", { name: /음성 모델/ })).toContainText("Whisper Base");
+		const language = page.getByRole("button", { name: /음성 언어/ });
+		await expect(language).toContainText("자동 감지");
+		await language.click();
+		await page.getByRole("option", { name: "한국어", exact: true }).click();
+		await expect(language).toContainText("한국어");
+	}
 	assert.equal(
 		await page.evaluate((file) => window.electronAPI.getCaptionAudioStatus(file), media),
 		separateMic ? "unknown" : "track",
 	);
-	const modelDir = path.join(profile, "captions", "whisper-base");
-	await page.evaluate(() => {
-		window.speechProgress = [];
-		window.electronAPI.onCaptionModelDownloadProgress(({ status, progress, modelId }) =>
-			window.speechProgress.push({ status, progress, modelId }),
+	let events = 0;
+	if (cachedModel) {
+		await button("Generate Captions").click();
+	} else {
+		await page.evaluate(() => {
+			window.speechProgress = [];
+			window.electronAPI.onCaptionModelDownloadProgress(({ status, progress, modelId }) =>
+				window.speechProgress.push({ status, progress, modelId }),
+			);
+		});
+		await button(
+			parakeet ? "Download 670 MB & generate captions" : "148MB 다운로드 및 자막 생성",
+		).click();
+		if (!parakeet) await expect(page.getByRole("button", { name: /음성 언어/ })).toBeDisabled();
+		await expect
+			.poll(() => page.evaluate(() => window.speechProgress.at(-1)?.status), {
+				intervals: [250, 500, 1000, 1500],
+				timeout: parakeet ? 360000 : 180000,
+			})
+			.toMatch(/downloaded|error/);
+		const progress = await page.evaluate(() => window.speechProgress);
+		assert.equal(progress.at(-1).status, "downloaded");
+		assert.equal(progress.at(-1).progress, 100);
+		assert(
+			progress.every(
+				(p, i) =>
+					p.modelId === (parakeet ? "parakeet-v3" : "whisper-base") &&
+					(!i || p.progress >= progress[i - 1].progress),
+			),
 		);
-	});
-	await button("148MB 다운로드 및 자막 생성").click();
-	await expect(language).toBeDisabled();
-	await expect
-		.poll(() => page.evaluate(() => window.speechProgress.at(-1)?.status), {
-			intervals: [250, 500, 1000, 1500],
-			timeout: 180000,
-		})
-		.toMatch(/downloaded|error/);
-	const progress = await page.evaluate(() => window.speechProgress);
-	assert.equal(progress.at(-1).status, "downloaded");
-	assert.equal(progress.at(-1).progress, 100);
-	assert(
-		progress.every(
-			(p, i) =>
-				p.modelId === "whisper-base" && (!i || p.progress >= progress[i - 1].progress),
-		),
-	);
-	const marker = JSON.parse(await readFile(path.join(modelDir, "recordly-model.json"), "utf8"));
-	assert.equal(marker.verified, true);
-	const digest = createHash("sha256");
-	for await (const chunk of createReadStream(path.join(modelDir, "ggml-base.bin")))
-		digest.update(chunk);
-	assert.equal(digest.digest("hex"), marker.sha256);
+		events = progress.length;
+		const marker = JSON.parse(
+			await readFile(path.join(modelDir, "recordly-model.json"), "utf8"),
+		);
+		assert.equal(marker.verified, true);
+		if (!parakeet) {
+			const digest = createHash("sha256");
+			for await (const chunk of createReadStream(path.join(modelDir, "ggml-base.bin")))
+				digest.update(chunk);
+			assert.equal(digest.digest("hex"), marker.sha256);
+		}
+	}
 	await expect(page.locator('[data-variant="caption"]').first()).toBeVisible({ timeout: 60000 });
-	const edit = button("자막 편집 및 가져오기");
+	const title = parakeet ? "Edit & import captions" : "자막 편집 및 가져오기";
+	const edit = button(title);
 	await edit.click();
-	const dialog = page.getByRole("dialog", { name: "자막 편집 및 가져오기" });
+	const dialog = page.getByRole("dialog", { name: title });
 	const rows = dialog.locator("textarea");
 	await expect(rows.first()).toBeVisible();
 	const values = await rows.evaluateAll((ts) => ts.map((t) => t.value));
 	const transcript = values.join("").replace(/\s/g, "");
 	assert.doesNotMatch(transcript, /\uFFFD/);
-	assert.match(transcript, /화면녹화/);
-	assert.match(transcript, /자막/);
 	// Assert the real autosaved word timings, which an SRT-only fallback
 	// cannot supply. No instrumentation of the production IPC handler.
 	const projects = path.join(profile, "recordings", "Projects");
@@ -212,37 +277,89 @@ try {
 		.poll(async () => (await saved())?.autoCaptions?.length, { timeout: 15000 })
 		.toBe(values.length);
 	const snapshot = await saved();
-	assert.equal(snapshot.autoCaptionSettings.language, "ko");
 	const words = snapshot.autoCaptions.flatMap((cue) => cue.words ?? []);
-	const screen = words.find((word) => word.text.includes("화면"));
-	const subtitle = words.find((word) => word.text.includes("자막"));
-	assert(
-		screen?.endMs > screen?.startMs &&
-			subtitle?.endMs > subtitle?.startMs &&
-			screen.endMs <= subtitle.startMs,
-		"Expected word timing for both Korean phrases",
-	);
-	const replacement = "편집한 한국어 자막";
-	await rows.first().fill(replacement);
-	await button("적용").click();
-	await expect(dialog).toHaveCount(0);
-	await edit.click();
-	await expect(rows.first()).toHaveValue(replacement);
-	await expect(rows).toHaveCount(values.length);
-	await button("취소").click();
-	await expect(language).toContainText("한국어");
-	await expect(button("자막 다시 생성")).toBeEnabled();
-	await expect
-		.poll(async () => (await saved())?.autoCaptions?.[0]?.text, { timeout: 15000 })
-		.toBe(replacement);
+	if (parakeet) {
+		const normalize = (text) => text.toLowerCase().replace(/[^a-z]/g, "");
+		assert.equal(normalize(transcript), normalize(english).repeat(2));
+		const phrase = english.toLowerCase().match(/[a-z]+/g);
+		assert.deepEqual(
+			words.map((word) => normalize(word.text)),
+			[...phrase, ...phrase],
+		);
+		assert(
+			words.every(
+				(word, i) =>
+					word.endMs > word.startMs && (!i || words[i - 1].startMs <= word.startMs),
+			),
+		);
+		// The installed voice can change slightly between macOS releases.
+		const pcm = execFileSync(
+			ffmpeg,
+			["-v", "error", "-i", wav, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+			{ timeout: 10000 },
+		);
+		const durationMs = pcm.length / 32;
+		assert(
+			durationMs > 3000 && durationMs < 9000,
+			"Speech must span each seam without truncation",
+		);
+		const timings = [27000, 57000].map((onset, i) => {
+			const first = words[i * phrase.length].startMs;
+			const last = words[(i + 1) * phrase.length - 1].endMs;
+			console.log("Parakeet timing", { onset, durationMs, first, last });
+			assert(Math.abs(first - onset) <= 180);
+			assert(Math.abs(last - onset - durationMs) <= 300);
+			return { first, last };
+		});
+		assert(
+			snapshot.autoCaptions.every(
+				(cue) =>
+					cue.endMs <= timings[0].last + 500 || cue.startMs >= timings[1].first - 500,
+			),
+			"No caption may bridge the silence",
+		);
+	} else {
+		assert.match(transcript, /화면녹화/);
+		assert.match(transcript, /자막/);
+		const language = page.getByRole("button", { name: /음성 언어/ });
+		assert.equal(snapshot.autoCaptionSettings.language, "ko");
+
+		const screen = words.find((word) => word.text.includes("화면"));
+		const subtitle = words.find((word) => word.text.includes("자막"));
+		assert(
+			screen?.endMs > screen?.startMs &&
+				subtitle?.endMs > subtitle?.startMs &&
+				screen.endMs <= subtitle.startMs,
+			"Expected word timing for both Korean phrases",
+		);
+		const replacement = "편집한 한국어 자막";
+		await rows.first().fill(replacement);
+		await button("적용").click();
+		await expect(dialog).toHaveCount(0);
+		await edit.click();
+		await expect(rows.first()).toHaveValue(replacement);
+		await expect(rows).toHaveCount(values.length);
+		await button("취소").click();
+		await expect(language).toContainText("한국어");
+		await expect(button("자막 다시 생성")).toBeEnabled();
+		await expect
+			.poll(async () => (await saved())?.autoCaptions?.[0]?.text, { timeout: 15000 })
+			.toBe(replacement);
+	}
+
 	assert.deepEqual(errors, []);
-	console.log("PASS · Korean Whisper Base download, hash, local transcription and editing", {
-		cues: values.length,
-		words: words.length,
-		progressEvents: progress.length,
-		packaged: Boolean(packaged),
-		separateMic,
-	});
+	console.log(
+		parakeet
+			? "PASS · English Parakeet v3, two window boundaries, local transcription, saved timings"
+			: "PASS · Korean Whisper Base download, hash, local transcription and editing",
+		{
+			cues: values.length,
+			words: words.length,
+			progressEvents: events,
+			packaged: Boolean(packaged),
+			separateMic,
+		},
+	);
 } finally {
 	await browser?.close().catch(() => undefined);
 	await stop(child);

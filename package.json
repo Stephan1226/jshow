@@ -55,6 +55,7 @@
 		"smoke:desktop": "node scripts/smoke-desktop.mjs",
 		"smoke:recording": "npm run build:render && vite build && npm run normalize:electron-main-cjs && node scripts/smoke-recording.mjs",
 		"smoke:transcription": "node scripts/smoke-transcription.mjs",
+		"smoke:parakeet": "node scripts/smoke-transcription.mjs --parakeet",
 		"smoke:captions": "node scripts/smoke-captions.mjs",
 		"smoke:caption-scale": "node scripts/smoke-caption-scale.mjs",
 		"checksums:release": "node scripts/write-release-checksums.mjs",

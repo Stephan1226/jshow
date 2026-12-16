@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./parakeetModel", () => ({ assertParakeetModelDirectory: vi.fn() }));
 
-import { mergeParakeetWindows, parseParakeetWords } from "./parakeet";
+import { alignParakeetWord, mergeParakeetWindows, parseParakeetWords } from "./parakeet";
 
 describe("Parakeet word timestamps", () => {
 	it("joins SentencePiece tokens and punctuation, preserving acoustic pauses and durations", () => {
@@ -92,6 +92,44 @@ describe("Parakeet word timestamps", () => {
 				durations: [],
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("Parakeet padding inside a word", () => {
+	const word = { text: "quiet.", startMs: 28_160, endMs: 29_920, leadingSpace: true };
+	it("only narrows sustained digital padding and keeps even the quietest PCM16 sample", () => {
+		const pcm = new Float32Array(32_000);
+		pcm[600 * 16 + 15] = -1 / 32768;
+		pcm[1000 * 16] = 1 / 32768;
+		expect(alignParakeetWord(word, pcm, 28_000)).toEqual({
+			...word,
+			startMs: 28_560,
+			endMs: 29_041,
+		});
+	});
+	it("ignores silence outside the word, short gaps and low background levels", () => {
+		const pcm = new Float32Array(32_000);
+		pcm.fill(1 / 32768, 360 * 16 - 1, 1720 * 16 + 1);
+		expect(alignParakeetWord(word, pcm, 28_000)).toBe(word);
+		pcm.fill(-1 / 32768);
+		expect(alignParakeetWord(word, pcm, 28_000)).toBe(word);
+	});
+	it("does not infer speech from neighboring words, empty intervals or partial windows", () => {
+		const pcm = new Float32Array(32_000);
+		pcm[160 * 16 - 1] = 1;
+		pcm[1920 * 16] = 1;
+		expect(alignParakeetWord(word, pcm, 28_000)).toBe(word);
+		pcm[900 * 16] = 1;
+		expect(alignParakeetWord(word, pcm.subarray(0, 16_000), 28_000)).toBe(word);
+		expect(alignParakeetWord(word, pcm, 28_200)).toBe(word);
+	});
+	it("retains a positive duration when speech reaches either boundary", () => {
+		const pcm = new Float32Array(32_000);
+		pcm[160 * 16] = 1;
+		expect(alignParakeetWord(word, pcm, 28_000)).toEqual({ ...word, endMs: 28_201 });
+		pcm.fill(0);
+		pcm[1920 * 16 - 1] = 1;
+		expect(alignParakeetWord(word, pcm, 28_000)).toEqual({ ...word, startMs: 29_879 });
 	});
 });
 

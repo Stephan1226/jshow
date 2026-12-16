@@ -56,6 +56,40 @@ export function parseParakeetWords(result: ParakeetResult, offsetMs = 0): Captio
 	return words.map((word) => ({ ...word, endMs: Math.min(word.endMs, word.startMs + 2500) }));
 }
 
+/**
+ * TDT can date the start of a word well inside preceding digital silence,
+ * or attach punctuation seconds after speech ends. Only narrow its estimate
+ * if the exact PCM within that word proves there is a long run of zeroes.
+ * Keep half an 80 ms decoder step around the nonzero signal. No noise gate.
+ */
+export function alignParakeetWord(
+	word: CaptionWordPayload,
+	samples: Float32Array,
+	offsetMs: number,
+): CaptionWordPayload {
+	const perMs = 16;
+	const minimumRun = 200 * perMs;
+	const marginMs = 40;
+	const start = (word.startMs - offsetMs) * perMs;
+	const end = (word.endMs - offsetMs) * perMs;
+	// Leave partial/empty intervals at window boundaries to the decoder.
+	if (start < 0 || end > samples.length || end - start <= minimumRun) return word;
+	let first = start;
+	while (first < end && samples[first] === 0) first++;
+	if (first === end) return word;
+	let last = end - 1;
+	while (last > first && samples[last] === 0) last--;
+	const startMs =
+		first - start >= minimumRun
+			? offsetMs + Math.floor(first / perMs) - marginMs
+			: word.startMs;
+	const endMs =
+		end - (last + 1) >= minimumRun
+			? offsetMs + Math.ceil((last + 1) / perMs) + marginMs
+			: word.endMs;
+	return startMs === word.startMs && endMs === word.endMs ? word : { ...word, startMs, endMs };
+}
+
 /** Reconcile overlapping decodes by a shared spoken word, rather than independent
  * timestamp cutoffs: estimates can move across a window boundary between decodes. */
 export function mergeParakeetWindows(
@@ -188,6 +222,9 @@ export async function transcribeParakeetAudio(
 	try {
 		const pcm = await getPcmData(file);
 		let words: CaptionWordPayload[] = [];
+		// Preserve the original decoder estimates for seam matching. Keep
+		// just the adjusted word, never the PCM, after each window.
+		const aligned = new WeakMap<CaptionWordPayload, CaptionWordPayload>();
 		const windowSamples = 30 * 16000;
 		const context = 2 * 16000;
 		for (let core = 0; core < pcm.samples; core += windowSamples) {
@@ -203,10 +240,20 @@ export async function transcribeParakeetAudio(
 			stream.acceptWaveform({ sampleRate: 16000, samples });
 			const result = await recognizer.decodeAsync(stream);
 			const chunkWords = parseParakeetWords(result, start / 16);
+			for (const word of chunkWords) {
+				const adjusted = alignParakeetWord(word, samples, start / 16);
+				if (adjusted !== word) aligned.set(word, adjusted);
+			}
 			words = mergeParakeetWindows(words, chunkWords, core / 16);
 		}
 		words = words
 			.filter((word) => word.startMs < pcm.samples / 16)
+			.map((word, i, all) => {
+				// A shared interval could contain the other word's signal.
+				if (all[i - 1]?.endMs > word.startMs || all[i + 1]?.startMs < word.endMs)
+					return word;
+				return aligned.get(word) ?? word;
+			})
 			.map((word, index) => ({
 				...word,
 				endMs: Math.min(word.endMs, pcm.samples / 16),

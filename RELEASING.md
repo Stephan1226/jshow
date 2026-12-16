@@ -49,6 +49,8 @@ For 3.0.0, publish all five files together on the [release page](https://github.
 
 Run from the checkout with the prepared npm dependencies and the matching Apple Silicon tools. The online transcription test uses the installed macOS Yuna voice, synthesizes a Korean sentence and downloads Whisper Base into an isolated, temporary profile. Run `JSHOW_TEST_MIC_TRACK=1 npm run smoke:transcription` for a video-only recording with a separate synthetic microphone file. The recording test exercises the production sample processing and writer using synthetic frames. It never grants recording permissions or captures the user's screen. Test real ScreenCaptureKit and microphone permissions separately on the target system.
 
+The English timing test uses the macOS Daniel voice twice across two 30-second window boundaries. It checks the text, word timings and intervening silence in the saved project. By default it downloads Parakeet v3 (670 MB) to a temporary profile. To repeat the test offline, set `JSHOW_PARAKEET_SMOKE_MODEL` to the absolute path of a trusted, verified `parakeet-tdt-0.6b-v3-int8` directory from jshow. Five files, including the installation marker, are copied to an isolated profile. The original directory stays untouched.
+
 ```sh
 npm test -- --maxWorkers=3 --testTimeout=30000
 npm run smoke:recording
@@ -65,6 +67,7 @@ codesign --verify --deep --strict "$scratch/jshow.app"
 app="$scratch/jshow.app/Contents/MacOS/jshow"
 JSHOW_RELEASE_DIR="$scratch" npm run smoke:packaged-binaries
 JSHOW_TEST_APP="$app" npm run smoke:transcription
+JSHOW_TEST_APP="$app" npm run smoke:parakeet
 JSHOW_TEST_APP="$app" npm run smoke:metal-captions
 JSHOW_BENCH_APP="$app" JSHOW_BENCH_CAPTIONS=1 npm run benchmark:render
 JSHOW_BENCH_APP="$app" JSHOW_BENCH_MOTION=1 npm run benchmark:render

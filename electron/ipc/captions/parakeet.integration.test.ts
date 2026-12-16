@@ -65,7 +65,11 @@ it.skipIf(!model || !sample)(
 			expect(words.every((word) => word.endMs > word.startMs)).toBe(true);
 			// Acoustic estimates vary slightly with context; bound alignment error.
 			expect(Math.abs(words[0].startMs - 27000)).toBeLessThanOrEqual(400);
-			expect(words.some((word) => word.startMs >= 57000)).toBe(true);
+			expect(Math.abs(words[expected.length].startMs - 57000)).toBeLessThanOrEqual(400);
+			for (const [i, startMs] of [27000, 57000].entries()) {
+				const last = words[(i + 1) * expected.length - 1];
+				expect(last.endMs).toBeLessThanOrEqual(startMs + wave.samples.length / 16 + 400);
+			}
 		} finally {
 			await fs.rm(directory, { recursive: true, force: true });
 		}
