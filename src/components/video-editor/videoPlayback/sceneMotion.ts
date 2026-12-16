@@ -104,6 +104,8 @@ export function resolveSceneZoomTarget({
 	cursorFollowCamera: CursorFollowCameraState;
 	sourceCrop?: CropRegion;
 }): SceneZoomTarget {
+	// Match the cursor overlay's microsecond grid at speed and cut boundaries.
+	cursorTimeMs = Math.round(cursorTimeMs * 1000) / 1000;
 	const { region, strength, zoomingOut, blendedScale, transition, completedTransition } =
 		findDominantRegion(zoomRegions, timeMs, {
 			connectZooms,

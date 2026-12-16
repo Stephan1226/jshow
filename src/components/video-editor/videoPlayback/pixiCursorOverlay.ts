@@ -249,6 +249,9 @@ export class PixiCursorOverlay {
 		freeze = false,
 		previousFrameTimeMs?: number | null,
 	): void {
+		// A nominal 100 ms step at 3x / 30 fps must never alternate between
+		// smooth movement and seek snaps due to floating-point drift.
+		timeMs = Math.round(timeMs * 1000) / 1000;
 		if (samples.length === 0 || viewport.width <= 0 || viewport.height <= 0) {
 			this.visuals.container.visible = false;
 			this.cursorVisible = false;
@@ -366,7 +369,8 @@ export class PixiCursorOverlay {
 				Math.abs(this.lastRenderedTimeMs - timeMs) < 0.0001;
 			const hasTimeDiscontinuity =
 				this.lastRenderedTimeMs !== null &&
-				Math.abs(timeMs - this.lastRenderedTimeMs) > CURSOR_TIME_DISCONTINUITY_MS;
+				Math.abs(Math.round(timeMs * 1000) - Math.round(this.lastRenderedTimeMs * 1000)) >
+					CURSOR_TIME_DISCONTINUITY_MS * 1000;
 			shouldFreezeCursorMotion = freeze || hasTimeDiscontinuity;
 
 			if (shouldFreezeCursorMotion) {
@@ -549,7 +553,8 @@ export class PixiCursorOverlay {
 				alpha: sprite.alpha * this.container.alpha,
 				shadowAlpha: shadow?.visible ? shadow.alpha * this.container.alpha : 0,
 				shadowY: shadow?.visible ? (shadow.y - sprite.y) * scale : 0,
-				shadowBlur: CURSOR_SHADOW_BLUR * scale,
+				// Pixi applies shadow blur to a screen-sized render target, after the camera transform.
+				shadowBlur: CURSOR_SHADOW_BLUR,
 				blur: [dx, dy, sx, sy, pairs],
 			},
 		};

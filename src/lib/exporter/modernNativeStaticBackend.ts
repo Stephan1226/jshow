@@ -1,3 +1,4 @@
+import { hasCursorStyleLoadFailure } from "@/components/video-editor/videoPlayback/cursorAssetRegistry";
 import { buildNativeCursorAtlas } from "@/components/video-editor/videoPlayback/cursorRenderer";
 import {
 	computePaddedLayout,
@@ -209,7 +210,11 @@ export async function exportNativeStaticLayout(
 				return null;
 			})
 		: null;
-	if (needsPointer && !cursorAtlas) {
+	if (
+		needsPointer &&
+		(!cursorAtlas ||
+			(metal && hasCursorStyleLoadFailure(session.config.cursorStyle ?? "tahoe")))
+	) {
 		session.native.nativeStaticLayoutSkipReason = "cursor-atlas-unavailable";
 		session.native.nativeStaticLayoutSkipReasons = [
 			session.native.nativeStaticLayoutSkipReason,

@@ -203,12 +203,16 @@ export function getNativeStaticLayoutSkipReasons(
 
 	const hasZoomRegions = (session.config.zoomRegions ?? []).length > 0;
 	if (metal && session.config.showCursor !== false && session.config.cursorTelemetry?.length) {
+		// Pixel-art sprites require nearest sampling of the original bitmaps.
+		if (session.config.cursorStyle === "pixel-hand") reasons.push("pointer-nearest-sampling");
 		if (effectiveDurationSec * session.config.frameRate > 240000)
 			reasons.push("pointer-plan-too-large");
 	}
 	if (
 		metal &&
-		(hasZoomRegions || Boolean(session.config.cursorTelemetry?.length)) &&
+		(hasZoomRegions ||
+			(session.config.showCursor !== false &&
+				Boolean(session.config.cursorTelemetry?.length))) &&
 		!session.config.clipRegions &&
 		(speedRegions.length || session.config.trimRegions?.length)
 	) {

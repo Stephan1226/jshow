@@ -72,6 +72,60 @@ async function render(mode, variant) {
 	return decoded;
 }
 
+// Compare the halo at native resolution. A one-pixel displacement of an
+// anti-aliased edge should not fail the test, but a detached halo should.
+function compareShadow(time) {
+	const softPixels = (mode) => {
+		const frame = convert(
+			"-ss",
+			String(time),
+			"-i",
+			path.join(dir, "shadow-" + mode + ".mp4"),
+			"-frames:v",
+			"1",
+			"-vf",
+			"crop=320:240",
+			"-pix_fmt",
+			"gray",
+			"-f",
+			"rawvideo",
+			"-",
+		);
+		assert.equal(frame.length, 320 * 240);
+		const pixels = new Set();
+		for (let i = 0; i < frame.length; i++) {
+			const difference = frame[0] - frame[i];
+			if (difference >= 5 && difference < 32) pixels.add(i);
+		}
+		return pixels;
+	};
+	const reference = softPixels("stream"),
+		native = softPixels("metal");
+	let near = 0;
+	for (const index of native) {
+		let hit = false;
+		for (let y = -2; y <= 2 && !hit; y++)
+			for (let x = -2; x <= 2; x++)
+				if (reference.has(index + x + y * 320)) {
+					hit = true;
+					break;
+				}
+		if (hit) near++;
+	}
+	console.log({
+		time,
+		softPixels: [reference.size, native.size],
+		nearFraction: near / native.size,
+	});
+	assert(
+		reference.size > 0 &&
+			native.size > reference.size * 0.5 &&
+			native.size < reference.size * 1.7 &&
+			near / native.size > 0.65,
+		"Separate shadow changed with camera scale",
+	);
+}
+
 function mask(frame) {
 	const bg = frame[0];
 	let x = 0,
@@ -95,7 +149,7 @@ try {
 		"-f",
 		"lavfi",
 		"-i",
-		"color=gray:s=1280x720:r=30:d=8",
+		"color=gray:s=1280x720:r=30:d=15",
 		"-c:v",
 		"libx264",
 		"-crf",
@@ -106,7 +160,7 @@ try {
 		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
 		source,
 	);
-	const samples = Array.from({ length: 401 }, (_, i) => ({
+	const samples = Array.from({ length: 751 }, (_, i) => ({
 		timeMs: i * 20,
 		cx: 0.5 + 0.29 * Math.sin(i / 35),
 		cy: 0.5 + 0.25 * Math.cos(i / 29),
@@ -114,8 +168,32 @@ try {
 		cursorType: i > 170 && i < 295 ? "pointer" : "arrow",
 		cursorVisible: !(i > 225 && i < 246),
 	}));
-	await writeFile(source + ".cursor.json", JSON.stringify({ version: 1, samples }));
-	for (const variant of ["regular", "zoom"]) {
+	for (const variant of ["regular", "zoom", "shadow", "fast", "boundary"]) {
+		const fast = variant === "fast";
+		const shadow = variant === "shadow";
+		const pathSamples = fast
+			? samples.map((s, i) => ({
+					...s,
+					cx: 0.5 + 0.29 * Math.sin(i / 7),
+					cy: 0.5 + 0.25 * Math.cos(i / 8),
+				}))
+			: shadow
+				? samples.map((s) => ({ ...s, cx: 0.5, cy: 0.5 }))
+				: samples;
+		await writeFile(
+			source + ".cursor.json",
+			JSON.stringify({
+				version: 1,
+				samples:
+					variant === "boundary"
+						? Array.from({ length: 1501 }, (_, i) => ({
+								...samples[Math.floor(i / 2)],
+								timeMs: i * 10,
+								cursorVisible: !(i >= 445 && i < 456),
+							}))
+						: pathSamples,
+			}),
+		);
 		await writeFile(
 			project,
 			JSON.stringify({
@@ -128,15 +206,15 @@ try {
 					shadowIntensity: 0,
 					showCursor: true,
 					cursorZoomScaling: variant === "zoom" ? 0.45 : 0,
-					cursorStyle: variant === "zoom" ? "figma" : "tahoe",
+					cursorStyle: shadow ? "windows11" : variant === "zoom" ? "figma" : "tahoe",
 					zoomMotionBlur: 0,
 					zoomRegions:
-						variant === "zoom"
+						variant === "zoom" || shadow
 							? [
 									{
 										id: "zoom",
-										mode: "auto",
-										depth: 2,
+										mode: shadow ? "manual" : "auto",
+										depth: shadow ? 6 : 2,
 										startMs: 500,
 										endMs: 3400,
 										focus: { cx: 0.5, cy: 0.5 },
@@ -144,19 +222,41 @@ try {
 								]
 							: [],
 					clipRegions: [
-						{ id: "one", sourceStartMs: 1000, startMs: 0, endMs: 2000, speed: 1 },
-						{ id: "two", sourceStartMs: 4000, startMs: 2000, endMs: 4000, speed: 1.5 },
+						{
+							id: "one",
+							sourceStartMs: 1000,
+							startMs: 0,
+							endMs: 2000,
+							speed: fast ? 3 : 1,
+						},
+						{
+							id: "two",
+							sourceStartMs: fast ? 8000 : 4000,
+							startMs: 2000,
+							endMs: 4000,
+							speed: fast ? 3 : 1.5,
+						},
 					],
 				},
 			}),
 		);
 		const stream = await render("stream", variant);
 		const metal = await render("metal", variant);
+		if (shadow) {
+			compareShadow(0);
+			compareShadow(1);
+		}
 		const distances = [],
 			ratios = [];
 		for (let i = 0; i < 120; i++) {
 			const left = mask(stream.subarray(i * size, (i + 1) * size));
 			const right = mask(metal.subarray(i * size, (i + 1) * size));
+			if (variant === "boundary" && i === 69) {
+				assert(
+					!left && !right,
+					"Cursor must already be hidden at exactly 4450 ms of source time",
+				);
+			}
 			assert.equal(
 				Boolean(left),
 				Boolean(right),

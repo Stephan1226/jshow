@@ -81,14 +81,14 @@ float4 icon(texture2d<float, access::sample> atlas, constant Frame &f, float2 p)
 float4 pointerLayer(texture2d<float, access::sample> atlas, constant Frame &f, float2 p) {
     float4 body = icon(atlas,f,p) * f.pointerStyle.x;
     if (f.pointerStyle.y > 0.0) {
-        // Separable 3-tap weights on the local shadow. Cursor packs which
-        // include their own shadow have shadow opacity zero.
+        // Approximate the four screen-space passes of the preview using
+        // separable binomial weights, sigma 2.4 px for a 3 px shadow.
         float alpha = 0.0;
         float2 base = p - float2(0,f.pointerStyle.z);
-        for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
-            float2 tap = base + float2(i,j)*f.effects.w;
-            float weight = (i==0?0.5:0.25) * (j==0?0.5:0.25);
-            alpha += icon(atlas,f,tap).a * weight;
+        constexpr float weights[5] = { 0.0625, 0.25, 0.375, 0.25, 0.0625 };
+        for (int j=0;j<5;j++) for (int i=0;i<5;i++) {
+            float2 tap = base + float2(i-2,j-2)*(f.effects.w*0.8);
+            alpha += icon(atlas,f,tap).a * weights[i] * weights[j];
         }
         body.a += alpha*f.pointerStyle.y*(1.0-body.a);
     }
@@ -98,7 +98,7 @@ float4 pointerLayer(texture2d<float, access::sample> atlas, constant Frame &f, f
 float4 movingPointer(texture2d<float, access::sample> atlas, constant Frame &f, float2 p) {
     // Reject outside the rotated sprite and its finite blur support before
     // sampling the atlas. Only the small pointer neighborhood needs taps.
-    float extent = length(f.pointer.zw) + f.effects.w + abs(f.pointerStyle.z);
+    float extent = length(f.pointer.zw) + 2.0*f.effects.w + abs(f.pointerStyle.z);
     float2 shifted = p + f.motion.zw;
     if (any(abs(shifted - f.pointer.xy - f.rotation.xy) > extent + 2.5*abs(f.motion.xy)))
         return float4(0);
