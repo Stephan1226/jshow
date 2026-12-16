@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -71,7 +72,24 @@ describe("Apple Silicon distribution", () => {
 			await mkdir(dest, { recursive: true });
 			for (const file of files)
 				await copyFile(path.join(root, bin, file), path.join(dest, file));
-			prepareMacNativeNotices(root, licenses);
+			const inventoryHash = prepareMacNativeNotices(root, licenses);
+			for (const file of ["whisper-cli", "jshow-render"]) {
+				const executable = path.join(dest, file);
+				execFileSync(
+					"codesign",
+					[
+						"--force",
+						"--sign",
+						"-",
+						"--identifier",
+						"com.stephan1226.jshow.test." + file,
+						executable,
+					],
+					{ stdio: "pipe" },
+				);
+				execFileSync("codesign", ["--verify", "--strict", executable]);
+			}
+
 			const json = await readFile(path.join(licenses, "native/mac-arm64.json"), "utf8");
 			expect(json).not.toContain(os.homedir());
 			const manifest = JSON.parse(json);
@@ -79,8 +97,24 @@ describe("Apple Silicon distribution", () => {
 			const unicode = manifest.renderer.packages.find((pkg) => pkg.name === "unicode-ident");
 			const notice = unicode.files.find((entry) => entry.file.endsWith("LICENSE-UNICODE"));
 			expect(notice.sha256).toMatch(/^[a-f0-9]{64}$/);
-			const verify = () => verifyMacNativeNotices(root, dir);
+			const verify = () => verifyMacNativeNotices(root, dir, inventoryHash);
+			expect(() => verifyMacNativeNotices(root, dir, "other")).toThrow(/inventory digest/);
+			execFileSync(
+				process.execPath,
+				[
+					"--input-type=module",
+					"-e",
+					`import {verifyMacNativeNotices} from "./scripts/mac-native-notices.mjs";verifyMacNativeNotices(process.cwd(),process.argv[1],process.argv[2]);`,
+					dir,
+					inventoryHash,
+				],
+				{ cwd: root, env: { PATH: "/usr/bin:/bin" } },
+			);
 			expect(verify).not.toThrow();
+			const yarn = path.join(licenses, "native/whisper.cpp/LICENSE-YaRN");
+			await writeFile(yarn, "damaged");
+			expect(verify).toThrow(/Incorrect native notice/);
+			await copyFile(path.join(root, "build/legal/whisper.cpp/LICENSE-YaRN"), yarn);
 			const whisper = path.join(dest, "whisper-cli");
 			const bytes = await readFile(whisper);
 			bytes[Math.floor(bytes.length / 2)] ^= 1;

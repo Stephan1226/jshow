@@ -408,7 +408,13 @@ export default async function beforePack(context) {
 		platform,
 		arch,
 	});
-	if (platform === "darwin" && arch === "arm64") prepareMacNativeNotices(projectDir, outputDir);
+	if (platform === "darwin" && arch === "arm64") {
+		manifest.nativeInventorySha256 = prepareMacNativeNotices(projectDir, outputDir);
+		await writeFile(
+			path.join(outputDir, "manifest.json"),
+			JSON.stringify(manifest, null, 2) + "\n",
+		);
+	}
 	console.log(
 		`[licenses] Prepared notices for ${manifest.packages.length} packages in ${path.relative(projectDir, outputDir)}.`,
 	);

@@ -203,3 +203,7 @@ The rendering helper uses the Rust standard library and the crates pinned in
 includes the compiler version, dependency versions and license inventory in
 `licenses/native/mac-arm64.json`, with copies of their notices in
 `licenses/native/rust/` and `licenses/native/whisper.cpp/`.
+The CLI includes [YaRN](build/legal/whisper.cpp/LICENSE-YaRN),
+[stb_vorbis](build/legal/whisper.cpp/LICENSE-stb_vorbis) and
+[miniaudio](build/legal/whisper.cpp/LICENSE-miniaudio) code. The linked files
+contain the respective copyright and permission notices.

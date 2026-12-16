@@ -5,7 +5,13 @@ import { chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:f
 import { get as httpsGet } from "node:https";
 import path from "node:path";
 import { machoContentHash } from "./macho-content-hash.mjs";
-import { whisperSourceSha256, whisperSourceUrl, whisperVersion } from "./whisper-source.mjs";
+import {
+	whisperRecipeSha256,
+	whisperSourceRevision,
+	whisperSourceSha256,
+	whisperSourceUrl,
+	whisperVersion,
+} from "./whisper-source.mjs";
 import {
 	configureWithWindowsCmakeGenerator,
 	WINDOWS_VISUAL_STUDIO_INSTALL_DIRS,
@@ -80,6 +86,7 @@ function createDarwinTarget(arch) {
 	const configureArgs = [
 		"-DCMAKE_BUILD_TYPE=Release",
 		"-DGGML_NATIVE=OFF",
+		"-DGGML_OPENMP=OFF",
 		"-DCMAKE_C_FLAGS=" + remap,
 		"-DCMAKE_CXX_FLAGS=" + remap,
 		"-DCMAKE_OBJC_FLAGS=" + remap,
@@ -352,6 +359,7 @@ async function shouldSkipBuild(target) {
 			manifest.platform === target.platform &&
 			(target.platform !== "darwin" ||
 				(manifest.binary === binaryName &&
+					manifest.recipeSha256 === whisperRecipeSha256 &&
 					manifest.sourceSha256 === whisperSourceSha256 &&
 					manifest.contentSha256 === machoContentHash(await readFile(binaryPath)))) &&
 			manifest.arch === target.arch &&
@@ -369,6 +377,12 @@ function getConfigureArgs(sourceDir, target, generator, toolset) {
 		sourceDir,
 		"-B",
 		target.buildRoot,
+		// The archive is extracted under the app checkout. Disable both
+		// independent CMake Git probes, or ggml embeds jshow's HEAD in the CLI.
+		"-DGIT_EXE:FILEPATH=OFF",
+		"-DGIT_EXECUTABLE:FILEPATH=OFF",
+		"-DCMAKE_DISABLE_FIND_PACKAGE_Git=ON",
+		"-DGGML_BUILD_COMMIT=" + whisperSourceRevision,
 		"-DWHISPER_BUILD_TESTS=OFF",
 		"-DWHISPER_BUILD_SERVER=OFF",
 		"-DBUILD_SHARED_LIBS=OFF",
@@ -448,6 +462,7 @@ async function stageRuntimeArtifacts(target, candidateDir, runtimeEntries) {
 				version: whisperVersion,
 				...(target.platform === "darwin"
 					? {
+							recipeSha256: whisperRecipeSha256,
 							sourceSha256: whisperSourceSha256,
 							contentSha256: machoContentHash(
 								await readFile(path.join(target.outputDir, "whisper-cli")),
@@ -532,7 +547,7 @@ async function main() {
 
 		throw new Error(
 			`[build-whisper-runtime] CMake is required to stage the whisper runtime for: ${missing}. ` +
-				"Install CMake and retry, or set WHISPER_RUNTIME_ALLOW_MISSING=1 to build without auto-caption support.",
+				"Install CMake and retry. WHISPER_RUNTIME_ALLOW_MISSING=1 may skip this step for local development. Apple Silicon packaging requires the CLI.",
 		);
 	}
 

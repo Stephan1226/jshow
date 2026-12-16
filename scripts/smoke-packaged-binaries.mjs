@@ -95,6 +95,9 @@ function assertPackagedAppExecutable(unpackedRoot) {
 			fail(`macOS app bundle not found for ${relativePath(unpackedRoot)}`);
 		}
 
+		execFileSync("/usr/bin/codesign", ["--verify", "--deep", "--strict", appBundleDir], {
+			stdio: "inherit",
+		});
 		const executablePath = findFirstExistingFile([
 			path.join(appBundleDir, "Contents", "MacOS", productName),
 			path.join(appBundleDir, "Contents", "MacOS", packageName),

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { chmod, copyFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { rendererStamp } from "./mac-native-notices.mjs";
+import { rendererStamp, rustCompiler } from "./mac-native-notices.mjs";
 
 if (process.platform !== "darwin" || (process.env.JSHOW_ARCH || process.arch) !== "arm64") {
 	console.log("[rust-render] Metal export is available on Apple Silicon.");
@@ -28,6 +28,7 @@ execFileSync(
 		cwd: source,
 		env: {
 			...process.env,
+			RUSTC: rustCompiler,
 			CARGO_ENCODED_RUSTFLAGS: remap.join("\x1f"),
 			MACOSX_DEPLOYMENT_TARGET: "14.0",
 		},

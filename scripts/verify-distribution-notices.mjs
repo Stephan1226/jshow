@@ -69,6 +69,10 @@ export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 			sourcesPath: sources,
 		});
 	if (platform === "darwin" && arch === "arm64")
-		verifyMacNativeNotices(fileURLToPath(new URL("../", import.meta.url)), resourcesDir);
+		verifyMacNativeNotices(
+			fileURLToPath(new URL("../", import.meta.url)),
+			resourcesDir,
+			manifest.nativeInventorySha256,
+		);
 	return manifest;
 }
