@@ -17,6 +17,12 @@ const rendererEntry = path.join(repoRoot, "dist", "index.html");
 const width = parseEvenInteger(process.env.JSHOW_BENCH_EXPORT_WIDTH ?? "1280", "Width");
 const height = parseEvenInteger(process.env.JSHOW_BENCH_EXPORT_HEIGHT ?? "720", "Height");
 const frameRate = parsePositiveInteger(process.env.JSHOW_BENCH_EXPORT_FPS ?? "60", "Frame rate");
+// Input patterns may have arbitrary rates. Output is limited to editor presets.
+const outputFrameRate = Number(
+	process.env.JSHOW_BENCH_EXPORT_OUTPUT_FPS ?? process.env.JSHOW_SMOKE_EXPORT_FPS ?? "30",
+);
+if (![24, 30, 60].includes(outputFrameRate))
+	throw new Error("Output frame rate must be 24, 30 or 60.");
 const durationSeconds = parsePositiveInteger(
 	process.env.JSHOW_BENCH_EXPORT_DURATION ?? "15",
 	"Duration",
@@ -686,16 +692,18 @@ async function runVariant(
 		path.dirname(inputPath),
 		`${benchmarkRequest.slug}-${variant.name}-${runIndex + 1}-${Date.now()}.mp4`,
 	);
-	const startedAt = performance.now();
 	const runLabel = `${benchmarkRequest.label}/${variant.name}#${runIndex + 1}`;
-	const profile = path.join(path.dirname(inputPath), "profile");
-	await fs.mkdir(profile, { recursive: true });
+	// Give every variant the same cold start and keep directory creation
+	// outside the measured process lifetime.
+	const profile = await fs.mkdtemp(path.join(path.dirname(inputPath), "profile-"));
+	const startedAt = performance.now();
 	const child = spawn(electron, [repoRoot, "--user-data-dir=" + profile], {
 		cwd: repoRoot,
 		env: {
 			...fixtureEnvironment(profile),
 			JSHOW_SMOKE_EXPORT: "1",
 			JSHOW_SMOKE_EXPORT_INPUT: inputPath,
+			JSHOW_SMOKE_EXPORT_FPS: String(outputFrameRate),
 			JSHOW_SMOKE_EXPORT_OUTPUT: outputPath,
 			...(useNativeExport ? { JSHOW_SMOKE_EXPORT_USE_NATIVE: "1" } : {}),
 			...(exportEncodingMode ? { JSHOW_SMOKE_EXPORT_ENCODING_MODE: exportEncodingMode } : {}),
@@ -748,7 +756,8 @@ async function runVariant(
 
 	const [exitCode, signal] = await once(child, "close");
 	clearTimeout(timeout);
-
+	const elapsedMs = Math.round(performance.now() - startedAt);
+	if (exitCode === 0) await fs.rm(profile, { recursive: true, force: true, maxRetries: 3 });
 	if (exitCode !== 0) {
 		const signalText = signal ? ` (signal ${signal})` : "";
 		throw new Error(
@@ -777,7 +786,6 @@ async function runVariant(
 		);
 	}
 
-	const elapsedMs = Math.round(performance.now() - startedAt);
 	const outputDuration = await inspectOutput(ffmpegPath, outputPath);
 
 	return {
@@ -907,6 +915,7 @@ async function main() {
 				width,
 				height,
 				frameRate,
+				outputFrameRate,
 				durationSeconds,
 				timeoutMs,
 				runsPerVariant,

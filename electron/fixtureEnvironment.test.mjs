@@ -11,6 +11,8 @@ it("strips app overrides and keeps scratch writes in the test profile", () => {
 	const root = path.resolve(os.tmpdir(), "sample");
 	const base = {
 		Path: "path",
+		npm_config_platform: "win32",
+		NPM_CONFIG_ARCH: "x64",
 		JSHOW_SMOKE_EXPORT: "1",
 		VITE_DEV_SERVER_URL: "dev",
 		ffmpeg_bin: "external",
@@ -75,8 +77,8 @@ it("resolves the prepared media tool even under a shell override and a different
 		JSON.stringify(moduleUrl.href) +
 		";process.stdout.write(fixtureFfmpeg)";
 	const actual = execFileSync(process.execPath, ["--input-type=module", "-e", command], {
-		cwd: os.tmpdir(),
-		env: { ...fixtureEnvironment(os.tmpdir()), FFMPEG_BIN: "wrong" },
+		cwd: path.resolve(os.tmpdir()),
+		env: { ...fixtureEnvironment(path.resolve(os.tmpdir())), FFMPEG_BIN: "wrong" },
 		encoding: "utf8",
 	});
 	const file = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
