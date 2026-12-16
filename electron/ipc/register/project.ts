@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { RECORDINGS_DIR } from "../../appPaths";
+import { getMediaContentType } from "../../mediaTypes";
 import { buildMediaUrl, getMediaServerBaseUrl, inspectMediaPreview } from "../../mediaServer";
 import { nativeT } from "../../nativeI18n";
 import { isTrustedRenderer } from "../../trustedRenderer";
@@ -488,6 +489,19 @@ export function registerProjectHandlers() {
 			}
 		},
 	);
+	handle("reveal-source-recording", async (_, filePath: unknown) => {
+		if (typeof filePath !== "string" || !path.isAbsolute(filePath)) return { success: false };
+		try {
+			// Use the same canonical file and read permission as the media player.
+			const source = await resolveApprovedLocalMediaPath(filePath);
+			if (!source || !getMediaContentType(source).startsWith("video/"))
+				return { success: false };
+			shell.showItemInFolder(source);
+			return { success: true };
+		} catch {
+			return { success: false };
+		}
+	});
 	handle("reveal-in-folder", async (_, filePath: string) => {
 		try {
 			// shell.showItemInFolder doesn't return a value, it throws on error

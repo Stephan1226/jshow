@@ -258,5 +258,8 @@
 		"changed": "ライブラリが変更されました。選択内容をもう一度確認してください。"
 	},
 	"exportVideo": "書き出し",
-	"checkOnLaunch": "起動時にアップデートを確認"
+	"checkOnLaunch": "起動時にアップデートを確認",
+	"revealSource": "元の動画を表示",
+	"revealSourceHint": "フォルダ内の元の動画を選択",
+	"revealSourceFailed": "元の動画を表示できません。移動または削除されていないか確認してください。"
 }

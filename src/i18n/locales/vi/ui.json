@@ -258,5 +258,8 @@
 		"changed": "Thư viện đã thay đổi. Hãy xem lại các mục đã chọn."
 	},
 	"exportVideo": "Xuất",
-	"checkOnLaunch": "Kiểm tra bản cập nhật khi khởi động"
+	"checkOnLaunch": "Kiểm tra bản cập nhật khi khởi động",
+	"revealSource": "Xem bản gốc",
+	"revealSourceHint": "Hiển thị video gốc trong thư mục",
+	"revealSourceFailed": "Không thể hiển thị video gốc. Hãy kiểm tra xem tệp đã bị di chuyển hoặc xóa chưa."
 }

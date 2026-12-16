@@ -402,6 +402,16 @@ test("advanced controls preserve values and remember each section's view", async
 
 test("header breadcrumb fits long names, native chrome and compact windows", async ({ page }) => {
 	await installDesktopBridge(page);
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.getCurrentVideoPath = async () => ({
+			success: true,
+			path: "/recordings/Sample.mp4",
+		});
+		window.electronAPI.getLocalMediaUrl = async () => ({
+			success: true,
+			url: location.origin + "/tests/ui/fixtures/preview.mp4",
+		});
+	});
 	await page.goto("/?windowType=editor");
 	await expect(page.getByRole("button", { name: "Rename project" })).toBeVisible({
 		timeout: 20000,
@@ -497,16 +507,13 @@ test("header breadcrumb fits long names, native chrome and compact windows", asy
 	}
 	await page.keyboard.press("Escape");
 	await expect(page.getByRole("button", { name: "Rename project" })).toBeFocused();
-	const update = page.getByRole("button", { name: "Update available", exact: true });
-	await expect(update.locator("..")).toHaveAttribute("title", "Update available");
+	const original = page.getByRole("button", { name: "Show original", exact: true });
+	await expect(original).toHaveAttribute("title", "Show the original video in its folder");
+	await expect(original).toBeInViewport({ ratio: 1 });
 	await page.locator(".editor-header").screenshot({
 		path: test.info().outputPath("compact-editor-header.png"),
 		animations: "disabled",
 	});
-	await update.press("Enter");
-	await expect(page.getByRole("dialog", { name: "App update", exact: true })).toBeVisible();
-	await page.keyboard.press("Escape");
-	await expect(update).toBeFocused();
 });
 
 test("the transport highlight skips Play and Pause while keeping keyboard focus visible", async ({

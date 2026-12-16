@@ -258,5 +258,8 @@
 		"changed": "The library changed. Review your selection again."
 	},
 	"exportVideo": "Export",
-	"checkOnLaunch": "Check for updates on launch"
+	"checkOnLaunch": "Check for updates on launch",
+	"revealSource": "Show original",
+	"revealSourceHint": "Show the original video in its folder",
+	"revealSourceFailed": "Couldn’t show the original video. Check whether it was moved or deleted."
 }

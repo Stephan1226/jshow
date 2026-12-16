@@ -258,5 +258,8 @@
 		"changed": "Die Bibliothek hat sich geändert. Auswahl erneut prüfen."
 	},
 	"exportVideo": "Exportieren",
-	"checkOnLaunch": "Beim Start nach Updates suchen"
+	"checkOnLaunch": "Beim Start nach Updates suchen",
+	"revealSource": "Original zeigen",
+	"revealSourceHint": "Originalvideo im Ordner anzeigen",
+	"revealSourceFailed": "Das Originalvideo kann nicht angezeigt werden. Prüfe, ob es verschoben oder gelöscht wurde."
 }

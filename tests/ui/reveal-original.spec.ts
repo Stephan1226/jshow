@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
+
+const source = "/recordings/설명 영상 #1 + 50%.mp4";
+
+for (const width of [1440, 740]) {
+	test(
+		"the original button selects the local video, including special characters at " +
+			width +
+			"px",
+		async ({ page }) => {
+			await page.setViewportSize({ width, height: 850 });
+			await installDesktopBridge(page);
+			await installDesktopBridgeOverrides(
+				page,
+				(path) => {
+					localStorage.setItem("jshow.locale", "ko");
+					window.electronAPI.getCurrentVideoPath = async () => ({ success: true, path });
+					window.electronAPI.getLocalMediaUrl = async () => ({
+						success: true,
+						url: location.origin + "/tests/ui/fixtures/preview.mp4",
+					});
+					window.electronAPI.revealSourceRecording = async (value) => {
+						document.documentElement.dataset.revealed = value;
+						return { success: true };
+					};
+				},
+				source,
+			);
+			await page.goto("/?windowType=editor");
+			const reveal = page.getByRole("button", { name: "원본 보기", exact: true });
+			await expect(reveal).toBeInViewport({ ratio: 1 });
+			await expect(reveal.locator("span.editor-header-button-label")).toBeVisible({
+				visible: width > 860,
+			});
+			await reveal.focus();
+			await page.keyboard.press("Enter");
+			await expect(page.locator("html")).toHaveAttribute("data-revealed", source);
+			await expect(
+				page.getByRole("button", { name: "내보내기", exact: true }),
+			).toBeInViewport({ ratio: 1 });
+			await page.screenshot({
+				path: "test-results/jshow-original-" + width + ".png",
+				animations: "disabled",
+			});
+		},
+	);
+}
+
+test("a missing original is explained and can be retried", async ({ page }) => {
+	await installDesktopBridge(page);
+	await installDesktopBridgeOverrides(
+		page,
+		(source) => {
+			window.electronAPI.getCurrentVideoPath = async () => ({ success: true, path: source });
+			window.electronAPI.getLocalMediaUrl = async () => ({
+				success: true,
+				url: location.origin + "/tests/ui/fixtures/preview.mp4",
+			});
+			let attempts = 0;
+			window.electronAPI.revealSourceRecording = async () => {
+				document.documentElement.dataset.revealAttempts = String(++attempts);
+				return { success: attempts > 1 };
+			};
+		},
+		source,
+	);
+	await page.goto("/?windowType=editor");
+	const reveal = page.getByRole("button", { name: "Show original", exact: true });
+	await reveal.click();
+	await expect(page.getByText(/Couldn’t show the original video/).first()).toBeVisible();
+	await reveal.click();
+	await expect(page.locator("html")).toHaveAttribute("data-reveal-attempts", "2");
+});
+
+test("Home opens the configured recordings folder without a current video and retries on failure", async ({
+	page,
+}) => {
+	await installDesktopBridge(page);
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.getCurrentVideoPath = async () => ({ success: false });
+		let attempts = 0;
+		window.electronAPI.openRecordingsFolder = async () => {
+			document.documentElement.dataset.recordingsOpens = String(++attempts);
+			return { success: attempts > 1 };
+		};
+	});
+	await page.goto("/?windowType=editor");
+	const home = page.getByRole("dialog", { name: "Projects dashboard" });
+	const folder = home.getByRole("button", { name: "Open recordings folder", exact: true });
+	await folder.click();
+	await expect(
+		page.getByText("Could not open this folder.", { exact: true }).first(),
+	).toBeVisible();
+	await folder.click();
+	await expect(page.locator("html")).toHaveAttribute("data-recordings-opens", "2");
+	await expect(home).toBeVisible();
+});
+
+test("a plain HTTP URL does not become a Finder path", async ({ page }) => {
+	await installDesktopBridge(page);
+	await page.goto("/?windowType=editor");
+	await expect(page.getByRole("navigation", { name: "Editor tools" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Show original", exact: true })).toHaveCount(0);
+});

@@ -258,5 +258,8 @@
 		"changed": "La biblioteca ha cambiado. Revisa la selección de nuevo."
 	},
 	"exportVideo": "Exportar",
-	"checkOnLaunch": "Buscar actualizaciones al iniciar"
+	"checkOnLaunch": "Buscar actualizaciones al iniciar",
+	"revealSource": "Ver original",
+	"revealSourceHint": "Mostrar el vídeo original en su carpeta",
+	"revealSourceFailed": "No se pudo mostrar el vídeo original. Comprueba si se ha movido o eliminado."
 }

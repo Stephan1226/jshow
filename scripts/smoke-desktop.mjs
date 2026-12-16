@@ -6,7 +6,7 @@ import { _electron as electron, expect } from "@playwright/test";
 
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-e2e-"));
-const media = path.join(profile, "recordings", "screen 한글 01.mp4");
+const media = path.join(profile, "recordings", "screen 한글 #1 + 01.mp4");
 await mkdir(path.dirname(media));
 await copyFile("tests/ui/fixtures/preview.mp4", media);
 await writeFile(
@@ -50,6 +50,21 @@ try {
 		),
 	);
 	assert.deepEqual(exposed, []);
+	await app.evaluate(({ shell }) => {
+		globalThis.revealedSource = null;
+		shell.showItemInFolder = (source) => {
+			globalThis.revealedSource = source;
+		};
+	});
+	const original = page.getByRole("button", { name: "Show original", exact: true });
+	const assertRevealed = async () => {
+		await app.evaluate(() => {
+			globalThis.revealedSource = null;
+		});
+		await original.click();
+		await expect.poll(() => app.evaluate(() => globalThis.revealedSource)).toBe(media);
+	};
+	await assertRevealed();
 	assert.equal(
 		await page.evaluate(() => window.electronAPI.getAppSetting("jshow.checkUpdates")),
 		false,
@@ -91,11 +106,12 @@ try {
 				.evaluateAll((nodes) => nodes.some((node) => node.readyState >= 2)),
 		)
 		.toBe(true);
+	await assertRevealed();
 	assert.deepEqual(failures, []);
 	console.log(
 		"PASS · Electron " +
 			runtime.version +
-			" loaded local media with no account or sharing bridge and opened the export menu and a Finder document",
+			" revealed the original video before and after opening a Finder document and verified local export controls",
 	);
 } catch (error) {
 	for (const page of app?.windows() ?? []) {

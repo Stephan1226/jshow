@@ -258,5 +258,8 @@
 		"changed": "媒體庫已變更。請重新檢查所選項目。"
 	},
 	"exportVideo": "匯出",
-	"checkOnLaunch": "啟動時檢查更新"
+	"checkOnLaunch": "啟動時檢查更新",
+	"revealSource": "顯示原始檔",
+	"revealSourceHint": "在資料夾中顯示原始影片",
+	"revealSourceFailed": "無法顯示原始影片。請檢查檔案是否已移動或刪除。"
 }
