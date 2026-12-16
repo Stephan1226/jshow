@@ -22,7 +22,7 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 			const folderKey = "jshow.project-folders.v1";
 			const nativeFolderKey = "test-native-project-folders";
 			const getAppSetting = (key: string) => {
-				if (key === "jshow.checkUpdates")
+				if (key === "jshow.checkUpdates" || key === "jshow.customFonts.v1")
 					return JSON.parse(sessionStorage.getItem(key) ?? "null");
 				if (key === folderKey)
 					return JSON.parse(sessionStorage.getItem(nativeFolderKey) || "null");
@@ -85,7 +85,7 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 						error: "Unavailable",
 					}),
 					setAppSetting: (key: string, value: unknown) => {
-						if (key === "jshow.checkUpdates")
+						if (key === "jshow.checkUpdates" || key === "jshow.customFonts.v1")
 							sessionStorage.setItem(key, JSON.stringify(value));
 						if (key === folderKey)
 							sessionStorage.setItem(nativeFolderKey, JSON.stringify(value));

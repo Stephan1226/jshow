@@ -42,7 +42,8 @@
 		"loadTimeout": "字型載入時間過久。請檢查 URL 後再試一次。",
 		"loadFailed": "無法載入字型。請確認 Google Fonts URL 是否正確。",
 		"alreadyAdded": "此字體已加入。",
-		"cancel": "取消"
+		"cancel": "取消",
+		"saveFailed": "無法讀取或儲存字型清單。請檢查應用程式設定和可用磁碟空間。"
 	},
 	"shortcutsConfig": {
 		"title": "鍵盤快捷鍵",

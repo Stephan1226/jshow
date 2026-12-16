@@ -42,7 +42,8 @@
 		"loadTimeout": "Font took too long to load. Please check the URL and try again.",
 		"loadFailed": "The font could not be loaded. Please verify the Google Fonts URL is correct.",
 		"alreadyAdded": "This font has already been added.",
-		"cancel": "Cancel"
+		"cancel": "Cancel",
+		"saveFailed": "Could not read or save the font list. Check your app settings and available disk space."
 	},
 	"shortcutsConfig": {
 		"title": "Keyboard Shortcuts",

@@ -1,5 +1,5 @@
 import { Card, ToggleButton } from "@heroui/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup, ChoiceItem } from "@/components/ui/choice-group";
 import { ColorControl, ColorPalette } from "@/components/ui/color-picker";
@@ -70,17 +70,12 @@ export function AnnotationSettingsPanel({
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const scrollFade = useScrollFade(scrollRef);
-	const [customFonts, setCustomFonts] = useState<CustomFont[]>([]);
+	const [customFonts, setCustomFonts] = useState<CustomFont[]>(getCustomFonts);
 
 	const fontFamilies = useMemo(
 		() => FONT_FAMILY_VALUES.map((f) => ({ value: f.value, label: t(f.labelKey) })),
 		[t],
 	);
-
-	// Load custom fonts on mount
-	useEffect(() => {
-		setCustomFonts(getCustomFonts());
-	}, []);
 
 	const colorPalette = [
 		"#FF0000", // Red

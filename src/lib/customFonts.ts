@@ -1,206 +1,127 @@
-// Google Fonts loading and management utility
+import {
+	type CustomFont,
+	getCustomFonts,
+	hasFont,
+	isValidFont,
+	parseFontFamilyFromImport,
+	readCustomFonts,
+	updateCustomFonts,
+} from "./customFontStore";
 
-export interface CustomFont {
-	id: string;
-	name: string; // Display name
-	fontFamily: string; // CSS font-family value
-	importUrl: string; // Google Fonts @import URL
-}
-
-const STORAGE_KEY = "jshow_custom_fonts";
-const LEGACY_STORAGE_KEY = "openscreen_custom_fonts";
-const loadedFonts = new Set<string>();
+export {
+	type CustomFont,
+	FontSettingsError,
+	getCustomFonts,
+	parseFontFamilyFromImport,
+} from "./customFontStore";
 
 export class DuplicateFontError extends Error {
 	constructor(fontName: string) {
-		super(`Font \"${fontName}\" has already been added`);
+		super(`Font "${fontName}" has already been added`);
 		this.name = "DuplicateFontError";
 	}
 }
 
-// Load custom fonts from localStorage
-export function getCustomFonts(): CustomFont[] {
-	try {
-		const stored =
-			localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-		return stored ? JSON.parse(stored) : [];
-	} catch (error) {
-		console.error("Failed to load custom fonts from storage:", error);
-		return [];
-	}
+type FontLoad = {
+	link: HTMLLinkElement;
+	promise: Promise<void>;
+	cancel: () => void;
+};
+const loads = new Map<string, FontLoad>();
+
+function discard(id: string) {
+	const task = loads.get(id);
+	if (!task) return;
+	loads.delete(id);
+	task.link.remove();
+	task.cancel();
 }
 
-// Save custom fonts to localStorage
-export function saveCustomFonts(fonts: CustomFont[]): void {
-	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(fonts));
-		localStorage.removeItem(LEGACY_STORAGE_KEY);
-	} catch (error) {
-		console.error("Failed to save custom fonts to storage:", error);
-	}
-}
-
-// Add a new custom font (throws error if font fails to load)
-export async function addCustomFont(font: CustomFont): Promise<CustomFont[]> {
-	const fonts = getCustomFonts();
-	const normalizedFontFamily = font.fontFamily.trim().toLowerCase();
-	const exists = fonts.some(
-		(existingFont) =>
-			existingFont.id === font.id ||
-			existingFont.fontFamily.trim().toLowerCase() === normalizedFontFamily,
-	);
-
-	if (exists) {
-		throw new DuplicateFontError(font.name);
-	}
-
-	// Try to load the font first - this will throw if it fails
-	await loadFont(font);
-
-	// Only add to storage if font loaded successfully
-	fonts.push(font);
-	saveCustomFonts(fonts);
-
+export function removeCustomFont(fontId: string): CustomFont[] {
+	const fonts = updateCustomFonts((current) => current.filter((item) => item.id !== fontId));
+	discard(fontId);
 	return fonts;
 }
 
-// Remove a custom font
-export function removeCustomFont(fontId: string): CustomFont[] {
-	const fonts = getCustomFonts();
-	const filtered = fonts.filter((f) => f.id !== fontId);
-	saveCustomFonts(filtered);
-
-	// Remove the style element
-	const styleEl = document.getElementById(`custom-font-${fontId}`);
-	if (styleEl) {
-		styleEl.remove();
-	}
-
-	loadedFonts.delete(fontId);
-	return filtered;
-}
-
-// Load a Google Font into the document
-export function loadFont(font: CustomFont): Promise<void> {
-	return new Promise((resolve, reject) => {
-		// Skip if already loaded
-		if (loadedFonts.has(font.id)) {
-			resolve();
-			return;
-		}
-
-		try {
-			const styleId = `custom-font-${font.id}`;
-
-			// Remove existing style if present
-			const existing = document.getElementById(styleId);
-			if (existing) {
-				existing.remove();
-			}
-
-			// Create style element with @import
-			const style = document.createElement("style");
-			style.id = styleId;
-			style.textContent = `@import url('${font.importUrl}');`;
-			document.head.appendChild(style);
-
-			// Wait for font to load
-			waitForFont(font.fontFamily)
-				.then(() => {
-					loadedFonts.add(font.id);
-					resolve();
-				})
-				.catch((error) => {
-					style.remove();
-					reject(error);
-				});
-		} catch (error) {
-			console.error("Failed to load font:", font, error);
-			reject(error);
-		}
-	});
-}
-
-// Wait for a font to be available and verify it loaded
-function waitForFont(fontFamily: string, timeout = 5000): Promise<void> {
-	return new Promise((resolve, reject) => {
-		// Use CSS Font Loading API if available
-		if ("fonts" in document) {
-			Promise.race([
-				document.fonts.load(`16px "${fontFamily}"`),
-				new Promise((_, rej) =>
-					setTimeout(() => rej(new Error("Font load timeout")), timeout),
-				),
-			])
-				.then(() => {
-					// Verify the font actually loaded by checking if it's available
-					const isAvailable = document.fonts.check(`16px "${fontFamily}"`);
-					if (isAvailable) {
-						resolve();
-					} else {
-						reject(new Error(`Font "${fontFamily}" failed to load`));
-					}
-				})
-				.catch((error) => {
-					reject(error);
-				});
-		} else {
-			// Fallback for browsers without Font Loading API
-			// Wait a bit and hope for the best
-			setTimeout(() => resolve(), 1000);
-		}
-	});
-}
-
-// Load all stored custom fonts on app initialization
-export function loadAllCustomFonts(): Promise<void[]> {
-	const fonts = getCustomFonts();
-	return Promise.all(
-		fonts.map((font) =>
-			loadFont(font).catch((err) => {
-				console.error("Failed to load custom font:", font.name, err);
-			}),
-		),
-	);
-}
-
-// Generate a unique ID for a font
-export function generateFontId(name: string): string {
-	return `${name.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`;
-}
-
-// Parse Google Fonts @import URL to extract font family name
-export function parseFontFamilyFromImport(importUrl: string): string | null {
+export async function addCustomFont(font: CustomFont, signal?: AbortSignal): Promise<CustomFont[]> {
+	if (!isValidFont(font)) throw new Error("Invalid Google Font");
+	const ensureUnique = (fonts: CustomFont[]) => {
+		if (hasFont(fonts, font)) throw new DuplicateFontError(font.name);
+	};
+	signal?.throwIfAborted();
+	ensureUnique(readCustomFonts());
+	await loadFont(font, signal);
 	try {
-		// Extract from URL like: https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap
-		const url = new URL(importUrl);
-		const familyParam = url.searchParams.get("family");
-
-		if (familyParam) {
-			// Remove weight/style info: "Roboto:wght@400;700" -> "Roboto"
-			const fontName = familyParam.split(":")[0];
-			// Replace + with spaces: "Open+Sans" -> "Open Sans"
-			return fontName.replace(/\+/g, " ");
-		}
-
-		return null;
+		signal?.throwIfAborted();
+		return updateCustomFonts((current) => {
+			ensureUnique(current);
+			return [...current, font];
+		});
 	} catch (error) {
-		console.error("Failed to parse font family from import URL:", error);
-		return null;
+		discard(font.id);
+		throw error;
 	}
 }
 
-// Validate if a string looks like a Google Fonts import URL
+export function loadFont(font: CustomFont, signal?: AbortSignal): Promise<void> {
+	if (!isValidFont(font)) return Promise.reject(new Error("Invalid Google Font"));
+	if (signal?.aborted) return Promise.reject(signal.reason);
+	const existing = loads.get(font.id);
+	if (existing) return existing.promise;
+	const link = document.createElement("link");
+	link.rel = "stylesheet";
+	link.href = font.importUrl;
+	link.referrerPolicy = "no-referrer";
+	link.crossOrigin = "anonymous";
+	const before = new Set(document.fonts);
+	let cancel!: () => void;
+	let cleanup: () => void = () => undefined;
+	const promise = new Promise<void>((resolve, reject) => {
+		cancel = () => reject(new DOMException("Font load cancelled", "AbortError"));
+		link.onerror = () => reject(new Error("Font stylesheet unavailable"));
+		link.onload = () => {
+			// check() may return true when a fallback is used, even if no face
+			// was registered. Require a face decoded from this new stylesheet.
+			const text = new URL(link.href).searchParams.get("text") || "Aa";
+			document.fonts.load(`16px "${font.fontFamily}"`, text).then((faces) => {
+				if (
+					!faces.some(
+						(face) =>
+							!before.has(face) &&
+							face.status === "loaded" &&
+							face.family.replace(/^["']|["']$/g, "").toLowerCase() ===
+								font.fontFamily.toLowerCase(),
+					)
+				) {
+					reject(new Error("Font file unavailable"));
+				} else {
+					resolve();
+				}
+			}, reject);
+		};
+		const timer = setTimeout(() => reject(new Error("Font load timeout")), 12000);
+		signal?.addEventListener("abort", cancel, { once: true });
+		cleanup = () => {
+			clearTimeout(timer);
+			link.onerror = link.onload = null;
+			signal?.removeEventListener("abort", cancel);
+		};
+		document.head.appendChild(link);
+	})
+		.finally(() => cleanup())
+		.catch((error) => {
+			if (loads.get(font.id)?.link === link) loads.delete(font.id);
+			link.remove();
+			throw error;
+		});
+	loads.set(font.id, { link, promise, cancel });
+	return promise;
+}
+
+export async function loadAllCustomFonts(): Promise<void> {
+	await Promise.allSettled(getCustomFonts({ migrate: true }).map((font) => loadFont(font)));
+}
+
 export function isValidGoogleFontsUrl(url: string): boolean {
-	try {
-		const urlObj = new URL(url);
-		return (
-			urlObj.protocol === "https:" &&
-			urlObj.hostname === "fonts.googleapis.com" &&
-			/^\/css2?$/.test(urlObj.pathname) &&
-			urlObj.searchParams.has("family")
-		);
-	} catch {
-		return false;
-	}
+	return parseFontFamilyFromImport(url) !== null;
 }

@@ -78,6 +78,7 @@ export function AnnotationTextSettings({
 							{t("annotations.fontStyle")}
 						</label>
 						<Select
+							aria-label={t("annotations.fontStyle")}
 							value={annotation.style.fontFamily}
 							onValueChange={(value) => onStyleChange({ fontFamily: value })}
 						>
@@ -106,24 +107,20 @@ export function AnnotationTextSettings({
 										{font.label}
 									</SelectItem>
 								))}
-								{customFonts.length > 0 && (
-									<>
-										<div className="px-2 py-1.5 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+								{customFonts.map((font) => (
+									<SelectItem
+										key={font.id}
+										value={font.fontFamily}
+										textValue={font.name}
+										aria-label={font.name}
+										style={{ fontFamily: font.fontFamily }}
+									>
+										{font.name}
+										<span className="text-[10px] text-muted-foreground">
 											{te("customFonts", "Custom Fonts")}
-										</div>
-										{customFonts.map((font) => (
-											<SelectItem
-												key={font.id}
-												value={font.fontFamily}
-												style={{
-													fontFamily: font.fontFamily,
-												}}
-											>
-												{font.name}
-											</SelectItem>
-										))}
-									</>
-								)}
+										</span>
+									</SelectItem>
+								))}
 							</SelectContent>
 						</Select>
 					</div>

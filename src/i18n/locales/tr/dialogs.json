@@ -42,7 +42,8 @@
 		"loadTimeout": "Yazı tipinin yüklenmesi çok uzun sürdü. Lütfen URL'yi kontrol edip tekrar deneyin.",
 		"loadFailed": "Yazı tipi yüklenemedi. Lütfen Google Fonts URL'sinin doğru olduğunu doğrulayın.",
 		"alreadyAdded": "Bu yazı tipi zaten eklendi.",
-		"cancel": "İptal"
+		"cancel": "İptal",
+		"saveFailed": "Yazı tipi listesi okunamadı veya kaydedilemedi. Uygulama ayarlarını ve boş disk alanını kontrol edin."
 	},
 	"shortcutsConfig": {
 		"title": "Klavye Kısayolları",

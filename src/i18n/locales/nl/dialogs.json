@@ -42,7 +42,8 @@
 		"loadTimeout": "Lettertype duurde te lang om te laden. Controleer de URL en probeer het opnieuw.",
 		"loadFailed": "Het lettertype kon niet worden geladen. Controleer of de Google Fonts-URL correct is.",
 		"alreadyAdded": "Dit lettertype is al toegevoegd.",
-		"cancel": "Annuleren"
+		"cancel": "Annuleren",
+		"saveFailed": "Kan de lijst met lettertypen niet lezen of opslaan. Controleer de app-instellingen en de vrije schijfruimte."
 	},
 	"shortcutsConfig": {
 		"title": "Sneltoetsen",

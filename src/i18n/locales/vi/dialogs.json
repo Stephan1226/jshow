@@ -42,7 +42,8 @@
 		"loadTimeout": "Tải phông chữ quá lâu. Vui lòng kiểm tra URL và thử lại.",
 		"loadFailed": "Không thể tải phông chữ. Vui lòng xác minh URL Google Fonts.",
 		"alreadyAdded": "Phông chữ này đã được thêm.",
-		"cancel": "Hủy"
+		"cancel": "Hủy",
+		"saveFailed": "Không thể đọc hoặc lưu danh sách phông chữ. Hãy kiểm tra cài đặt ứng dụng và dung lượng đĩa trống."
 	},
 	"shortcutsConfig": {
 		"title": "Phím tắt",
