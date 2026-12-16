@@ -1,4 +1,4 @@
-import type { WebContents } from "electron";
+import type { BrowserWindow, WebContents } from "electron";
 
 type Owner = Pick<WebContents, "id" | "on" | "removeListener">;
 type Release = () => void;
@@ -12,6 +12,7 @@ export class RecordingSessionLock {
 		token: string;
 		release: Release;
 		active: boolean;
+		startup: AbortController;
 		unwatch: Release;
 	} | null = null;
 	constructor(private onOwnerLost: () => void) {}
@@ -32,7 +33,12 @@ export class RecordingSessionLock {
 			}
 		};
 	}
-	reserve(owner: Owner, token = ""): boolean {
+	reserve(
+		owner: Owner,
+		token = "",
+		window?: Pick<BrowserWindow, "on" | "removeListener"> | null,
+		notifyHidden?: () => void,
+	): boolean {
 		if (this.renderer) return false;
 		const release = this.acquire(owner.id);
 		if (!release) return false;
@@ -41,6 +47,12 @@ export class RecordingSessionLock {
 			// Native capture owns another hold and performs its own save/recovery.
 			if (this.holds === 0) this.onOwnerLost();
 		};
+		const hide = () => {
+			if (!this.isPending(owner.id, token)) return;
+			this.cancelStartup(owner.id, token);
+			notifyHidden?.();
+		};
+		window?.on("hide", hide);
 		owner.on("destroyed", gone);
 		owner.on("render-process-gone", gone);
 		owner.on("did-navigate", gone);
@@ -49,13 +61,28 @@ export class RecordingSessionLock {
 			token,
 			release,
 			active: false,
+			startup: new AbortController(),
 			unwatch: () => {
+				window?.removeListener("hide", hide);
 				owner.removeListener("destroyed", gone);
 				owner.removeListener("render-process-gone", gone);
 				owner.removeListener("did-navigate", gone);
 			},
 		};
 		return true;
+	}
+	startupSignal(ownerId: number) {
+		const current = this.renderer;
+		return current?.owner.id === ownerId && !current.active
+			? current.startup.signal
+			: undefined;
+	}
+	isPending(ownerId: number, token: string) {
+		const current = this.renderer;
+		return current?.owner.id === ownerId && current.token === token && !current.active;
+	}
+	cancelStartup(ownerId: number, token: string) {
+		if (this.isPending(ownerId, token)) this.renderer?.startup.abort();
 	}
 	setRecording(ownerId: number | undefined, active: boolean) {
 		if (ownerId === undefined && !active) {
@@ -77,6 +104,7 @@ export class RecordingSessionLock {
 	private clearRenderer() {
 		const renderer = this.renderer;
 		this.renderer = null;
+		if (renderer && !renderer.active) renderer.startup.abort();
 		renderer?.unwatch();
 		renderer?.release();
 	}

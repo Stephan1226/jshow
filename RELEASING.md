@@ -72,6 +72,7 @@ Run the general checks and test the extracted app with the following commands.
 ```sh
 npm test -- --maxWorkers=3 --testTimeout=30000
 npm run smoke:recording
+node scripts/smoke-recording.mjs --quit-before-ready
 npm run smoke:reopen
 npm run smoke:captions
 npm run smoke:metal-app

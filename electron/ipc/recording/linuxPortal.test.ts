@@ -146,6 +146,40 @@ describe("linuxPortal capture backend", () => {
 		});
 	});
 
+	unix(
+		"closes a portal still waiting for screen selection before releasing its own files",
+		async () => {
+			await writeFakeHelper(`
+const fs=require("node:fs");
+const file=process.argv[process.argv.indexOf("--record-video")+1];
+fs.writeFileSync(file,"unstarted take");
+fs.writeFileSync(file+".cursor.json","{}");
+process.on("SIGTERM",()=>{});
+console.log("SELECTING");
+setInterval(()=>{},1000);
+`);
+			await fs.mkdir(mocks.recordingsDir, { recursive: true });
+			const prior = path.join(mocks.recordingsDir, "recording-1.webm");
+			await fs.writeFile(prior, "previous recording");
+			const controller = new AbortController();
+			let closed = false;
+			const pending = startLinuxPortalCapture({
+				systemAudio: false,
+				signal: controller.signal,
+				trackProcess(child) {
+					child.once("close", () => {
+						closed = true;
+					});
+					child.stdout.once("data", () => controller.abort());
+				},
+			});
+			await expect(pending).rejects.toBeInstanceOf(LinuxPortalSelectionCancelled);
+			expect(closed).toBe(true);
+			expect(isLinuxPortalCaptureActive()).toBe(false);
+			expect(await fs.readdir(mocks.recordingsDir)).toEqual(["recording-1.webm"]);
+			expect(await fs.readFile(prior, "utf8")).toBe("previous recording");
+		},
+	);
 	unix("runs start, pause, resume, and stop lifecycle against the helper protocol", async () => {
 		await writeFakeHelper(`
 const fs = require("node:fs");
@@ -169,7 +203,12 @@ rl.on("line", (line) => {
 process.on("SIGINT", () => process.exit(0));
 `);
 
-		const outputPath = await startLinuxPortalCapture({ systemAudio: false });
+		const controller = new AbortController();
+		const outputPath = await startLinuxPortalCapture({
+			systemAudio: false,
+			signal: controller.signal,
+		});
+		controller.abort(); // READY transfers ownership to the normal stop flow.
 		expect(outputPath).toMatch(/recording-\d+\.webm$/);
 		expect(isLinuxPortalCaptureActive()).toBe(true);
 

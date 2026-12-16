@@ -16,6 +16,7 @@ const portalSource = { id: "screen:linux-portal", name: "Screen" } as ProcessedD
 function createContext() {
 	return {
 		startInFlight: { current: false },
+		startupToken: { current: undefined as string | undefined },
 		recordingActive: { current: false },
 		browserFinalizing: { current: false },
 		recordingStartGeneration: { current: 0 },

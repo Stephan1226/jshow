@@ -17,6 +17,7 @@ import {
 	attachNativeCaptureStdinLifecycle,
 	sendNativeCaptureCommand,
 } from "./nativeCaptureCommand";
+import { checkCaptureFiles, duringStartup, takeId, waitForRecorder } from "./startup";
 
 export class LinuxPortalSelectionCancelled extends Error {}
 
@@ -317,6 +318,7 @@ export async function probeLinuxPortalCapture(): Promise<LinuxPortalProbeResult>
 }
 
 export async function startLinuxPortalCapture(options: {
+	signal?: AbortSignal;
 	systemAudio: boolean;
 	startPaused?: boolean;
 	onUnexpectedExit?: () => void;
@@ -336,16 +338,21 @@ export async function startLinuxPortalCapture(options: {
 		resetCaptureState();
 	}
 	const binary = getLinuxPortalCaptureBinaryPath();
-	await fs.access(binary, fsConstants.X_OK);
-
-	const recordingsDir = await getRecordingsDir();
-	await fs.mkdir(recordingsDir, { recursive: true });
-	const timestamp = Date.now();
-	const outputPath = path.join(recordingsDir, `recording-${timestamp}.webm`);
+	await duringStartup(fs.access(binary, fsConstants.X_OK), options.signal);
+	const recordingsDir = await duringStartup(getRecordingsDir(), options.signal);
+	await duringStartup(fs.mkdir(recordingsDir, { recursive: true }), options.signal);
+	if (options.signal?.aborted) throw new LinuxPortalSelectionCancelled();
+	const id = takeId();
+	const outputPath = path.join(recordingsDir, `recording-${id}.webm`);
 	const systemAudioPath = options.systemAudio
-		? path.join(recordingsDir, `recording-${timestamp}.system.wav`)
+		? path.join(recordingsDir, `recording-${id}.system.wav`)
 		: null;
 
+	const outputs = await duringStartup(
+		checkCaptureFiles([outputPath, outputPath + ".cursor.json", systemAudioPath]),
+		options.signal,
+	);
+	if (options.signal?.aborted) throw new LinuxPortalSelectionCancelled();
 	const child = spawn(
 		binary,
 		[
@@ -397,9 +404,13 @@ export async function startLinuxPortalCapture(options: {
 	});
 
 	try {
-		await waitForStart(child);
+		await waitForRecorder(child, waitForStart(child), options.signal, outputs);
 		started = true;
 	} catch (error) {
+		if (options.signal?.aborted) {
+			if (captureProcess === child) resetCaptureState();
+			throw new LinuxPortalSelectionCancelled();
+		}
 		captureStopRequested = true;
 		try {
 			child.kill("SIGINT");

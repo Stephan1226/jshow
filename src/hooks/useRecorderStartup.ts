@@ -10,6 +10,7 @@ import { startNativeRecorder } from "./startNativeRecorder";
 export function useRecorderStartup(context: RecorderContext) {
 	const {
 		startInFlight,
+		startupToken,
 		recordingActive,
 		browserFinalizing,
 		recordingStartGeneration,
@@ -85,6 +86,7 @@ export function useRecorderStartup(context: RecorderContext) {
 				return;
 			}
 			sessionReservationToken = reservation.token;
+			startupToken.current = reservation.token;
 			if (startWasCancelled()) return;
 			operation.step("prepare-source");
 			const preparedStart = await prepareRecordingStart();
@@ -238,6 +240,8 @@ export function useRecorderStartup(context: RecorderContext) {
 			}
 			setHudSourceSelectionActive(false);
 			if (sessionReservationToken) {
+				if (startupToken.current === sessionReservationToken)
+					startupToken.current = undefined;
 				window.electronAPI.releaseRecordingStartup(sessionReservationToken);
 			}
 			startInFlight.current = false;

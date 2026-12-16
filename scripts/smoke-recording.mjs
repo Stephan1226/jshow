@@ -222,7 +222,8 @@ function inspectTake(file) {
 	console.log({ before, after, duration: video.duration });
 }
 
-try {
+async function verifyRecording() {
+	const quit = process.argv.includes("--quit-before-ready");
 	await mkdir(media);
 	await mkdir(tools);
 	await mkdir(scratch);
@@ -288,6 +289,72 @@ try {
 		);
 	await expect(record).toBeVisible({ timeout: 15000 });
 	const source = (await state()).source;
+	// Replace the HUD document while its synthetic screen permission
+	// preflight is pending. A stale click must never launch the recorder.
+	await app.evaluate(() => {
+		globalThis.recordingFixture.pauseStart = true;
+	});
+	await hud.evaluate((source) => window.electronAPI.selectSource(source), source);
+	await expect(record).toBeEnabled();
+	await record.click();
+	await expect.poll(async () => (await state()).waiting, { timeout: 15000 }).toBe(true);
+	assert((await hud.evaluate(() => window.electronAPI.getActiveCountdown())).seconds > 0);
+	if (quit) {
+		await app.evaluate(({ BrowserWindow }) =>
+			BrowserWindow.getAllWindows()
+				.find((w) => w.webContents.getURL().includes("windowType=hud-overlay"))
+				.hide(),
+		);
+		await expect.poll(async () => (await state()).replies.length).toBe(1);
+		await app.evaluate(({ BrowserWindow }) =>
+			BrowserWindow.getAllWindows()
+				.find((w) => w.webContents.getURL().includes("windowType=hud-overlay"))
+				.show(),
+		);
+	} else await hud.reload();
+	await expect(record).toBeVisible({ timeout: 15000 });
+	assert.deepEqual(await hud.evaluate(() => window.electronAPI.getActiveCountdown()), {
+		success: true,
+		seconds: null,
+	});
+	await expect.poll(async () => (await state()).replies.length, { timeout: 5000 }).toBe(1);
+	assert.deepEqual((await state()).countdowns, [{ success: false, cancelled: true }]);
+	assert.equal((await state()).starts, 0, "The previous HUD started a recorder after reload");
+	assert.deepEqual((await state()).replies, [{ success: false, canceled: true }]);
+	assert.deepEqual(await mp4s(), []);
+	console.log(
+		quit
+			? "PASS · Hiding the HUD canceled permission preflight"
+			: "PASS · Replaced the HUD during permission preflight without launching a recorder",
+	);
+	// A second click must be usable before the obsolete OS lookup returns.
+	const prior = path.join(media, "recording-1.mp4");
+	await writeFile(prior, "saved take", { flag: "wx" });
+	await app.evaluate((_electron, quit) => {
+		globalThis.recordingFixture.waitForReady = true;
+		globalThis.recordingFixture.quitWhileStarting = quit;
+	}, quit);
+	await hud.evaluate((source) => window.electronAPI.selectSource(source), source);
+	await expect(record).toBeEnabled();
+	await record.click();
+	await expect.poll(async () => (await state()).starts, { timeout: 10000 }).toBe(1);
+	await app.evaluate(() => globalThis.resumeSourceCheck());
+	assert.equal((await mp4s()).length, 2);
+	if (quit) {
+		const child = app.process();
+		await closeTestApp();
+		app = undefined;
+		assert.equal(child.exitCode, 0);
+		assert.deepEqual(await mp4s(), ["recording-1.mp4"]);
+		assert.equal(await readFile(prior, "utf8"), "saved take");
+		console.log(
+			"PASS · Quit waited for the pending recorder and its partial file without touching a saved take",
+		);
+		return;
+	}
+	await hud.reload();
+	await expect(record).toBeVisible({ timeout: 15000 });
+	await expect.poll(async () => (await state()).removing).toBe(true);
 	await hud.evaluate(() => {
 		window.testRecordingStates = [];
 		window.electronAPI.onRecordingStateChanged(({ recording }) =>
@@ -299,6 +366,18 @@ try {
 		await expect(record).toBeEnabled();
 		await record.click();
 		await expect(pause).toBeVisible({ timeout: 20000 });
+		const interrupted = await state();
+		if (interrupted.starts === 2) {
+			assert(interrupted.joinedCleanup);
+			assert.match(interrupted.incompleteClosed, /^SIG(TERM|KILL)$/);
+			assert.deepEqual(interrupted.countdowns[1], { success: false, cancelled: true });
+			assert.deepEqual(interrupted.replies[1], { success: false, canceled: true });
+			assert.equal(await readFile(prior, "utf8"), "saved take");
+			await rm(prior);
+			console.log(
+				"PASS · New recording waited for the previous cleanup and preserved a saved take",
+			);
+		}
 		await expect.poll(async () => (await mp4s()).length).toBe(1);
 		return (await mp4s())[0];
 	};
@@ -307,7 +386,10 @@ try {
 	await button("Discard recording").click();
 	await expect(record).toBeEnabled({ timeout: 15000 });
 	await expect.poll(mp4s).toEqual([]);
-	await expect.poll(() => hud.evaluate(() => window.testRecordingStates)).toEqual([true, false]);
+	// Previous cleanup completed while the new document was listening.
+	await expect
+		.poll(() => hud.evaluate(() => window.testRecordingStates))
+		.toEqual([false, true, false]);
 	console.log("PASS · Discarded first take");
 	const kept = await start();
 	assert.notEqual(discarded, kept);
@@ -416,6 +498,9 @@ try {
 	console.log(
 		"PASS · Record, pause, resume, finalize, decode, reopen in editor and locate original",
 	);
+}
+try {
+	await verifyRecording();
 } catch (error) {
 	if (app)
 		console.error(

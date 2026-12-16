@@ -670,6 +670,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	recoverRecordingOwner: () => ipcRenderer.invoke("recover-recording-owner"),
 	reserveRecordingSession: () => invokeWithDiagnostics("reserve-recording-session"),
+	onRecordingStartupHidden: (callback: (token: string) => void) => {
+		const listener = (_event: Electron.IpcRendererEvent, token: string) => callback(token);
+		ipcRenderer.on("recording-startup-hidden", listener);
+		return () => ipcRenderer.removeListener("recording-startup-hidden", listener);
+	},
+	cancelRecordingStartup: (token: string) => ipcRenderer.send("cancel-recording-startup", token),
 	releaseRecordingStartup: (token: string) =>
 		ipcRenderer.send("recording-startup-finished", token),
 	recoverNativeScreenRecording: () => {
@@ -1261,7 +1267,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	setCountdownDelay: (delay: number) => ipcRenderer.invoke("set-countdown-delay", delay),
 	finishRecordingStartup: () => ipcRenderer.invoke("finish-recording-startup"),
 	startCountdown: (seconds: number) => invokeWithDiagnostics("start-countdown", seconds),
-	cancelCountdown: () => ipcRenderer.invoke("cancel-countdown"),
+	cancelCountdown: (token?: string) => ipcRenderer.invoke("cancel-countdown", token),
 	getActiveCountdown: () => ipcRenderer.invoke("get-active-countdown"),
 	onCountdownTick: (callback: (seconds: number) => void) => {
 		const listener = (_event: Electron.IpcRendererEvent, seconds: number) => callback(seconds);

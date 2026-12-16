@@ -27,6 +27,7 @@ import { type NativeMacRecordingOptions, type SelectedSource } from "../../types
 import { getRecordingsDir, getScreen } from "../../utils";
 import { resolveWindowsCaptureTarget } from "../../windowsCaptureSelection";
 import { recordNativeCaptureDiagnostics } from "../diagnostics";
+import { checkCaptureFiles, duringStartup, takeId, waitForRecorder } from "../startup";
 import {
 	attachWindowsCaptureLifecycle,
 	isNativeWindowsCaptureAvailable,
@@ -37,7 +38,6 @@ import {
 	shouldStartWindowsBrowserMicrophoneFallback,
 	shouldUseWindowsBrowserMicrophoneFallback,
 } from "../windowsFallbacks";
-
 import type { RecordingHandlerContext } from "./handlerContext";
 
 const WINDOW_UNAVAILABLE =
@@ -53,12 +53,14 @@ export async function startWindowsCapture(
 		| "ownerRecovery"
 	>,
 	source: SelectedSource,
+	signal: AbortSignal,
 	options?: NativeMacRecordingOptions,
 ) {
 	const { recordingProcessGuard, windowsFinalizer, windowsInterruptedRecovery, ownerRecovery } =
 		context;
 
-	const windowsCaptureAvailable = await isNativeWindowsCaptureAvailable();
+	const windowsCaptureAvailable = await duringStartup(isNativeWindowsCaptureAvailable(), signal);
+	if (signal.aborted) return { success: false, captureCancelled: true };
 	if (!windowsCaptureAvailable) {
 		return {
 			success: false,
@@ -73,7 +75,7 @@ export async function startWindowsCapture(
 		};
 	}
 
-	windowsInterruptedRecovery.current = null;
+	let prepared = false;
 	let wcProc: ChildProcessWithoutNullStreams | null = null;
 	let tempVideoPath: string | null = null;
 	let tempSystemAudioPath: string | null = null;
@@ -81,10 +83,11 @@ export async function startWindowsCapture(
 	let captureOutput = "";
 	try {
 		const exePath = getWindowsCaptureExePath();
-		const recordingsDir = await getRecordingsDir();
-		const timestamp = Date.now();
-		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
-		tempVideoPath = path.join(app.getPath("temp"), `jshow-native-${timestamp}.mp4`);
+		const recordingsDir = await duringStartup(getRecordingsDir(), signal);
+		if (signal.aborted) return { success: false, captureCancelled: true };
+		const id = takeId();
+		const outputPath = path.join(recordingsDir, `recording-${id}.mp4`);
+		tempVideoPath = path.join(app.getPath("temp"), `jshow-native-${id}.mp4`);
 
 		let systemAudioPath: string | null = null;
 		let microphonePath: string | null = null;
@@ -97,7 +100,6 @@ export async function startWindowsCapture(
 			getScreen().getPrimaryDisplay(),
 		);
 		const displayBounds = captureTarget.kind === "display" ? captureTarget.bounds : null;
-		setWindowsOrphanedMicAudioPath(null);
 
 		const config: Record<string, unknown> = {
 			outputPath: tempVideoPath,
@@ -138,7 +140,8 @@ export async function startWindowsCapture(
 		} else {
 			// Windows Graphics Capture (WGC) requires a raw HMONITOR handle.
 			// We attempt to resolve the handle by matching the physical coordinates of the target display.
-			const monitors = await getMonitorHandles();
+			const monitors = await duringStartup(getMonitorHandles(), signal);
+			if (signal.aborted) return { success: false, captureCancelled: true };
 			const matchedMonitor = monitors.find(
 				(monitor) =>
 					monitor.x === Math.round(captureTarget.bounds.x) &&
@@ -159,21 +162,15 @@ export async function startWindowsCapture(
 		}
 
 		if (options?.capturesSystemAudio) {
-			systemAudioPath = path.join(recordingsDir, `recording-${timestamp}.system.wav`);
-			tempSystemAudioPath = path.join(
-				app.getPath("temp"),
-				`jshow-native-${timestamp}.system.wav`,
-			);
+			systemAudioPath = path.join(recordingsDir, `recording-${id}.system.wav`);
+			tempSystemAudioPath = path.join(app.getPath("temp"), `jshow-native-${id}.system.wav`);
 			config.captureSystemAudio = true;
 			config.audioOutputPath = tempSystemAudioPath;
-			setWindowsSystemAudioPath(systemAudioPath);
-		} else {
-			setWindowsSystemAudioPath(null);
 		}
 
 		if (options?.capturesMicrophone && !browserMicFallbackRequested) {
-			microphonePath = path.join(recordingsDir, `recording-${timestamp}.mic.wav`);
-			tempMicPath = path.join(app.getPath("temp"), `jshow-native-${timestamp}.mic.wav`);
+			microphonePath = path.join(recordingsDir, `recording-${id}.mic.wav`);
+			tempMicPath = path.join(app.getPath("temp"), `jshow-native-${id}.mic.wav`);
 			config.captureMic = true;
 			config.micOutputPath = tempMicPath;
 			if (options.microphoneDeviceId) {
@@ -182,14 +179,29 @@ export async function startWindowsCapture(
 			if (options.microphoneLabel) {
 				config.micDeviceName = options.microphoneLabel;
 			}
-			setWindowsMicAudioPath(microphonePath);
-		} else if (browserMicFallbackRequested) {
-			config.captureMic = false;
-			setWindowsMicAudioPath(null);
-		} else {
-			setWindowsMicAudioPath(null);
-		}
+		} else if (browserMicFallbackRequested) config.captureMic = false;
+		const destinations = await duringStartup(
+			checkCaptureFiles([
+				tempVideoPath,
+				tempSystemAudioPath,
+				tempMicPath,
+				outputPath,
+				systemAudioPath,
+				microphonePath,
+			]),
+			signal,
+		);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 
+		const outputs = destinations.filter(
+			(file) =>
+				file === tempVideoPath || file === tempSystemAudioPath || file === tempMicPath,
+		);
+		prepared = true;
+		windowsInterruptedRecovery.current = null;
+		setWindowsOrphanedMicAudioPath(null);
+		setWindowsSystemAudioPath(systemAudioPath);
+		setWindowsMicAudioPath(microphonePath);
 		recordNativeCaptureDiagnostics({
 			backend: "windows-wgc",
 			phase: "start",
@@ -250,7 +262,12 @@ export async function startWindowsCapture(
 			);
 		}
 
-		const captureStart = await waitForWindowsCaptureStart(wcProc);
+		const captureStart = await waitForRecorder(
+			wcProc,
+			waitForWindowsCaptureStart(wcProc),
+			signal,
+			outputs,
+		);
 		const { captureSize } = captureStart;
 		const systemAudioCaptureUnavailable =
 			options?.capturesSystemAudio === true && captureStart.systemAudioCaptureUnavailable;
@@ -290,6 +307,14 @@ export async function startWindowsCapture(
 		});
 		return { success: true, microphoneFallbackRequired, systemAudioCaptureUnavailable };
 	} catch (error) {
+		if (!prepared)
+			return signal.aborted
+				? { success: false, captureCancelled: true }
+				: {
+						success: false,
+						error: String(error),
+						message: "Failed to prepare native Windows capture",
+					};
 		recordNativeCaptureDiagnostics({
 			backend: "windows-wgc",
 			phase: "start",
@@ -304,7 +329,7 @@ export async function startWindowsCapture(
 			helperSignal: wcProc?.signalCode,
 			error: String(error),
 		});
-		console.error("Failed to start native Windows capture:", error);
+		if (!signal.aborted) console.error("Failed to start native Windows capture:", error);
 		try {
 			if (wcProc) wcProc.kill();
 		} catch {
@@ -317,6 +342,7 @@ export async function startWindowsCapture(
 		setWindowsOrphanedMicAudioPath(null);
 		setWindowsCaptureStopRequested(false);
 		setWindowsCapturePaused(false);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 		if (/^ERROR: Invalid window handle \d+\r?$/m.test(captureOutput)) {
 			return { success: false, windowUnavailable: true, message: WINDOW_UNAVAILABLE };
 		}

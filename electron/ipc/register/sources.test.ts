@@ -27,6 +27,7 @@ vi.mock("electron", () => ({
 	},
 	BrowserWindow: { getAllWindows: () => [] },
 	desktopCapturer: { getSources: mocks.sources },
+	systemPreferences: { isTrustedAccessibilityClient: () => true },
 }));
 vi.mock("node:child_process", () => ({ execFile: mocks.exec }));
 vi.mock("node:util", () => ({ promisify: () => mocks.exec }));
@@ -63,7 +64,7 @@ vi.mock("../utils", () => ({
 	}),
 }));
 
-import { getDesktopSources, registerSourceHandlers } from "./sources";
+import { bringSelectedWindowForward, getDesktopSources, registerSourceHandlers } from "./sources";
 
 const platform = process.platform;
 beforeEach(() => {
@@ -328,4 +329,21 @@ it("ignores late HUD window requests until the user cancels quitting", async () 
 	setAppQuitting(false);
 	mocks.handlers.get("show-recording-permissions")!();
 	expect(mocks.showOnboardingWindow).toHaveBeenCalledExactlyOnceWith({ permissionsOnly: true });
+});
+
+it("does not request a second macOS window operation after permission preflight is canceled", async () => {
+	Object.defineProperty(process, "platform", { value: "darwin" });
+	const controller = new AbortController();
+	mocks.exec.mockImplementationOnce(async () => {
+		controller.abort();
+		return { stdout: "" };
+	});
+	expect(
+		await bringSelectedWindowForward({ id: "window:5:0", name: "Fixture" }, controller.signal),
+	).toBeNull();
+	expect(mocks.exec).toHaveBeenCalledExactlyOnceWith(
+		"open",
+		["-a", "Fixture"],
+		expect.objectContaining({ signal: controller.signal }),
+	);
 });

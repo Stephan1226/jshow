@@ -2,11 +2,13 @@
 // before loading the real compiled main process, including its early imports.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { writeFileSync } = require("node:fs");
 const { EventEmitter } = require("node:events");
 const child = require("node:child_process");
 const { promisify } = require("node:util");
 const {
 	app,
+	ipcMain,
 	desktopCapturer,
 	shell,
 	systemPreferences,
@@ -33,9 +35,82 @@ const source = {
 	display_id: "fixture",
 	sourceType: "screen",
 };
-const state = { source, events: [], errors: [], revealed: null };
+const state = {
+	source,
+	events: [],
+	errors: [],
+	revealed: null,
+	starts: 0,
+	replies: [],
+	countdowns: [],
+};
 globalThis.recordingFixture = state;
-desktopCapturer.getSources = async () => [source];
+const promises = require("node:fs/promises");
+const remove = promises.rm;
+let delayedPath;
+let finishRemoval;
+promises.rm = async (file, ...args) => {
+	if (file === delayedPath && delayedPath) {
+		delayedPath = undefined;
+		state.removing = true;
+		await new Promise((resolve) => {
+			const timer = setTimeout(resolve, state.quitWhileStarting ? 300 : 10000);
+			finishRemoval = () => {
+				clearTimeout(timer);
+				resolve();
+			};
+		});
+	}
+	return remove(file, ...args);
+};
+desktopCapturer.getSources = async (options) => {
+	if (
+		state.pauseStart &&
+		options?.thumbnailSize?.width === 1 &&
+		options?.thumbnailSize?.height === 1
+	) {
+		state.pauseStart = false;
+		state.waiting = true;
+		await new Promise((resolve) => {
+			globalThis.resumeSourceCheck = resolve;
+		});
+	}
+	return [source];
+};
+// Observe the handler's reply even when its originating document has gone.
+const handle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, listener) => {
+	if (channel === "reserve-recording-session") {
+		return handle(channel, async (...args) => {
+			const pending = listener(...args);
+			if (finishRemoval) {
+				state.joinedCleanup = pending instanceof Promise;
+				finishRemoval();
+				finishRemoval = undefined;
+			}
+			return pending;
+		});
+	}
+	if (channel === "start-countdown") {
+		return handle(channel, async (event, seconds) => {
+			// Give both test documents ample time to reload under a slow test runner.
+			const result = await listener(event, state.countdowns.length >= 2 ? seconds : 120);
+			state.countdowns.push(result);
+			return result;
+		});
+	}
+	if (channel === "start-native-screen-recording") {
+		return handle(channel, async (...args) => {
+			const result = await listener(...args);
+			state.replies.push({
+				success: result.success,
+				canceled: result.captureCancelled === true,
+			});
+			return result;
+		});
+	}
+	return handle(channel, listener);
+};
 systemPreferences.getMediaAccessStatus = (key) => (key === "screen" ? "granted" : "denied");
 systemPreferences.askForMediaAccess = async () => false;
 systemPreferences.isTrustedAccessibilityClient = () => true;
@@ -115,6 +190,19 @@ for (const op of ["spawn", "execFile", "execFileSync", "spawnSync", "exec", "exe
 			const config = JSON.parse(args[0][0]);
 			assert.equal(path.dirname(config.outputPath), path.join(profile, "recordings"));
 			assert(!config.capturesSystemAudio && !config.capturesMicrophone);
+			state.starts++;
+			// Model a recorder that has opened its private output but is
+			// waiting on an OS dialog and has not reported readiness.
+			if (state.waitForReady) {
+				state.waitForReady = false;
+				delayedPath = config.outputPath;
+				writeFileSync(config.outputPath, "unstarted", { flag: "wx" });
+				const pending = spawn("/bin/sleep", ["120"], args[1]);
+				pending.once("close", (_code, signal) => {
+					state.incompleteClosed = signal;
+				});
+				return pending;
+			}
 			const recorder = spawn(fixture, ...args);
 			recorder.stdout.on("data", (chunk) => state.events.push(chunk.toString().trim()));
 			recorder.stderr.on("data", (chunk) =>

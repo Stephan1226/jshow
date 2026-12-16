@@ -52,6 +52,7 @@ vi.mock("../settings/recordingPreferencesStore", () => ({
 }));
 vi.mock("../utils", () => ({ parseJsonWithByteOrderMark: JSON.parse }));
 
+import { setAppQuitting } from "../../appLifecycle";
 import {
 	hasAppSetting,
 	readAppSettingsStoreWithStatus,
@@ -193,8 +194,30 @@ describe("inline recording countdown", () => {
 		registerSettingsHandlers();
 	});
 	afterEach(() => {
+		setAppQuitting(false);
 		mocks.handlers.get("cancel-countdown")?.();
 		vi.useRealTimers();
+	});
+
+	it.each(["quit", "reload"])("cancels the previous HUD countdown on %s", async (mode) => {
+		const sender = Object.assign(new EventEmitter(), { isDestroyed: () => false });
+		const start = mocks.handlers.get("start-countdown")!;
+		const pending = start({ sender }, 3);
+		sender.emit("did-start-navigation", { isMainFrame: true, isSameDocument: true });
+		sender.emit("did-start-navigation", { isMainFrame: false, isSameDocument: false });
+		expect(vi.getTimerCount()).toBe(1);
+		if (mode === "quit") {
+			setAppQuitting(true);
+			await expect(start({ sender }, 3)).resolves.toEqual({
+				success: false,
+				cancelled: true,
+			});
+			setAppQuitting(false);
+		} else sender.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
+		await expect(pending).resolves.toEqual({ success: false, cancelled: true });
+		expect(sender.listenerCount("did-start-navigation")).toBe(0);
+		expect(vi.getTimerCount()).toBe(0);
+		await expect(start({ sender }, 0)).resolves.toEqual({ success: true });
 	});
 
 	it("broadcasts inline ticks and clears the countdown after success", async () => {
@@ -273,4 +296,22 @@ describe("inline recording countdown", () => {
 		});
 		expect(vi.getTimerCount()).toBe(0);
 	});
+});
+
+it("does not cancel a countdown through a stale reservation", async () => {
+	mocks.handlers.clear();
+	const controller = new AbortController();
+	registerSettingsHandlers({
+		startupSignal: () => controller.signal,
+		isPending: (id, token) => id === 1 && token === "current",
+	});
+	const event = {
+		sender: Object.assign(new EventEmitter(), { id: 1, isDestroyed: () => false }),
+	};
+	const pending = mocks.handlers.get("start-countdown")!(event, 30);
+	expect(mocks.handlers.get("cancel-countdown")!(event, "previous")).toEqual({ success: false });
+	expect(mocks.handlers.get("get-active-countdown")!()).toEqual({ success: true, seconds: 30 });
+	controller.abort();
+	await expect(pending).resolves.toEqual({ success: false, cancelled: true });
+	expect(mocks.handlers.get("get-active-countdown")!()).toEqual({ success: true, seconds: null });
 });

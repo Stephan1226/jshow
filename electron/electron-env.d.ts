@@ -318,6 +318,8 @@ interface Window {
 			message: string;
 			token: string;
 		}>;
+		onRecordingStartupHidden: (callback: (token: string) => void) => () => void;
+		cancelRecordingStartup: (token: string) => void;
 		releaseRecordingStartup: (token: string) => void;
 		stopNativeScreenRecording: () => Promise<{
 			success: boolean;
@@ -1281,7 +1283,7 @@ interface Window {
 		setCountdownDelay: (delay: number) => Promise<{ success: boolean; error?: string }>;
 		finishRecordingStartup: () => Promise<void>;
 		startCountdown: (seconds: number) => Promise<{ success: boolean; cancelled?: boolean }>;
-		cancelCountdown: () => Promise<{ success: boolean }>;
+		cancelCountdown: (token?: string) => Promise<{ success: boolean }>;
 		getActiveCountdown: () => Promise<{ success: boolean; seconds: number | null }>;
 		onCountdownTick: (callback: (seconds: number) => void) => () => void;
 	};

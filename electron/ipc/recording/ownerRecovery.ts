@@ -9,10 +9,15 @@ type Owner = Pick<Electron.WebContents, "id" | "on" | "removeListener">;
 export class RecordingOwnerRecovery {
 	private owner: Owner | null = null;
 	private session = {};
+	get pendingRecovery() {
+		return this.recoveryTask;
+	}
 	get sessionToken() {
 		return this.session;
 	}
 	private userRecording = false;
+	private startController?: AbortController;
+	private closedDuringStart = false;
 	private starting: Promise<unknown> = Promise.resolve();
 	private stopping: Promise<CaptureStopResult> | null = null;
 	private stopped: CaptureStopResult | null = null;
@@ -33,7 +38,7 @@ export class RecordingOwnerRecovery {
 	) {}
 	async start<T>(
 		owner: Owner,
-		start: () => Promise<T>,
+		start: (signal: AbortSignal) => Promise<T>,
 	): Promise<T | { success: false; message: string }> {
 		// A replacement renderer can ask to record while its lost predecessor is
 		// still saving. Join that cleanup instead of leaving it with a stale error.
@@ -93,7 +98,10 @@ export class RecordingOwnerRecovery {
 			owner.removeListener("did-start-navigation", navigation);
 		};
 		// Defer invocation so even a synchronous owner-loss event observes the pending start.
-		const pending = Promise.resolve().then(start);
+		const controller = new AbortController();
+		this.closedDuringStart = false;
+		this.startController = controller;
+		const pending = Promise.resolve().then(() => start(controller.signal));
 		this.starting = pending;
 		try {
 			const result = await pending;
@@ -109,6 +117,11 @@ export class RecordingOwnerRecovery {
 		} catch (error) {
 			if (!this.recovering) this.release();
 			throw error;
+		} finally {
+			if (this.startController === controller) {
+				this.startController = undefined;
+				if (this.closedDuringStart && !this.recovering) this.release();
+			}
 		}
 	}
 	/** React remounts can lose the controls without a WebContents navigation. */
@@ -141,6 +154,7 @@ export class RecordingOwnerRecovery {
 		// Unexpected helper termination is already surfaced by platform lifecycle handlers.
 		// Releasing here prevents a later HUD close from discarding recovered footage.
 		if (this.stopping) this.captureClosedWhileStopping = true;
+		else if (this.startController) this.closedDuringStart = true;
 		else if (!this.recovering) this.release();
 	}
 	private finishFailedStop() {
@@ -170,10 +184,22 @@ export class RecordingOwnerRecovery {
 	private async recover() {
 		if (this.recovering || !this.owner) return;
 		this.recovering = true;
+		this.startController?.abort();
 		this.unwatch();
 		let reportResult: CaptureStopResult | undefined;
 		try {
-			await this.starting.catch(() => undefined);
+			const started = await this.starting.catch(() => undefined);
+			// Only a successful start can own a take to stop and discard.
+			// Probing after a failed attempt can find a previous user's file.
+			if (
+				!this.userRecording &&
+				!this.stopping &&
+				(!started ||
+					typeof started !== "object" ||
+					!("success" in started) ||
+					started.success !== true)
+			)
+				return;
 			const actualRecording = this.stopping ? this.endedUserRecording : this.userRecording;
 			// Closing the HUD after a completed manual stop is normal. Windows can
 			// still have a main-process finishing step waiting on its renderer.

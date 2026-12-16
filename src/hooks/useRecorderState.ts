@@ -64,6 +64,7 @@ export function useRecorderState(
 	const nativeStopRequestInFlight = useRef(false);
 
 	const startInFlight = useRef(false);
+	const startupToken = useRef<string | undefined>(undefined);
 
 	const pendingStart = useRef<Promise<void> | null>(null);
 
@@ -121,6 +122,7 @@ export function useRecorderState(
 		recordingStartGeneration,
 		nativeStopRequestInFlight,
 		startInFlight,
+		startupToken,
 		pendingStart,
 		hasPromptedForReselect,
 		hasShownNativeWindowsFallbackToast,

@@ -8,6 +8,7 @@ export async function startNativeRecorder(
 		| "systemAudioEnabled"
 		| "microphoneEnabled"
 		| "microphoneDeviceId"
+		| "startupToken"
 		| "nativeScreenRecording"
 		| "nativeWindowsRecording"
 		| "nativeWarmStartActive"
@@ -104,6 +105,12 @@ export async function startNativeRecorder(
 			return "finished";
 		}
 		if (!nativeResult.success) {
+			if (nativeResult.captureCancelled) {
+				setRecording(false);
+				cleanupCapturedMedia();
+				await stopWebcamRecorder();
+				return "failed";
+			}
 			if (useNativeWindowsCapture) {
 				if (nativeResult.windowUnavailable) {
 					void logNativeCaptureDiagnostics("start-native-screen-recording");
@@ -132,12 +139,6 @@ export async function startNativeRecorder(
 				}
 			} else if (useNativeLinuxPortalCapture) {
 				const reason = nativeResult.error ?? nativeResult.message ?? "";
-				if (nativeResult.captureCancelled) {
-					setRecording(false);
-					cleanupCapturedMedia();
-					await stopWebcamRecorder();
-					return "failed";
-				}
 				console.warn(
 					"Native Linux portal capture failed, falling back to browser capture:",
 					reason,
@@ -279,7 +280,9 @@ export async function startNativeRecorder(
 	} finally {
 		if (countdown) {
 			// Startup ended early; stop the countdown that was running alongside it.
-			await window.electronAPI.cancelCountdown().catch(() => undefined);
+			await window.electronAPI
+				.cancelCountdown(context.startupToken?.current)
+				.catch(() => undefined);
 			await countdown;
 		}
 	}

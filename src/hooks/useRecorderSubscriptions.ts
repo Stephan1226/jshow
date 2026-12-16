@@ -9,6 +9,7 @@ export function useRecorderSubscriptions(
 		| "stopWebcamRecorder"
 		| "microphoneFallback"
 		| "setRecording"
+		| "startupToken"
 		| "recordingStartGeneration"
 		| "nativeScreenRecording"
 		| "nativeWindowsRecording"
@@ -28,6 +29,7 @@ export function useRecorderSubscriptions(
 		stopWebcamRecorder,
 		microphoneFallback,
 		setRecording,
+		startupToken,
 		recordingStartGeneration,
 		nativeScreenRecording,
 		nativeWindowsRecording,
@@ -49,6 +51,11 @@ export function useRecorderSubscriptions(
 			});
 		}
 
+		const removeHiddenListener = window.electronAPI?.onRecordingStartupHidden?.((token) => {
+			// A pending browser capture may resolve after the OS permission
+			// dialog closes. Do not start a recorder for a hidden HUD.
+			if (startupToken?.current === token) recordingStartGeneration.current += 1;
+		});
 		const removeRecordingStateListener = window.electronAPI?.onRecordingStateChanged?.(
 			(state) => {
 				setRecording(state.recording);
@@ -110,7 +117,10 @@ export function useRecorderSubscriptions(
 
 		return () => {
 			recordingStartGeneration.current += 1;
+			if (startupToken?.current)
+				window.electronAPI.cancelRecordingStartup?.(startupToken.current);
 			cleanup?.();
+			removeHiddenListener?.();
 			removeRecordingStateListener?.();
 			removeRecordingInterruptedListener?.();
 
@@ -182,6 +192,7 @@ export function useRecorderSubscriptions(
 		stopMicFallbackRecorder,
 		stopWebcamRecorder,
 		microphoneFallback,
+		startupToken,
 		recordingStartGeneration,
 		nativeScreenRecording,
 		nativeWindowsRecording,
