@@ -1,5 +1,6 @@
 //! Pure layout and timeline code. Every render time comes from the output
 //! frame index, so a variable-rate source never accumulates rounding drift.
+use crate::captions::CaptionTrack;
 use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
@@ -35,6 +36,7 @@ pub struct Scene {
     cursor_size: f32,
     #[serde(default)]
     cursor_atlas_entries: Vec<Sprite>,
+    pub caption_track: Option<CaptionTrack>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -124,8 +126,10 @@ pub struct Frame {
     pub rotation: [f32; 4],      // anchor in pixels, cos and sin
     pub motion: [f32; 4],        // directional blur spread and shift
     pub pointer_style: [f32; 4], // opacity, shadow opacity, shadow offset and sample pairs
+    pub caption_pose: [f32; 4],
+    pub caption_rect: [f32; 4],
 }
-const _: () = assert!(size_of::<Frame>() == 160);
+const _: () = assert!(size_of::<Frame>() == 192);
 
 impl Scene {
     pub fn frame_count(&self) -> u32 {
@@ -167,6 +171,9 @@ impl Scene {
             return Err("Invalid video dimensions, timing or effects");
         }
         self.background()?;
+        if let Some(track) = &self.caption_track {
+            track.validate(self.frame_count())?;
+        }
         let mut source = 0.0;
         let mut output = 0.0;
         for s in &self.timeline_segments {
@@ -338,6 +345,14 @@ impl Scene {
                 frame.pan = [dx, dy, sx, sy];
                 frame.camera[3] = pairs;
             }
+        }
+        if let Some((pose, rect)) = self
+            .caption_track
+            .as_ref()
+            .and_then(|track| track.layer(index))
+        {
+            frame.caption_pose = pose;
+            frame.caption_rect = rect;
         }
         if self.cursor_telemetry.is_empty() {
             return frame;

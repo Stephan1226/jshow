@@ -31,10 +31,12 @@ const scene = {
 	borderRadius: 50,
 	shadowIntensity: 0.5,
 };
-function render(name, overrides = {}, image = "", pointer = "") {
+function render(name, overrides = {}, image = "", pointer = "", captions) {
 	const dest = file(name + ".mp4");
 	const params = { ...scene, ...overrides };
-	const progress = execFileSync(helper, [media, dest, image, pointer], {
+	const args = [media, dest, image, pointer];
+	if (captions) args.push(captions);
+	const progress = execFileSync(helper, args, {
 		input: JSON.stringify(params),
 		encoding: "utf8",
 		timeout: 45000,
@@ -168,6 +170,123 @@ try {
 	assert(
 		animated(0, 540, 180).every((v) => v > 210),
 		"white stripe survives without crop",
+	);
+
+	// A 2×2 RGBA atlas stands in for shaped text. The first row is
+	// opaque blue/green. The second has half-opacity and transparent blue.
+	const subtitle = file("captions.png");
+	const rgba = Buffer.alloc(128 * 64 * 4);
+	for (let y = 0; y < 64; y++) {
+		for (let x = 0; x < 128; x++) {
+			const i = (y * 128 + x) * 4;
+			rgba[i + (x < 64 || y >= 32 ? 2 : 1)] = 255;
+			rgba[i + 3] = y < 32 ? 255 : x < 64 ? 128 : 0;
+		}
+	}
+	execFileSync(
+		ffmpeg,
+		[
+			"-v",
+			"error",
+			"-f",
+			"rawvideo",
+			"-pix_fmt",
+			"rgba",
+			"-s",
+			"128x64",
+			"-i",
+			"pipe:0",
+			"-frames:v",
+			"1",
+			subtitle,
+		],
+		{ input: rgba, timeout: 10000 },
+	);
+	const blue = [0, 0, 64, 32],
+		green = [64, 0, 64, 32];
+	const span = (firstFrame, endFrame, rect, centerX, centerY, scale = 1, opacity = 1) => ({
+		firstFrame,
+		endFrame,
+		rect,
+		centerX,
+		centerY,
+		scale,
+		opacity,
+	});
+	const captionTrack = {
+		width: 128,
+		height: 64,
+		spans: [
+			span(2, 5, blue, 320, 180),
+			span(5, 8, green, 260, 220, 2),
+			span(10, 12, blue, 260, 220, 1, 0.5),
+			span(13, 18, green, 222, 210),
+			span(20, 23, [0, 32, 64, 32], 260, 220),
+			span(24, 29, [64, 32, 64, 32], 260, 220),
+		],
+	};
+	const layered = render(
+		"layers",
+		{
+			captionTrack,
+			cursorSize: 40,
+			cursorAtlasEntries: [
+				{
+					index: 0,
+					x: 0,
+					y: 0,
+					width: 48,
+					height: 48,
+					anchorX: 0.5,
+					anchorY: 0.5,
+					aspectRatio: 1,
+				},
+			],
+			cursorTelemetry: [
+				{ timeMs: 0, cx: 0.5, cy: 0.5 },
+				{ timeMs: 200, cx: 0.5, cy: 0.5, visible: false },
+			],
+			zoomTelemetry: Array.from({ length: 30 }, (_, i) => ({
+				timeMs: (i * 1000) / 30,
+				scale: i < 15 ? 1 : 2,
+				x: i < 15 ? 0 : -320,
+				y: i < 15 ? 0 : -180,
+			})),
+		},
+		"",
+		atlas,
+		subtitle,
+	);
+	color(layered(1, 320, 180), 1, "cursor before captions");
+	for (const f of [2, 3, 4]) color(layered(f, 320, 180), 2, "caption over cursor at " + f);
+	color(layered(5, 210, 220), 1, "scaled sprite at exact cut");
+	color(layered(7, 335, 220), 0, "outside scaled caption");
+	color(layered(8, 260, 220), 0, "gap after caption");
+	for (const f of [13, 14, 15, 16, 17])
+		color(layered(f, 222, 210), 1, "caption stays anchored through zoom at " + f);
+	for (const f of [10, 11, 20, 21, 22]) {
+		const [r, g, b] = layered(f, 260, 220);
+		assert(
+			r > 100 && r < 150 && g < 24 && b > 100 && b < 150,
+			"pose or PNG alpha applied incorrectly: " + [r, g, b],
+		);
+	}
+	for (const f of [18, 19, 23, 24, 28, 29])
+		color(layered(f, 260, 220), 0, "transparent or absent caption at " + f);
+	for (const [i, png] of ["", atlas, media].entries()) {
+		const failure = spawnSync(
+			helper,
+			[media, file("invalid-caption-" + i + ".mp4"), "", "", png],
+			{
+				input: JSON.stringify({ ...scene, captionTrack }),
+				encoding: "utf8",
+				timeout: 15000,
+			},
+		);
+		assert.equal(failure.status, 1, "Unexpected caption texture accepted: " + failure.stderr);
+	}
+	console.log(
+		"PASS · captions over cursor, exact cuts, gaps, zoom, opaque and translucent sprites, invalid textures",
 	);
 
 	// Alternating two-pixel chroma bands expose a second chroma low-pass

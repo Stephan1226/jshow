@@ -12,6 +12,8 @@ struct Frame {
     float4 rotation;
     float4 motion;
     float4 pointerStyle;
+    float4 captionPose;
+    float4 captionRect;
 };
 
 constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
@@ -196,7 +198,8 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                       texture2d<float, access::sample> atlas [[texture(3)]],
                       texture2d<float, access::write> outputY [[texture(4)]],
                       texture2d<float, access::write> outputUV [[texture(5)]],
- texture2d<float, access::sample> raster [[texture(6)]],
+                      texture2d<float, access::sample> raster [[texture(6)]],
+                      texture2d<float, access::sample> captions [[texture(7)]],
                       constant Frame &f [[buffer(0)]],
                       constant uint &matrix601 [[buffer(1)]],
                       constant uint &use709 [[buffer(2)]],
@@ -226,6 +229,24 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                 clean = false;
                 float3 straight = saturate(cursor.rgb / max(cursor.a,0.0001));
                 yuv = yuv*(1.0-cursor.a) + rgb_to_yuv(artwork(straight,use709))*cursor.a;
+            }
+        }
+        // Captions overlay the cursor in output coordinates. Clamp to the
+        // selected sprite's texel centers to avoid bleeding across packed
+        // regions. The texture is premultiplied sRGB like the pointer atlas.
+        if (f.captionPose.w > 0.0) {
+            float2 size = f.captionRect.zw;
+            float2 local = (p - f.captionPose.xy) / f.captionPose.z + 0.5 * size;
+            if (all(local >= 0.0) && all(local < size)) {
+                float2 coord = f.captionRect.xy + clamp(local, float2(0.5), size - 0.5);
+                float2 full = float2(captions.get_width(),captions.get_height());
+                float4 value = captions.sample(bilinear, coord / full);
+                float alpha = value.a * f.captionPose.w;
+                if (alpha > 0.0) {
+                    clean = false;
+                    float3 straight = saturate(value.rgb / max(value.a,0.0001));
+                    yuv = mix(yuv, rgb_to_yuv(artwork(straight,use709)),alpha);
+                }
             }
         }
         outputY.write(float4((16.0 + 219.0*saturate(yuv.x))/255.0),gid);

@@ -20,7 +20,7 @@
     id<MTLCommandQueue> queue;
     id<MTLComputePipelineState> composite, prepareLuma;
     id<MTLTexture> screenLuma;
-    id<MTLTexture> background, atlas;
+    id<MTLTexture> background, atlas, captions;
     CVMetalTextureCacheRef cache;
     NSString *transfer;
     int32_t fps;
@@ -66,7 +66,8 @@ static void report(NSString *description, NSError *error) {
             error ? error.localizedDescription.UTF8String : "");
 }
 
-static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL exact) {
+static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL exact,
+                                   uint32_t expectedWidth, uint32_t expectedHeight) {
     CGImageRef image = NULL;
     size_t width = 1, height = 1;
     if (*path) {
@@ -77,6 +78,14 @@ static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL 
         NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src, 0, NULL));
         size_t w = [props[(__bridge id)kCGImagePropertyPixelWidth] unsignedIntegerValue];
         size_t h = [props[(__bridge id)kCGImagePropertyPixelHeight] unsignedIntegerValue];
+        // The caption texture must exactly match the coordinates validated
+        // in Rust. Reject a mismatched or multi-frame image before decoding.
+        if (expectedWidth && (w != expectedWidth || h != expectedHeight ||
+            CGImageSourceGetCount(src) != 1 || !CGImageSourceGetType(src) ||
+            !CFEqual(CGImageSourceGetType(src), CFSTR("public.png")))) {
+            CFRelease(src);
+            return nil;
+        }
         if (w && h && w <= 32768 && h <= 32768 && w * h <= 100000000) {
             NSDictionary *options = @{
                 (__bridge id)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
@@ -136,6 +145,7 @@ static void dispatchGrid(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipe
 }
 
 static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, const char *cursor,
+                            const char *captions, uint32_t captionWidth, uint32_t captionHeight,
                             uint32_t color, float blur) {
     m->device = MTLCreateSystemDefaultDevice();
     if (!m->device || ![m->device supportsFamily:MTLGPUFamilyApple7])
@@ -165,8 +175,9 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
         return NO;
     }
 
-    id<MTLTexture> image = imageTexture(m->device, wallpaper, NO);
-    m->atlas = imageTexture(m->device, cursor, YES);
+    id<MTLTexture> image = imageTexture(m->device, wallpaper, NO, 0, 0);
+    m->atlas = imageTexture(m->device, cursor, YES, 0, 0);
+    m->captions = *captions ? imageTexture(m->device, captions, YES, captionWidth, captionHeight) : m->atlas;
     MTLTextureDescriptor *desc =
         [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
                                                            width:m->width
@@ -175,7 +186,7 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
     desc.storageMode = MTLStorageModePrivate;
     desc.usage = MTLTextureUsageShaderWrite | MTLTextureUsageShaderRead;
     m->background = [m->device newTextureWithDescriptor:desc];
-    if (!image || !m->atlas || !m->background)
+    if (!image || !m->atlas || !m->captions || !m->background)
         return NO;
 
     id<MTLCommandBuffer> commands = [m->queue commandBuffer];
@@ -345,6 +356,7 @@ static BOOL prepareWriter(Media *m, const char *destination, uint32_t bitrate) {
 }
 
 void *js_open(const char *source, const char *destination, const char *wallpaper, const char *cursor,
+              const char *captions, uint32_t captionWidth, uint32_t captionHeight,
               const char *metal, uint32_t width, uint32_t height, int32_t fps, uint32_t bitrate,
               uint32_t color, float blur, uint32_t *atlasSize, double *endMs) {
     @autoreleasepool {
@@ -352,7 +364,9 @@ void *js_open(const char *source, const char *destination, const char *wallpaper
         m->width = width;
         m->height = height;
         m->fps = fps;
-        if (!prepareReader(m, source, endMs) || !prepareGraphics(m, metal, wallpaper, cursor, color, blur) ||
+        if (!prepareReader(m, source, endMs) ||
+            !prepareGraphics(m, metal, wallpaper, cursor, captions, captionWidth, captionHeight,
+                             color, blur) ||
             !prepareWriter(m, destination, bitrate))
             return NULL;
         atlasSize[0] = (uint32_t)m->atlas.width;
@@ -407,7 +421,7 @@ static BOOL mapPlane(Media *m, Pending *job, int plane, BOOL output) {
     return CVMetalTextureGetTexture(*texture) != nil;
 }
 
-static const NSUInteger frameBytes = 40 * sizeof(float);
+static const NSUInteger frameBytes = 48 * sizeof(float);
 
 // One private R8 surface per export. Tracked hazards on the same command queue
 // order reads and writes even with several frames pending at the encoder.
@@ -435,7 +449,9 @@ static BOOL rasterizeLuma(Media *m, Pending *job, const float *params) {
     return YES;
 }
 
-void *js_submit(void *context, void *pixel, const float *params) {
+void *js_submit(void *context, void *pixel, const float *params, size_t suppliedBytes) {
+    if (suppliedBytes != frameBytes)
+        return NULL;
     @autoreleasepool {
         Media *m = (__bridge Media *)context;
         Pending *job = [Pending new];
@@ -475,6 +491,7 @@ void *js_submit(void *context, void *pixel, const float *params) {
         [encoder setTexture:moving ? m->screenLuma : m->background atIndex:6];
         [encoder setTexture:m->background atIndex:2];
         [encoder setTexture:m->atlas atIndex:3];
+        [encoder setTexture:m->captions atIndex:7];
         [encoder setBytes:params length:frameBytes atIndex:0];
         [encoder setBytes:&matrix601 length:sizeof(matrix601) atIndex:1];
         uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];
