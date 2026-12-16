@@ -6,6 +6,7 @@ import {
 import { getSceneEffectMetrics } from "@/components/video-editor/videoPlayback/sceneEffects";
 import { redactDiagnostic } from "@/lib/feedback/diagnosticRedaction";
 import { normalizeLightningRuntimePlatform } from "./backendPolicy";
+import { sampleMetalPointer } from "./metalPointer";
 import { metalEnabled } from "./metalTimeline";
 import {
 	getNowMs,
@@ -179,7 +180,7 @@ export async function exportNativeStaticLayout(
 		? Math.min(1, Math.max(0, session.config.shadowIntensity))
 		: 0;
 	const webcamOverlay = hooks.getNativeStaticLayoutWebcamOverlay();
-	const cursorTelemetry = hooks.getNativeStaticLayoutCursorTelemetry();
+	let cursorTelemetry = metal ? undefined : hooks.getNativeStaticLayoutCursorTelemetry();
 	const zoomTelemetry = hooks.getNativeStaticLayoutZoomTelemetry(layout, totalFrames);
 	const needsTimelineMap = hooks.shouldUseNativeStaticLayoutTimelineMap(
 		videoInfo,
@@ -199,14 +200,16 @@ export async function exportNativeStaticLayout(
 		await hooks.cleanupNativeStaticLayoutBackground(background);
 		return null;
 	}
-	const cursorAtlas =
-		cursorTelemetry && cursorTelemetry.length > 0
-			? await buildNativeCursorAtlas(session.config.cursorStyle ?? "tahoe").catch((error) => {
-					console.warn("[VideoExporter] Native cursor atlas unavailable", error);
-					return null;
-				})
-			: null;
-	if (cursorTelemetry && cursorTelemetry.length > 0 && !cursorAtlas) {
+	const needsPointer = metal
+		? session.config.showCursor !== false && Boolean(session.config.cursorTelemetry?.length)
+		: Boolean(cursorTelemetry?.length);
+	const cursorAtlas = needsPointer
+		? await buildNativeCursorAtlas(session.config.cursorStyle ?? "tahoe").catch((error) => {
+				console.warn("[VideoExporter] Native cursor atlas unavailable", error);
+				return null;
+			})
+		: null;
+	if (needsPointer && !cursorAtlas) {
 		session.native.nativeStaticLayoutSkipReason = "cursor-atlas-unavailable";
 		session.native.nativeStaticLayoutSkipReasons = [
 			session.native.nativeStaticLayoutSkipReason,
@@ -343,6 +346,16 @@ export async function exportNativeStaticLayout(
 	let editedAudioTemp: string | undefined;
 	try {
 		session.throwIfCancelled();
+		if (metal && needsPointer) {
+			cursorTelemetry = await sampleMetalPointer(
+				session.config,
+				layout,
+				totalFrames,
+				timelineSegments,
+				zoomTelemetry,
+				() => session.throwIfCancelled(),
+			);
+		}
 		session.config.onStage?.("prepare-native-audio");
 		const audioOptions = await hooks.getNativeStaticLayoutAudioOptions(audioPlan, totalFrames);
 		if (!audioOptions) {

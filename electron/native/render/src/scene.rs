@@ -65,6 +65,33 @@ struct Cursor {
     cursor_type_index: Option<u32>,
     visible: Option<bool>,
     bounce_scale: Option<f32>,
+    pose: Option<PointerPose>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct PointerPose {
+    height: f32,
+    rotation: f32,
+    alpha: f32,
+    shadow_alpha: f32,
+    shadow_y: f32,
+    shadow_blur: f32,
+    blur: [f32; 5],
+}
+
+impl PointerPose {
+    fn valid(&self) -> bool {
+        (0.0..=16384.0).contains(&self.height)
+            && (0.0..=1.0).contains(&self.alpha)
+            && (0.0..=1.0).contains(&self.shadow_alpha)
+            && self.rotation.abs() <= 100.0
+            && self.shadow_y.abs() <= 1024.0
+            && (0.0..=1024.0).contains(&self.shadow_blur)
+            && self.blur[..4].iter().all(|x| x.abs() <= 16384.0)
+            && (0.0..=8.0).contains(&self.blur[4])
+            && self.blur[4].fract() == 0.0
+    }
 }
 
 #[derive(Deserialize, Debug)]
@@ -87,11 +114,14 @@ struct Sprite {
 pub struct Frame {
     pub rect: [f32; 4],
     pub crop: [f32; 4],
-    pub effects: [f32; 4], // corner radius, shadow strength, shadow scale, reserved
+    pub effects: [f32; 4], // corner radius, shadow strength, shadow scale, pointer shadow blur
     pub pointer: [f32; 4],
     pub atlas: [f32; 4],
+    pub rotation: [f32; 4],      // anchor in pixels, cos and sin
+    pub motion: [f32; 4],        // directional blur spread and shift
+    pub pointer_style: [f32; 4], // opacity, shadow opacity, shadow offset and sample pairs
 }
-const _: () = assert!(size_of::<Frame>() == 80);
+const _: () = assert!(size_of::<Frame>() == 128);
 
 impl Scene {
     pub fn frame_count(&self) -> u32 {
@@ -180,6 +210,7 @@ impl Scene {
                         || p.cx.abs() > 100.0
                         || p.cy.abs() > 100.0
                         || !(0.0..=10.0).contains(&p.bounce_scale.unwrap_or(1.0))
+                        || p.pose.as_ref().is_some_and(|pose| !pose.valid())
                         || self.sprite(p).is_none()
                 }))
         {
@@ -306,8 +337,16 @@ impl Scene {
             ((time - a.time_ms) / (b.time_ms - a.time_ms)).clamp(0.0, 1.0) as f32
         };
         let lerp = |a: f32, b: f32| a + (b - a) * t;
-        let ph =
-            self.cursor_size * lerp(a.bounce_scale.unwrap_or(1.0), b.bounce_scale.unwrap_or(1.0));
+        let ph = if let Some(pose) = &a.pose {
+            let [dx, dy, sx, sy, pairs] = pose.blur;
+            frame.effects[3] = pose.shadow_blur;
+            frame.motion = [dx, dy, sx, sy];
+            frame.pointer_style = [pose.alpha, pose.shadow_alpha, pose.shadow_y, pairs];
+            pose.height
+        } else {
+            frame.pointer_style[0] = 1.0;
+            self.cursor_size * lerp(a.bounce_scale.unwrap_or(1.0), b.bounce_scale.unwrap_or(1.0))
+        };
         let pw = ph * sprite.aspect_ratio;
         frame.pointer = [
             x + w * lerp(a.cx, b.cx) - pw * sprite.anchor_x,
@@ -315,6 +354,8 @@ impl Scene {
             pw,
             ph,
         ];
+        let (sin, cos) = a.pose.as_ref().map_or(0.0, |pose| pose.rotation).sin_cos();
+        frame.rotation = [pw * sprite.anchor_x, ph * sprite.anchor_y, cos, sin];
         frame.atlas = [sprite.x, sprite.y, sprite.width, sprite.height];
         frame
     }
@@ -460,6 +501,26 @@ mod tests {
         assert_eq!(f.rect, [-90.0, -20.0, 1200.0, 640.0]);
         assert_eq!(f.pointer, [480.0, 285.0, 60.0, 30.0]);
         assert_eq!(f.atlas, [10.0, 10.0, 100.0, 50.0]);
+    }
+
+    #[test]
+    fn pointer_motion_uses_display_pixels_and_validates_sample_counts() {
+        let mut s = scene(json!({
+            "cursorTelemetry":[{"timeMs":0,"cx":0.5,"cy":0.5,"pose":{
+                "height":64.0,"rotation":0.5,"alpha":0.95,"shadowAlpha":0.35,
+                "shadowY":2.0,"shadowBlur":3.0,"blur":[4.0,2.0,-1.0,-0.5,5.0]
+            }},{"timeMs":500,"cx":0.5,"cy":0.5,"visible":false}],
+            "cursorSize":30,
+            "cursorAtlasEntries":[{"index":0,"x":0,"y":0,"width":256,"height":256,"anchorX":0.5,"anchorY":0.25,"aspectRatio":1}]
+        }));
+        s.validate().unwrap();
+        let f = s.frame(0, [0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(f.pointer, [288.0, 164.0, 64.0, 64.0]);
+        assert_eq!(f.motion, [4.0, 2.0, -1.0, -0.5]);
+        assert_eq!(f.rotation, [32.0, 16.0, 0.5_f32.cos(), 0.5_f32.sin()]);
+        assert_eq!(s.frame(15, [0.0, 0.0, 1.0, 1.0]).pointer, [0.0; 4]);
+        s.cursor_telemetry[0].pose.as_mut().unwrap().blur[4] = 256.0;
+        assert!(s.validate().is_err());
     }
 
     #[test]

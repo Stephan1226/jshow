@@ -7,6 +7,9 @@ struct Frame {
     float4 effects;
     float4 pointer;
     float4 atlas;
+    float4 rotation;
+    float4 motion;
+    float4 pointerStyle;
 };
 
 constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
@@ -64,6 +67,55 @@ float3 rgb_to_yuv(float3 rgb) {
     return float3(y,(rgb.b-y)/1.8556,(rgb.r-y)/1.5748);
 }
 
+// The whole sprite is rotated about its hotspot, including shadow and bounce.
+// Input pixels are premultiplied RGBA, as in the preview.
+float4 icon(texture2d<float, access::sample> atlas, constant Frame &f, float2 p) {
+    float2 v = p - f.pointer.xy - f.rotation.xy;
+    float c = f.rotation.z, s = f.rotation.w;
+    float2 pos = (float2(c*v.x+s*v.y,-s*v.x+c*v.y) + f.rotation.xy) / f.pointer.zw;
+    if (any(pos < 0.0) || any(pos >= 1.0)) return float4(0);
+    float2 uv = (f.atlas.xy + pos*f.atlas.zw) / float2(atlas.get_width(),atlas.get_height());
+    return atlas.sample(bilinear,uv);
+}
+
+float4 pointerLayer(texture2d<float, access::sample> atlas, constant Frame &f, float2 p) {
+    float4 body = icon(atlas,f,p) * f.pointerStyle.x;
+    if (f.pointerStyle.y > 0.0) {
+        // Separable 3-tap weights on the local shadow. Cursor packs which
+        // include their own shadow have shadow opacity zero.
+        float alpha = 0.0;
+        float2 base = p - float2(0,f.pointerStyle.z);
+        for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
+            float2 tap = base + float2(i,j)*f.effects.w;
+            float weight = (i==0?0.5:0.25) * (j==0?0.5:0.25);
+            alpha += icon(atlas,f,tap).a * weight;
+        }
+        body.a += alpha*f.pointerStyle.y*(1.0-body.a);
+    }
+    return body;
+}
+
+float4 movingPointer(texture2d<float, access::sample> atlas, constant Frame &f, float2 p) {
+    // Reject outside the rotated sprite and its finite blur support before
+    // sampling the atlas. Only the small pointer neighborhood needs taps.
+    float extent = length(f.pointer.zw) + f.effects.w + abs(f.pointerStyle.z);
+    float2 shifted = p + f.motion.zw;
+    if (any(abs(shifted - f.pointer.xy - f.rotation.xy) > extent + 2.5*abs(f.motion.xy)))
+        return float4(0);
+    int pairs = int(f.pointerStyle.w);
+    if (!pairs) return pointerLayer(atlas,f,p);
+    float4 sum = 0;
+    float weights = 0;
+    for (int k=0;k<pairs;k++) {
+        float u = (float(k)+0.5)*2.5/float(pairs);
+        float w = exp(-0.5*u*u);
+        float2 offset = f.motion.xy*u;
+        sum += w*(pointerLayer(atlas,f,shifted+offset) + pointerLayer(atlas,f,shifted-offset));
+        weights += 2*w;
+    }
+    return sum/weights;
+}
+
 // One invocation writes a complete 2x2 NV12 macro-pixel, including the
 // averaged chroma. No RGB frame or raw-video pipe crosses a process boundary.
 kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
@@ -107,11 +159,9 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
             yuv = mix(rgb_to_yuv(background.read(gid).rgb * shade),yuv,coverage);
         }
         if (f.pointer.z > 0.0) {
-            float2 pos = (p-f.pointer.xy) / f.pointer.zw;
-            if (all(pos >= 0.0) && all(pos < 1.0)) {
+            float4 cursor = movingPointer(atlas,f,p);
+            if (cursor.a > 0.0) {
                 clean = false;
-                float2 uv = (f.atlas.xy + pos*f.atlas.zw) / float2(atlas.get_width(),atlas.get_height());
-                float4 cursor = atlas.sample(bilinear,uv);
                 float3 straight = saturate(cursor.rgb / max(cursor.a,0.0001));
                 yuv = yuv*(1.0-cursor.a) + rgb_to_yuv(artwork(straight,use709))*cursor.a;
             }

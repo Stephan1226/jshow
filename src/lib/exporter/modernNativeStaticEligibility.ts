@@ -203,18 +203,19 @@ export function getNativeStaticLayoutSkipReasons(
 
 	const hasZoomRegions = (session.config.zoomRegions ?? []).length > 0;
 	if (metal && session.config.showCursor !== false && session.config.cursorTelemetry?.length) {
-		// Pointer motion, shadows and sway must all match the shared preview.
-		reasons.push("unsupported-pointer-motion");
+		if (effectiveDurationSec * session.config.frameRate > 240000)
+			reasons.push("pointer-plan-too-large");
 	}
 	if (
 		metal &&
-		hasZoomRegions &&
+		(hasZoomRegions || Boolean(session.config.cursorTelemetry?.length)) &&
 		!session.config.clipRegions &&
 		(speedRegions.length || session.config.trimRegions?.length)
 	) {
 		reasons.push("unsupported-source-clock-zoom");
 	}
 	if (
+		!metal &&
 		hasZoomRegions &&
 		session.config.showCursor === true &&
 		(session.config.cursorTelemetry?.length ?? 0) > 0 &&

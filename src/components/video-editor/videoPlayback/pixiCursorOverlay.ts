@@ -28,6 +28,7 @@ import {
 import { interpolateCursorPosition } from "./cursorPosition";
 import {
 	CURSOR_DIRECTIONAL_BLUR_STRENGTH,
+	CURSOR_SHADOW_BLUR,
 	CURSOR_SHADOW_OFFSET_X,
 	CURSOR_SHADOW_OFFSET_Y,
 	CURSOR_TIME_DISCONTINUITY_MS,
@@ -39,6 +40,7 @@ import {
 	hasBakedCursorShadow,
 	isSingleCursorStyle,
 	isStatefulCursorStyle,
+	SUPPORTED_CURSOR_KEYS,
 } from "./cursorRenderConfig";
 import {
 	getCursorViewportScale,
@@ -67,6 +69,7 @@ export class PixiCursorOverlay {
 	private lastRenderedPoint: { px: number; py: number } | null = null;
 	private lastRenderedTimeMs: number | null = null;
 	private cursorVisible = false;
+	private activeKey: CursorAssetKey = "arrow";
 	private swayRotation = 0;
 	private swaySpring = createSpringState(0);
 	private cameraScale = 1;
@@ -428,6 +431,7 @@ export class PixiCursorOverlay {
 		const spriteKey = (
 			cursorType in this.visuals.cursorSprites ? cursorType : "arrow"
 		) as CursorAssetKey;
+		this.activeKey = spriteKey;
 
 		if (shouldShowCursorSprite && isStatefulCursorStyle(this.config.style)) {
 			this.visuals.customCursorShadowSprite.visible = false;
@@ -519,6 +523,36 @@ export class PixiCursorOverlay {
 		}
 		this.lastRenderedPoint = shouldShowCursorSprite ? { px, py } : null;
 		this.lastRenderedTimeMs = timeMs;
+	}
+
+	/** Snapshot the actual preview pose without rendering a full-size canvas.
+	 * Screen-space dimensions include camera compensation and press animation. */
+	exportPose() {
+		if (!this.cursorVisible || !this.container.visible || this.container.alpha <= 0)
+			return null;
+		const key = this.activeKey;
+		const stateful = isStatefulCursorStyle(this.config.style);
+		const sprite = stateful ? this.visuals.cursorSprites[key] : this.visuals.customCursorSprite;
+		const shadow = stateful
+			? this.visuals.cursorShadowSprites[key]
+			: this.visuals.customCursorShadowSprite;
+		if (!sprite?.visible) return null;
+		const scale = this.cameraScale;
+		const [dx, dy, sx, sy, pairs] = this.visuals.cursorMotionBlurFilter.samplingParameters();
+		return {
+			x: sprite.x,
+			y: sprite.y,
+			cursorTypeIndex: Math.max(0, SUPPORTED_CURSOR_KEYS.indexOf(key)),
+			pose: {
+				height: sprite.height * scale,
+				rotation: sprite.rotation,
+				alpha: sprite.alpha * this.container.alpha,
+				shadowAlpha: shadow?.visible ? shadow.alpha * this.container.alpha : 0,
+				shadowY: shadow?.visible ? (shadow.y - sprite.y) * scale : 0,
+				shadowBlur: CURSOR_SHADOW_BLUR * scale,
+				blur: [dx, dy, sx, sy, pairs],
+			},
+		};
 	}
 
 	private syncCursorMotionBlurFilter(
