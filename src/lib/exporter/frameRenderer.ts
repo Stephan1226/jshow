@@ -104,6 +104,8 @@ export class FrameRenderer {
 
 	protected compositeCanvas: HTMLCanvasElement | null = null;
 
+	protected captionFontOverride?: string;
+	protected drawCaptions?: (timeMs: number) => void;
 	protected compositeCtx: CanvasRenderingContext2D | null = null;
 
 	protected pendingMediaCancellations = new Set<() => void>();

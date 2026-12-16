@@ -441,14 +441,79 @@ function buildCaptionLines(options: {
 	return lines;
 }
 
-function getVisibleCaptionPageIndex(pages: CaptionPageLayout[], timeMs: number) {
-	for (let index = 0; index < pages.length; index += 1) {
-		if (timeMs >= pages[index].startMs && timeMs < pages[index].endMs) {
-			return index;
+/** A multi-page cue may start its final page after a nested cue starts.
+ * Sorting pages would change which caption wins. Sweep boundaries instead,
+ * maintaining the first active original index at the root of a min tree. */
+function unorderedIntervalLookup<T extends { startMs: number }>(
+	rows: T[],
+	end: (row: T, index: number) => number,
+) {
+	const events = rows
+		.flatMap((row, index) => {
+			const until = end(row, index);
+			return until > row.startMs
+				? [
+						{ time: row.startMs, index, active: true },
+						{ time: until, index, active: false },
+					]
+				: [];
+		})
+		.sort((a, b) => a.time - b.time);
+	const count = rows.length;
+	const tree = new Uint32Array(2 * count).fill(count);
+	const winners = new Uint32Array(events.length);
+	events.forEach(({ index, active }, i) => {
+		let node = count + index;
+		tree[node] = active ? index : count;
+		while (node > 1) {
+			node >>>= 1;
+			tree[node] = Math.min(tree[node * 2], tree[node * 2 + 1]);
 		}
-	}
+		winners[i] = tree[1];
+	});
+	return (time: number) => {
+		// Take the last event at a tied timestamp for half-open intervals.
+		let lo = 0,
+			hi = events.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if (events[mid].time <= time) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo && winners[lo - 1] < count ? winners[lo - 1] : -1;
+	};
+}
 
-	return -1;
+/** Find the first active interval, retaining the original overlap priority.
+ * Prefix maxima handle nested intervals whose end times are not ordered. */
+function intervalLookup<T extends { startMs: number; endMs: number }>(
+	rows: T[],
+	end = (row: T, _index: number) => row.endMs,
+) {
+	const ends = new Float64Array(rows.length);
+	let latest = -Infinity;
+	for (let i = 0; i < rows.length; i++) {
+		const until = end(rows[i], i);
+		if (
+			!Number.isFinite(rows[i].startMs) ||
+			!Number.isFinite(until) ||
+			(i > 0 && rows[i].startMs < rows[i - 1].startMs)
+		) {
+			return unorderedIntervalLookup(rows, end);
+		}
+		latest = Math.max(latest, until);
+		ends[i] = latest;
+	}
+	return (time: number) => {
+		let lo = 0,
+			hi = rows.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if (ends[mid] <= time) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo < rows.length && rows[lo].startMs <= time ? lo : -1;
+	};
 }
 
 function getVisibleCaptionText(lines: CaptionLineLayout[]) {
@@ -507,6 +572,16 @@ export function prepareCaptionLayout(
 			text: "",
 		},
 	});
+	const coveredCue = intervalLookup(sortedCues, (cue, index) =>
+		captionCoverageEnd(cue, sortedCues[index + 1]),
+	);
+	const visiblePage = intervalLookup(pages);
+	const wordIndices = new Map<string, number[]>();
+	sourceWords.forEach((word, index) => {
+		const indices = wordIndices.get(word.cueId);
+		if (indices) indices.push(index);
+		else wordIndices.set(word.cueId, [index]);
+	});
 	const preparePage = (page: CaptionPageLayout) => {
 		const visibleWords = page.lines.flatMap((line) => line.words);
 		const hasWordTimings = visibleWords.every((word) => word.hasRealTiming);
@@ -522,9 +597,7 @@ export function prepareCaptionLayout(
 			blockKey,
 			hasWordTimings,
 			cue: cuesById.get(visibleWords[0].cueId) ?? options.cues[0],
-			willDisappear:
-				options.settings.animationStyle !== "none" &&
-				!isWithinCaptionCoverage(sortedCues, page.endMs),
+			willDisappear: options.settings.animationStyle !== "none" && coveredCue(page.endMs) < 0,
 			exitDurationMs: hasWordTimings
 				? Math.min(maxExitDurationMs, Math.max(0, page.endMs - spokenEndMs))
 				: maxExitDurationMs,
@@ -550,8 +623,8 @@ export function prepareCaptionLayout(
 	const enterDurationMs =
 		options.settings.animationStyle === "pop" ? CAPTION_POP_MS : CAPTION_ENTER_MS;
 	return (timeMs) => {
-		if (!isWithinCaptionCoverage(sortedCues, timeMs)) return null;
-		const visiblePageIndex = getVisibleCaptionPageIndex(pages, timeMs);
+		if (coveredCue(timeMs) < 0) return null;
+		const visiblePageIndex = visiblePage(timeMs);
 		if (visiblePageIndex < 0) return null;
 		let prepared = preparedPages.get(visiblePageIndex);
 		if (!prepared) {
@@ -562,14 +635,14 @@ export function prepareCaptionLayout(
 		const currentCue = prepared.cue;
 		// Hold emphasis through acoustic gaps; a cue lead-in cannot highlight its predecessor.
 		let activeWordIndex = -1;
-		sourceWords.forEach((word, index) => {
-			if (word.cueId !== currentCue.id) return;
+		for (const index of wordIndices.get(currentCue.id) ?? []) {
+			const word = sourceWords[index];
 			if (
 				timeMs >= word.startMs &&
 				(activeWordIndex < 0 || word.startMs >= sourceWords[activeWordIndex].startMs)
 			)
 				activeWordIndex = index;
-		});
+		}
 		const activeWord = words[activeWordIndex];
 		let visibleLines = prepared.page.lines.map((line) => ({
 			...line,

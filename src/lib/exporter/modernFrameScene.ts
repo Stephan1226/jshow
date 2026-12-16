@@ -7,7 +7,6 @@ import {
 	RendererType,
 	Sprite,
 } from "pixi.js";
-import { ensureCaptionFontLoaded } from "@/components/video-editor/captionFonts";
 import type { PixiCursorOverlay } from "@/components/video-editor/videoPlayback/cursorRenderer";
 import { prepareExportCursorAssets } from "@/lib/exporter/exportCursorAssets";
 import type { MotionBlurFilter } from "@/lib/exporter/motionBlurFilter";
@@ -18,6 +17,7 @@ import {
 	initializePixiApplicationWithTimeout,
 } from "@/lib/pixiApplicationLifecycle";
 import { preloadAnnotationAssets } from "./annotationRenderer";
+import { ensureCaptionRasterFont } from "./captionRaster";
 import { createExportPointer } from "./exportPointer";
 import type { FrameRenderContext } from "./modernFrameRenderer";
 import type { MutableVideoTextureSource, PixiRendererAttempt } from "./modernFrameTypes";
@@ -36,7 +36,13 @@ export class FrameScene {
 	constructor(
 		private readonly context: Pick<
 			FrameRenderContext,
-			"config" | "shadows" | "background" | "webcamMedia" | "annotations" | "captions"
+			| "mediaSignal"
+			| "config"
+			| "shadows"
+			| "background"
+			| "webcamMedia"
+			| "annotations"
+			| "captions"
 		>,
 	) {}
 
@@ -97,8 +103,10 @@ export class FrameScene {
 	}
 
 	async initialize(): Promise<void> {
-		if (this.context.config.autoCaptionSettings?.enabled)
-			await ensureCaptionFontLoaded(this.context.config.autoCaptionSettings);
+		const captionFont = await ensureCaptionRasterFont(
+			this.context.config,
+			this.context.mediaSignal,
+		);
 		const cursorOverlayEnabled = await prepareExportCursorAssets(this.context.config);
 
 		const canvas = document.createElement("canvas");
@@ -176,7 +184,7 @@ export class FrameScene {
 		this.context.annotations.annotationAssets = await preloadAnnotationAssets(
 			this.context.config.annotationRegions ?? [],
 		);
-		this.context.captions.setupCaptionResources();
+		this.context.captions.setupCaptionResources(captionFont);
 
 		if (this.shouldUseZoomMotionBlur()) {
 			const blurFilters = createVideoBlurFilters();

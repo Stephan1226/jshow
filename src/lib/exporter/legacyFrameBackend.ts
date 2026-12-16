@@ -1,5 +1,4 @@
 import { Application, Container, Graphics, Rectangle } from "pixi.js";
-import { ensureCaptionFontLoaded } from "@/components/video-editor/captionFonts";
 import {
 	DEFAULT_CURSOR_CONFIG,
 	PixiCursorOverlay,
@@ -10,6 +9,7 @@ import {
 	destroyPixiApplication,
 	initializePixiApplicationWithTimeout,
 } from "@/lib/pixiApplicationLifecycle";
+import { ensureCaptionRasterFont } from "./captionRaster";
 import type { LegacyFrameRendererContext } from "./legacyFrameRendererContext";
 import {
 	configureHighQuality2DContext,
@@ -114,13 +114,18 @@ export async function initialize(
 		| "motionBlurFilter"
 		| "compositeCanvas"
 		| "compositeCtx"
+		| "captionFontOverride"
+		| "mediaSignal"
 		| "shadowCanvas"
 		| "shadowCtx"
 		| "maskGraphics"
 	>,
 ): Promise<void> {
-	if (context.config.autoCaptionSettings?.enabled)
-		await ensureCaptionFontLoaded(context.config.autoCaptionSettings);
+	context.captionFontOverride = await ensureCaptionRasterFont(
+		context.config,
+		context.mediaSignal,
+		true,
+	);
 	const cursorOverlayEnabled = await prepareExportCursorAssets(context.config);
 
 	// Create canvas for rendering

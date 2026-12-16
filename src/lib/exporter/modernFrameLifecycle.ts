@@ -116,6 +116,7 @@ export function destroyFrameRenderer(context: FrameRenderContext): void {
 	context.captions.captionCtx = null;
 	context.captions.captionMeasureCanvas = null;
 	context.captions.captionMeasureCtx = null;
+	context.captions.sampleCaption = null;
 	context.captions.captionSprite = null;
 	context.captions.captionTextureSource = null;
 	context.captions.captionRenderKey = null;

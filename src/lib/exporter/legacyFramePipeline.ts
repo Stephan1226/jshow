@@ -2,7 +2,7 @@ import { Sprite, Texture } from "pixi.js";
 import { BASE_PREVIEW_WIDTH } from "@/components/video-editor/types";
 import { applyZoomTransform } from "@/components/video-editor/videoPlayback/zoomTransform";
 import { renderAnnotations } from "./annotationRenderer";
-import { renderCaptions } from "./captionRenderer";
+import { prepareDirectCaptions } from "./captionRenderer";
 import type { LegacyFrameRendererContext } from "./legacyFrameRendererContext";
 import { PixiTextureInput, VideoTextureSource } from "./legacyFrameRendererContext";
 
@@ -16,6 +16,8 @@ export async function renderFrame(
 		| "videoEffectsContainer"
 		| "cameraContainer"
 		| "compositeCtx"
+		| "drawCaptions"
+		| "captionFontOverride"
 		| "currentVideoTime"
 		| "webcamMotionBlur"
 		| "updateAnimationState"
@@ -203,13 +205,14 @@ export async function renderFrame(
 		context.config.autoCaptionSettings &&
 		context.compositeCtx
 	) {
-		renderCaptions(
+		context.drawCaptions ??= prepareDirectCaptions(
 			context.compositeCtx,
 			context.config.autoCaptions,
 			context.config.autoCaptionSettings,
 			context.config.width,
 			context.config.height,
-			timestamp / 1000,
+			context.captionFontOverride,
 		);
+		context.drawCaptions(timestamp / 1000);
 	}
 }

@@ -15,6 +15,11 @@ import {
 import type { AutoCaptionSettings } from "@/components/video-editor/types";
 import { drawSquircleOnCanvas, SQUIRCLE_RADIUS_SCALE } from "@/lib/geometry/squircle";
 
+export interface CaptionTextMetrics {
+	baseline: TextMetrics;
+	widths: ReadonlyMap<string, number>;
+}
+
 /** Natural word spacing and one alphabetic baseline, shared by both exporters. */
 export function drawCaptionLine(
 	ctx: CanvasRenderingContext2D,
@@ -25,17 +30,18 @@ export function drawCaptionLine(
 	centerX: number,
 	top: number,
 	hasWordTimings: boolean,
+	measured?: CaptionTextMetrics,
 ) {
 	const preset = getCaptionPreset(settings.style);
 	const font = (size: number) =>
 		`${preset.italic ? "italic " : ""}${preset.fontWeight} ${size}px ${fontFamily}`;
 	ctx.save();
 	ctx.font = font(fontSize);
-	const metrics = ctx.measureText("Hg");
+	const metrics = measured?.baseline ?? ctx.measureText("Hg");
 	const ascent = metrics.fontBoundingBoxAscent ?? fontSize * 0.8;
 	const descent = metrics.fontBoundingBoxDescent ?? fontSize * 0.2;
 	const baseline = top + (fontSize * CAPTION_LINE_HEIGHT - ascent - descent) / 2 + ascent;
-	const spaceWidth = ctx.measureText(" ").width;
+	const spaceWidth = measured?.widths.get(" ") ?? ctx.measureText(" ").width;
 	const textBaseline = getCaptionFontBaseline(fontSize, metrics);
 	const segments = line.words.map((word) => {
 		const text = getCaptionDisplayText(word.text, settings.style);
@@ -43,7 +49,7 @@ export function drawCaptionLine(
 			word,
 			text,
 			visual: getCaptionWordVisualState(hasWordTimings, word.state),
-			width: ctx.measureText(text).width,
+			width: measured?.widths.get(text) ?? ctx.measureText(text).width,
 		};
 	});
 	const width = segments.reduce(
