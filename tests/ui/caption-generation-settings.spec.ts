@@ -224,3 +224,61 @@ test("caption failures update one dismissible toast and expire", async ({ page }
 	await page.clock.fastForward(11_000);
 	await expect(notification).toHaveCount(0);
 });
+
+test("a fresh Korean editor offers Whisper and keeps the selected spoken language across style changes", async ({
+	page,
+}) => {
+	await installDesktopBridge(page, "filmstrip.mp4");
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.getCurrentVideoPath = async () => ({
+			success: true,
+			path: "/recordings/caption-test.mp4",
+		});
+		window.electronAPI.getLocalMediaUrl = async () => ({
+			success: true,
+			url: `${location.origin}/video?path=%2Frecordings%2Fcaption-test.mp4`,
+		});
+		window.electronAPI.getCaptionModelStatus = async () => ({
+			success: true,
+			exists: true,
+			path: "/models/base.bin",
+		});
+		window.electronAPI.generateAutoCaptions = async (options) => {
+			document.documentElement.dataset.generatedLanguage = options.language;
+			document.documentElement.dataset.generatedModel = options.captionModelId;
+			return { success: true, cues: [] };
+		};
+	});
+	await page.route("**/video?path=*", (route) =>
+		route.fulfill({
+			path: path.resolve("tests/ui/fixtures/filmstrip.mp4"),
+			contentType: "video/mp4",
+		}),
+	);
+	await page.goto("/?windowType=editor");
+	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
+	await page.getByRole("radio", { name: "자막", exact: true }).click();
+	const model = page.getByRole("button", { name: /음성 모델/ });
+	const spoken = page.getByRole("button", { name: /음성 언어/ });
+	await expect(model).toContainText("Whisper Base");
+	await expect(spoken).toContainText("자동 감지");
+	await spoken.click();
+	await expect(page.getByRole("option", { name: "한국어", exact: true })).toBeVisible();
+	await page.getByRole("option", { name: "한국어", exact: true }).click();
+	await expect(spoken).toContainText("한국어");
+	await page.getByRole("button", { name: "클래식", exact: true }).click();
+	await expect(spoken).toContainText("한국어");
+	await page.getByRole("button", { name: "자막 생성", exact: true }).click();
+	await expect(page.locator("html")).toHaveAttribute("data-generated-language", "ko");
+	await expect(page.locator("html")).toHaveAttribute("data-generated-model", "whisper-base");
+	await model.click();
+	await page.getByRole("option", { name: "Parakeet v3", exact: true }).click();
+	await expect(spoken).toHaveCount(0);
+	await model.click();
+	await page.getByRole("option", { name: "Whisper Small", exact: true }).click();
+	await expect(spoken).toContainText("한국어");
+	await spoken.click();
+	await page.getByRole("option", { name: "자동 감지", exact: true }).click();
+	await expect(spoken).toContainText("자동 감지");
+});

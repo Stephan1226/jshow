@@ -50,3 +50,71 @@ it("still surfaces missing subtitle output", async () => {
 	await fs.rm(`${output}.srt`);
 	await expect(readWhisperCaptionOutput(output, false)).rejects.toMatchObject({ code: "ENOENT" });
 });
+
+// Preserve the raw bytes across token boundaries. Encoding the entire
+// fixture as a UTF-8 JS string would hide the actual whisper.cpp output.
+function byteSplitJson(text: string, pieces: Buffer[]) {
+	return Buffer.from(
+		JSON.stringify({
+			transcription: [
+				{
+					text: Buffer.from(text).toString("latin1"),
+					offsets: { from: 0, to: 1000 },
+					tokens: pieces.map((piece, i) => ({
+						text: piece.toString("latin1"),
+						offsets: { from: 100 * i, to: 100 * i + 90 },
+					})),
+				},
+			],
+		}),
+		"latin1",
+	);
+}
+it("repairs chained Korean splits and preserves the first and last token times", async () => {
+	const first = Buffer.from(" 지금부터");
+	const second = Buffer.from(" 화면");
+	const bytes = byteSplitJson(" 지금부터 화면 녹화", [
+		Buffer.from("[_BEG_]"),
+		first.subarray(0, 6),
+		first.subarray(6, 8),
+		first.subarray(8),
+		second.subarray(0, 5),
+		second.subarray(5),
+		Buffer.from(" 녹화"),
+		Buffer.from("[_TT_50]"),
+	]);
+	expect(bytes.toString()).toContain("\uFFFD");
+	await fs.writeFile(output + ".json", bytes);
+	const [cue] = await readWhisperCaptionOutput(output, true);
+	expect(cue.text).toBe("지금부터 화면 녹화");
+	expect(cue.words).toEqual([
+		{ text: "지금부터", startMs: 100, endMs: 390 },
+		{ text: "화면", startMs: 400, endMs: 590, leadingSpace: true },
+		{ text: "녹화", startMs: 600, endMs: 690, leadingSpace: true },
+	]);
+});
+it.each(["가", "好", "あ", "é", "🙂"])("restores %s split at every byte", async (text) => {
+	const parts = Array.from(Buffer.from(text), (byte) => Buffer.from([byte]));
+	await fs.writeFile(output + ".json", byteSplitJson(text, parts));
+	const [cue] = await readWhisperCaptionOutput(output, true);
+	expect(cue.text).toBe(text);
+	expect(cue.words).toEqual([{ text, startMs: 0, endMs: 100 * parts.length - 10 }]);
+});
+it.each([
+	[0xeb],
+	[0xed, 0x99, 0x94],
+])("uses intact segment text if a token is truncated or decodes to the wrong word", async (...bytes) => {
+	const piece = Buffer.from(bytes);
+	await fs.writeFile(
+		output + ".json",
+		byteSplitJson("자막", [piece.subarray(0, 1), piece.subarray(1)]),
+	);
+	const [cue] = await readWhisperCaptionOutput(output, true);
+	expect(cue.text).toBe("자막");
+	expect(cue.words).toBeUndefined();
+});
+it("falls back to SRT when both segment text and its token bytes are damaged", async () => {
+	await fs.writeFile(output + ".json", byteSplitJson("�", [Buffer.from([0xec])]));
+	const cues = await readWhisperCaptionOutput(output, true);
+	expect(cues[0].text).toBe("Fallback speech");
+});

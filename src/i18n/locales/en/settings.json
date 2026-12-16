@@ -326,7 +326,9 @@
 			"previous": "Previous page",
 			"next": "Next page",
 			"limit": "The transcript can contain up to 500,000 characters and 100,000 words."
-		}
+		},
+		"spokenLanguage": "Spoken language",
+		"detectLanguage": "Auto-detect"
 	},
 	"crop": {
 		"title": "Crop Video",

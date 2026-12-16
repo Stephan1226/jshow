@@ -308,7 +308,9 @@
 			"previous": "Pagina precedente",
 			"next": "Pagina successiva",
 			"limit": "La trascrizione può contenere fino a 500.000 caratteri e 100.000 parole."
-		}
+		},
+		"spokenLanguage": "Lingua parlata",
+		"detectLanguage": "Rileva automaticamente"
 	},
 	"crop": {
 		"title": "Ritaglia video",

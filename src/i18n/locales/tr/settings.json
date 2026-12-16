@@ -326,7 +326,9 @@
 			"previous": "Önceki sayfa",
 			"next": "Sonraki sayfa",
 			"limit": "Altyazılar toplamda en fazla 500.000 karakter ve 100.000 sözcük içerebilir."
-		}
+		},
+		"spokenLanguage": "Konuşma dili",
+		"detectLanguage": "Otomatik algıla"
 	},
 	"crop": {
 		"title": "Videoyu Kırp",

@@ -7,7 +7,8 @@ import {
 	useState,
 } from "react";
 import { toast } from "@/components/ui/toast";
-import { useScopedT } from "@/contexts/I18nContext";
+import { useI18n, useScopedT } from "@/contexts/I18nContext";
+import { initialCaptionModel, whisperLanguage } from "@/shared/captionLanguages";
 import { type CaptionModelId, getCaptionModel, isCaptionModelId } from "@/shared/captionModels";
 import { resolveAutoCaptionSourcePath } from "../autoCaptionSource";
 import { type CaptionEditTarget, updateCaptionCuesForEditedTarget } from "../captionEditing";
@@ -65,18 +66,20 @@ export function useAutoCaptionController({
 	setWhisperModelDownloadProgress,
 	isGeneratingCaptions,
 	setIsGeneratingCaptions,
+	autoCaptionSettings,
 	setAutoCaptionSettings,
 	setAutoCaptions,
 	syncActiveVideoSource,
 }: UseAutoCaptionControllerParams) {
 	const te = useScopedT("editing");
+	const { locale } = useI18n();
 	const captionGenerationInFlightRef = useRef(false);
 	const activeSourceRef = useRef({ videoSourcePath, videoPath });
 	activeSourceRef.current = { videoSourcePath, videoPath };
 
 	const [captionModelId, setCaptionModelId] = useState<CaptionModelId>(() => {
 		const saved = window.electronAPI.getAppSetting?.("jshow.captions.model");
-		return isCaptionModelId(saved) ? saved : "parakeet-v3";
+		return initialCaptionModel(saved, locale);
 	});
 	const selectedModelRef = useRef(captionModelId);
 	selectedModelRef.current = captionModelId;
@@ -326,7 +329,10 @@ export function useAutoCaptionController({
 							whisperModelPath: managedModelPath,
 							whisperExecutablePath: whisperExecutablePath ?? undefined,
 						}),
-				language: "auto",
+				language:
+					getCaptionModel(captionModelId).engine === "whisper"
+						? whisperLanguage(autoCaptionSettings.language)
+						: "auto",
 			});
 			if (resolveAutoCaptionSourcePath(activeSourceRef.current) !== sourcePath) {
 				toast.info(
@@ -367,6 +373,7 @@ export function useAutoCaptionController({
 	}, [
 		te,
 		downloadSelectedModel,
+		autoCaptionSettings.language,
 		captionModelId,
 		whisperExecutablePath,
 		isGeneratingCaptions,

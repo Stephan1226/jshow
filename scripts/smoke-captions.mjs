@@ -77,6 +77,13 @@ try {
 		await expect(dialog).toBeVisible();
 		return dialog;
 	};
+	await page.getByRole("radio", { name: "Captions", exact: true }).click();
+	await page.getByRole("button", { name: /Speech model/ }).click();
+	await page.getByRole("option", { name: "Whisper Base", exact: true }).click();
+	const language = page.getByRole("button", { name: /Spoken language/ });
+	await language.click();
+	await page.getByRole("option", { name: "Korean", exact: true }).click();
+	await expect(language).toContainText("Korean");
 	const editor = await tools();
 	await editor.locator("input[type=file]").setInputFiles(srt);
 	await expect(editor.getByText("2 captions")).toBeVisible();
@@ -99,6 +106,7 @@ try {
 	await expect.poll(async () => (await saved()).autoCaptions?.length, { timeout: 15000 }).toBe(2);
 	const data = await saved();
 	assert.equal(data.autoCaptionSettings.enabled, true);
+	assert.equal(data.autoCaptionSettings.language, "ko");
 	assert.deepEqual(
 		data.autoCaptions.map(({ text, startMs, endMs }) => [text, startMs, endMs]),
 		[
@@ -145,6 +153,7 @@ try {
 	await expect(editor.locator("textarea").first()).toHaveValue("안녕하세요 just showing");
 	await expect(editor.getByText("00:00:02.150")).toBeVisible();
 	await button("Cancel").click();
+	await expect(language).toContainText("Korean");
 	// Redirect only the save destination. The renderer, encoders, serializer,
 	// IPC and file writes all run in the production build.
 	const saveTo = async (fileName) => {

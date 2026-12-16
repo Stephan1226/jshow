@@ -29,6 +29,7 @@ vi.mock("react", () => ({
 vi.mock("@/contexts/I18nContext", async () => {
 	const { translateForLocale } = await import("@/i18n/messages");
 	return {
+		useI18n: () => ({ locale: "en" }),
 		useScopedT:
 			(namespace: string) =>
 			(key: string, fallback?: string, vars?: Record<string, string | number>) =>
@@ -232,7 +233,7 @@ it("persists a multilingual model selection and routes generation to Whisper", a
 			captionModelId: "whisper-base",
 			engine: "whisper",
 			whisperModelPath: "/installed/ggml-base.bin",
-			language: "auto",
+			language: "en",
 		}),
 	);
 	expect(test.generateAutoCaptions.mock.calls[0][0]).not.toHaveProperty("parakeetModelPath");

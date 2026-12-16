@@ -326,7 +326,9 @@
 			"previous": "Trang trước",
 			"next": "Trang sau",
 			"limit": "Toàn bộ phụ đề có thể chứa tối đa 500.000 ký tự và 100.000 từ."
-		}
+		},
+		"spokenLanguage": "Ngôn ngữ nói",
+		"detectLanguage": "Tự phát hiện"
 	},
 	"crop": {
 		"title": "Cắt video",

@@ -308,7 +308,9 @@
 			"previous": "Vorherige Seite",
 			"next": "Nächste Seite",
 			"limit": "Das Transkript darf bis zu 500.000 Zeichen und 100.000 Wörter enthalten."
-		}
+		},
+		"spokenLanguage": "Audiosprache",
+		"detectLanguage": "Automatisch"
 	},
 	"crop": {
 		"title": "Video zuschneiden",
