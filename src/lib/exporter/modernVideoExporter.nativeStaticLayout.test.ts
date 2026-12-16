@@ -1270,3 +1270,24 @@ it("yields during camera planning and cleans up cancellation before Metal IPC", 
 		cleanup.mockRestore();
 	}
 });
+
+it("honors cancellation from the stage callback before sending native start", async () => {
+	const exporter = createExporter({
+		onStage: (stage: string) => {
+			if (stage === "run-native-compositor") exporter.cancel();
+		},
+	});
+	window.electronAPI.rustMetalAvailable = true;
+	vi.mocked(window.electronAPI.nativeStaticLayoutExportCancel).mockResolvedValue({
+		success: true,
+	});
+	const { operations } = exporterInternals(exporter);
+	const result = await operations.tryExportNativeStaticLayout(
+		videoInfo,
+		{ audioMode: "none" },
+		60,
+		1800,
+	);
+	expect(result).toMatchObject({ success: false, error: "Export cancelled" });
+	expect(window.electronAPI.nativeStaticLayoutExport).not.toHaveBeenCalled();
+});

@@ -86,15 +86,13 @@ async function compare(a, b, control = false) {
 	const lowest = Math.min(...perFrame);
 	console.log({ score, lowest, worstFrame: perFrame.indexOf(lowest) });
 	if (control) {
-		// A working pan must not conceal a missing zoom shutter, or vice versa.
-		for (const [mode, begin, end] of [
-			["zoom", 49, 60],
-			["pan", 100, 150],
-		]) {
-			const minimum = Math.min(...perFrame.slice(begin, end));
-			console.log(mode, "control minimum", minimum);
-			assert(minimum < 0.95, "Missing " + mode + " blur, control SSIM " + minimum);
-		}
+		const window = control === "pan" ? perFrame.slice(90, 150) : perFrame.slice(49, 60);
+		const minimum = Math.min(...window);
+		console.log(control, "control minimum", minimum);
+		assert(
+			minimum < 0.95,
+			"Disabling " + control + " blur made no visible difference, SSIM " + minimum,
+		);
 		return score;
 	}
 	assert(lowest > 0.96, "Unexpected individual frame divergence, SSIM " + lowest);
@@ -247,11 +245,39 @@ try {
 	// A similar overall score on a mostly still clip can hide missing blur.
 	// Require visible motion on these frames and exclude the control from timing.
 	if (motion) {
-		const sharp = JSON.parse(await readFile(project, "utf8"));
-		sharp.editor.zoomMotionBlur = 0;
-		await writeFile(project, JSON.stringify(sharp));
-		const control = await run("metal", runs, "motion off");
-		await compare(path.join(dir, "metal-0.mp4"), control, true);
+		// A centered manual zoom has no lateral movement. A long follow
+		// shot has constant scale from seconds 3–5 and a moving target.
+		// Compare each against an independent sharp version of the same shot.
+		const controlProject = JSON.parse(await readFile(project, "utf8"));
+		controlProject.editor.showCursor = false;
+		const region = controlProject.editor.zoomRegions[0];
+		for (const mode of ["radial", "pan"]) {
+			region.mode = mode === "pan" ? "auto" : "manual";
+			if (mode === "pan") {
+				region.startMs = 0;
+				region.endMs = 8000;
+				await writeFile(
+					source + ".cursor.json",
+					JSON.stringify({
+						version: 1,
+						samples: Array.from({ length: 401 }, (_, i) => ({
+							timeMs: i * 20,
+							cx: 0.5 + 0.39 * Math.sin(i / 17),
+							cy: 0.5 + 0.39 * Math.cos(i / 20),
+							cursorType: "arrow",
+							interactionType: "move",
+						})),
+					}),
+				);
+			}
+			const files = [];
+			for (const amount of [0.35, 0]) {
+				controlProject.editor.zoomMotionBlur = amount;
+				await writeFile(project, JSON.stringify(controlProject));
+				files.push(await run("metal", runs + files.length, mode + " " + amount));
+			}
+			await compare(files[0], files[1], mode);
+		}
 
 		// During a connected zoom the inferred center moves offscreen. A
 		// black strip over white used to pass even the per-frame SSIM check.
@@ -293,7 +319,7 @@ try {
 			}),
 		);
 		for (const mode of ["stream", "metal"]) {
-			const file = await run(mode, runs + 1, "connected zoom " + mode);
+			const file = await run(mode, runs + 2, "connected zoom " + mode);
 			const border = convert(
 				"-i",
 				file,
@@ -343,7 +369,7 @@ try {
 		);
 		const edges = [];
 		for (const mode of ["stream", "metal"]) {
-			const file = await run(mode, runs + 2, "unequal padding " + mode);
+			const file = await run(mode, runs + 3, "unequal padding " + mode);
 			const row = convert(
 				"-i",
 				file,

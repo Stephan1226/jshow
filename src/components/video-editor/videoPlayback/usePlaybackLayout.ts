@@ -8,6 +8,7 @@ import { updateOverlayIndicator } from "./overlayUtils";
 import type { PlaybackProps } from "./playbackProps";
 import type { usePlaybackState } from "./usePlaybackState";
 import type { usePlaybackWebcamLayout } from "./usePlaybackWebcamLayout";
+import { alignCameraFilterArea, resizeCameraShutter } from "./zoomTransform";
 export type usePlaybackLayoutInput = Pick<
 	ReturnType<typeof usePlaybackState> &
 		ReturnType<typeof usePlaybackWebcamLayout> &
@@ -149,9 +150,18 @@ export function usePlaybackLayout(input: usePlaybackLayoutInput) {
 		motionBlurFilter.resolution = filterResolution;
 		zoomBlurFilter.resolution = filterResolution;
 		cursorOverlayRef.current?.setFilterResolution(filterResolution);
-		videoEffectsContainer.filterArea = new Rectangle(0, 0, stageWidth, stageHeight);
+		const area = new Rectangle(0, 0, stageWidth, stageHeight);
+		const camera = cameraContainerRef.current;
+		if (camera)
+			alignCameraFilterArea(
+				area,
+				{ width: stageWidth, height: stageHeight },
+				{ scale: camera.scale.x, x: camera.x, y: camera.y },
+			);
+		videoEffectsContainer.filterArea = area;
 	}, [
 		appRef,
+		cameraContainerRef,
 		videoEffectsContainerRef,
 		zoomBlurFilterRef,
 		motionBlurFilterRef,
@@ -223,6 +233,12 @@ export function usePlaybackLayout(input: usePlaybackLayoutInput) {
 				animationStateRef.current.y = y;
 				motionBlurStateRef.current.prevCamX *= widthRatio;
 				motionBlurStateRef.current.prevCamY *= heightRatio;
+				resizeCameraShutter(
+					zoomBlurFilterRef.current,
+					motionBlurFilterRef.current,
+					widthRatio,
+					heightRatio,
+				);
 				const frame = annotationFrameStore.getSnapshot();
 				annotationFrameStore.publish({
 					timeMs: frame.timeMs,
@@ -306,6 +322,8 @@ export function usePlaybackLayout(input: usePlaybackLayoutInput) {
 		animationStateRef,
 		annotationFrameStore,
 		motionBlurStateRef,
+		zoomBlurFilterRef,
+		motionBlurFilterRef,
 	]);
 
 	useLayoutEffect(() => {

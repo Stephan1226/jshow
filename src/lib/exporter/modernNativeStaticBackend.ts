@@ -373,6 +373,7 @@ export async function exportNativeStaticLayout(
 		editedAudioTemp = audioOptions.editedAudioPath;
 		session.throwIfCancelled();
 		session.config.onStage?.("run-native-compositor");
+		session.throwIfCancelled();
 		const result = await window.electronAPI.nativeStaticLayoutExport({
 			sessionId,
 			inputPath: sourcePath,

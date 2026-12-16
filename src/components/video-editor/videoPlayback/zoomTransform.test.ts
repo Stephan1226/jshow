@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+	alignCameraFilterArea,
 	applyZoomTransform,
 	computeDirectionalMotionBlur,
 	computeZoomTransform,
 	createMotionBlurState,
+	resizeCameraShutter,
 } from "./zoomTransform";
 
 function createStubContainer() {
@@ -307,4 +309,20 @@ describe("scene shutter timing matches webcam discontinuities", () => {
 		expect(motionBlurFilter.velocity).toEqual({ x: 0, y: 0 });
 		expect(zoomBlurFilter.strength).toBe(0);
 	});
+});
+
+it("keeps the viewport aligned when a paused unequal-margin camera is resized", () => {
+	const stage = { width: 1280, height: 720 };
+	const pose = { x: 22.5, y: -84, scale: 1.8 };
+	const area = { x: 0, y: 0, ...stage };
+	alignCameraFilterArea(area as never, stage, pose);
+	expect(pose.x + area.x * pose.scale).toBeCloseTo(0);
+	expect(pose.y + area.y * pose.scale).toBeCloseTo(0);
+	expect(area.width * pose.scale).toBeCloseTo(stage.width);
+	expect(area.height * pose.scale).toBeCloseTo(stage.height);
+	const zoom = { center: { x: 440, y: 360 } };
+	const pan = { velocity: { x: -32, y: 0 }, offset: -1 };
+	resizeCameraShutter(zoom as never, pan as never, 0.5, 0.5);
+	expect(zoom.center).toEqual({ x: 220, y: 180 });
+	expect(pan).toEqual({ velocity: { x: -16, y: 0 }, offset: -0.5 });
 });
