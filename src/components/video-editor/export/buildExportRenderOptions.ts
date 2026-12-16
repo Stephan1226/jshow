@@ -61,7 +61,10 @@ export function buildExportRenderOptions({
 			appearance.resolvedWebcamVideoUrl ??
 			(appearance.webcam.sourcePath ? toFileUrl(appearance.webcam.sourcePath) : null),
 		annotationRegions: timeline.annotationRegions,
-		autoCaptions: burnCaptions ? timeline.autoCaptions : [],
+		autoCaptions:
+			burnCaptions && timeline.autoCaptionSettings?.enabled !== false
+				? timeline.autoCaptions
+				: [],
 		autoCaptionSettings: burnCaptions
 			? timeline.autoCaptionSettings
 			: { ...timeline.autoCaptionSettings, enabled: false },

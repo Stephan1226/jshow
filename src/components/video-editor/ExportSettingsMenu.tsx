@@ -1,5 +1,5 @@
 import { Card, Description, Input, Label } from "@heroui/react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DownloadSimple as Download, FilmSlate as Film, Image } from "@/components/ui/icons";
 import { Switch } from "@/components/ui/switch";
@@ -102,6 +102,7 @@ export function ExportSettingsMenu({
 	linkMode = false,
 }: ExportSettingsMenuProps) {
 	const tSettings = useScopedT("settings");
+	const noteId = useId();
 	const [saving, setSaving] = useState(false);
 	const hasCaptions = showCaptionSidecarOption && !linkMode;
 	const saveFile = async (format: "srt" | "vtt") => {
@@ -377,6 +378,7 @@ export function ExportSettingsMenu({
 						{exportFormat === "mp4" && (
 							<>
 								<Switch
+									aria-describedby={!hideAction ? noteId : undefined}
 									checked={burnCaptions}
 									onCheckedChange={onBurnCaptionsChange}
 								>
@@ -428,6 +430,7 @@ export function ExportSettingsMenu({
 						(exportFormat === "gif" || burnCaptions ? (
 							<p
 								role="note"
+								id={noteId}
 								data-caption-burn-warning
 								className="rounded-lg border border-amber-500/25 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-200"
 							>
@@ -436,6 +439,7 @@ export function ExportSettingsMenu({
 						) : (
 							<p
 								role="note"
+								id={noteId}
 								className="rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-foreground"
 							>
 								{tSettings("export.captionSidecar.clean")}
@@ -445,6 +449,7 @@ export function ExportSettingsMenu({
 					<Button
 						size="lg"
 						disabled={invalidCustom || saving}
+						aria-describedby={hasCaptions ? noteId : undefined}
 						onClick={onExport}
 						className="w-full"
 					>

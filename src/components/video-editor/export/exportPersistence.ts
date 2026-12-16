@@ -3,6 +3,7 @@ export interface PendingExportSave {
 	arrayBuffer?: ArrayBuffer;
 	tempFilePath?: string;
 	captionSidecar?: {
+		required?: boolean;
 		format: "srt" | "vtt" | "both";
 		cues: Array<{
 			startMs: number;

@@ -77,7 +77,7 @@ export class FrameCaptions {
 		const cues = this.context.config.autoCaptions;
 		const measureCtx = this.captionMeasureCtx;
 
-		if (!settings || !cues?.length || !measureCtx) {
+		if (!settings?.enabled || !cues?.length || !measureCtx) {
 			return null;
 		}
 

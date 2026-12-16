@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { getExportFileName } from "../../../src/components/video-editor/export/exportFileName";
 
 export type CaptionSidecarCue = {
 	startMs: number;
@@ -8,6 +9,7 @@ export type CaptionSidecarCue = {
 };
 
 export type CaptionSidecarPayload = {
+	required?: boolean;
 	format: "srt" | "vtt" | "both";
 	cues: CaptionSidecarCue[];
 };
@@ -75,6 +77,7 @@ export function parseCaptionSidecarPayload(payload: unknown): CaptionSidecarPayl
 
 	const candidate = payload as {
 		format?: unknown;
+		required?: unknown;
 		cues?: unknown;
 	};
 
@@ -91,50 +94,90 @@ export function parseCaptionSidecarPayload(payload: unknown): CaptionSidecarPayl
 		return null;
 	}
 
-	return { format, cues };
+	return { format, cues, ...(candidate.required === true ? { required: true } : {}) };
 }
 
 export function subtitleFileName(title: unknown, format: "srt" | "vtt") {
-	const stem =
-		typeof title === "string"
-			? title
-					.replace(/[\\/:*?"<>|]/g, "_")
-					.split("")
-					.map((c) => (c.charCodeAt(0) < 32 ? "_" : c))
-					.join("")
-					.trim()
-					.replace(/[. ]+$/, "")
-					.slice(0, 60)
-			: "";
-	return (stem || "jshow") + "." + format;
+	const stem = typeof title === "string" ? Array.from(title.trim()).slice(0, 60).join("") : "";
+	return getExportFileName(stem || "jshow", format);
 }
 
 function textForSubtitle(cue: CaptionSidecarCue, webVtt: boolean) {
-	// An empty line terminates a cue. Escape literal markup so subtitle players
-	// display the edited text, including ampersands and arrow examples.
-	const lines = cue.text
+	const text = cue.text
 		.replace(/\r\n?/g, "\n")
 		.trim()
 		.replace(/\n(?:[ \t]*\n)+/g, "\n");
-	const text = lines.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-	return webVtt ? text.replace(/>/g, "&gt;") : text;
+	if (webVtt) {
+		return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+	}
+	// SubRip readers such as FFmpeg display HTML entities literally. Protect
+	// only markup, entity-like examples and timing lines with a word joiner.
+	return text
+		.replace(/<(?=\/?[a-z\d][^<>\n]*>)/gi, "<\u2060")
+		.replace(/&(?=(?:amp|lt|gt|quot|apos|nbsp|lrm|rlm|#\d+|#x[\da-fA-F]+);)/g, "&\u2060")
+		.replace(/^(\s*\d+:\d+:\d+[.,]\d+\s*)-->(?=\s*\d)/gm, "$1--\u2060>");
+}
+
+function serializeCues(cues: CaptionSidecarCue[], webVtt: boolean) {
+	const stamp = webVtt ? toVttTimestamp : toSrtTimestamp;
+	let previousEnd = 0;
+	return cues
+		.map((cue, index) => {
+			// Speed changes can map consecutive cues to the same millisecond.
+			const start = Math.max(previousEnd, Math.round(cue.startMs));
+			const end = Math.max(start + 1, Math.round(cue.endMs));
+			previousEnd = end;
+			const number = webVtt ? "" : String(index + 1) + "\n";
+			return (
+				number + stamp(start) + " --> " + stamp(end) + "\n" + textForSubtitle(cue, webVtt)
+			);
+		})
+		.join("\n\n");
 }
 
 export function serializeSrt(cues: CaptionSidecarCue[]): string {
-	return cues
-		.map((cue, index) => {
-			return `${index + 1}\n${toSrtTimestamp(cue.startMs)} --> ${toSrtTimestamp(Math.max(cue.endMs, Math.round(cue.startMs) + 1))}\n${textForSubtitle(cue, false)}`;
-		})
-		.join("\n\n");
+	return serializeCues(cues, false);
 }
 
 export function serializeVtt(cues: CaptionSidecarCue[]): string {
-	const body = cues
-		.map((cue) => {
-			return `${toVttTimestamp(cue.startMs)} --> ${toVttTimestamp(Math.max(cue.endMs, Math.round(cue.startMs) + 1))}\n${textForSubtitle(cue, true)}`;
-		})
-		.join("\n\n");
-	return `WEBVTT\n\n${body}`;
+	return "WEBVTT\n\n" + serializeCues(cues, true);
+}
+
+// A clean video has no captions of its own. Save required files exclusively
+// before consuming the encoded temp so Save Again can retry the whole bundle.
+export async function saveVideoWithRequiredCaptions(
+	videoPath: string,
+	payload: CaptionSidecarPayload | null,
+	saveVideo: (destination: string) => Promise<void>,
+) {
+	if (!payload?.required) return saveVideo(videoPath);
+	const { dir, name } = path.parse(videoPath);
+	const created: { file: string; dev: number; ino: number }[] = [];
+	try {
+		for (const extension of getCaptionSidecarExtensions(payload)) {
+			const file = path.join(dir, name + "." + extension);
+			const handle = await fs.open(file, "wx");
+			try {
+				const { dev, ino } = await handle.stat();
+				created.push({ file, dev, ino });
+				await handle.writeFile(
+					extension === "srt" ? serializeSrt(payload.cues) : serializeVtt(payload.cues),
+					"utf8",
+				);
+			} finally {
+				await handle.close();
+			}
+		}
+		await saveVideo(videoPath);
+	} catch (error) {
+		await Promise.allSettled(
+			created.map(async ({ file, dev, ino }) => {
+				const current = await fs.lstat(file);
+				if (current.dev === dev && current.ino === ino) await fs.unlink(file);
+			}),
+		);
+		throw error;
+	}
 }
 
 export async function writeCaptionSidecars(

@@ -9,6 +9,7 @@ import type {
 	GifFrameRate,
 	GifSizePreset,
 } from "@/lib/exporter";
+import { visibleCaptionSpans } from "../captionCoverage";
 import { projectCaptionCues } from "../captionTimeline";
 import { type EditorPreferences, saveEditorPreferences } from "../editorPreferences";
 import { DEFAULT_MP4_EXPORT_FRAME_RATE } from "../exportPreferences";
@@ -81,7 +82,7 @@ export function useExportSettings(
 
 	const captionSidecarCues = useMemo(
 		() =>
-			projectCaptionCues(autoCaptions, clips)
+			projectCaptionCues(visibleCaptionSpans(autoCaptions), clips)
 				.filter(
 					(cue) =>
 						Number.isFinite(cue.startMs) &&

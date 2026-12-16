@@ -1,3 +1,4 @@
+import { CAPTION_BLOCK_GAP_BREAK_MS, captionCoverageEnd } from "./captionCoverage";
 import type { CaptionEditTarget } from "./captionEditing";
 import { getCaptionDisplayText, getCaptionPreset } from "./captionPresets";
 import type {
@@ -68,7 +69,6 @@ const CAPTION_POP_MS = 90;
 // Keep the exit symmetric with the entrance so captions fade out with the
 // same opacity/translateY/scale curve and duration they faded in with.
 const CAPTION_EXIT_MS = CAPTION_ENTER_MS;
-const CAPTION_BLOCK_GAP_BREAK_MS = 500;
 
 function clamp(value: number, min: number, max: number) {
 	return Math.min(max, Math.max(min, value));
@@ -135,14 +135,7 @@ function isWithinCaptionCoverage(sorted: CaptionCue[], timeMs: number) {
 		if (timeMs < cue.startMs) {
 			return false;
 		}
-		const next = sorted[index + 1];
-		const bridgesGap =
-			next !== undefined &&
-			!cue.exactTiming &&
-			!next.exactTiming &&
-			next.startMs - cue.endMs < CAPTION_BLOCK_GAP_BREAK_MS;
-		const effectiveEndMs = bridgesGap ? Math.max(cue.endMs, next.startMs) : cue.endMs;
-		if (timeMs < effectiveEndMs) {
+		if (timeMs < captionCoverageEnd(cue, sorted[index + 1])) {
 			return true;
 		}
 	}

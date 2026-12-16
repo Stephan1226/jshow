@@ -659,6 +659,7 @@ interface Window {
 			fileName: string;
 			outputPath?: string | null;
 			captionSidecar?: {
+				required?: boolean;
 				format: "srt" | "vtt" | "both";
 				cues: Array<{
 					startMs: number;
@@ -776,6 +777,7 @@ interface Window {
 			videoData: ArrayBuffer,
 			fileName: string,
 			captionSidecar?: {
+				required?: boolean;
 				format: "srt" | "vtt" | "both";
 				cues: Array<{
 					startMs: number;
@@ -795,6 +797,7 @@ interface Window {
 			videoData: ArrayBuffer,
 			outputPath: string,
 			captionSidecar?: {
+				required?: boolean;
 				format: "srt" | "vtt" | "both";
 				cues: Array<{
 					startMs: number;

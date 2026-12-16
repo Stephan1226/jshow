@@ -256,9 +256,12 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 
 	if (result.success && (result.blob || result.tempFilePath)) {
 		const fileName = getExportFileName(input.projectName, "mp4");
-		const sidecarForThisExport = settings.includeCaptionSidecar
-			? captionSidecarPayload
-			: undefined;
+		const sidecarForThisExport =
+			settings.includeCaptionSidecar && captionSidecarPayload
+				? settings.burnCaptions === false
+					? { ...captionSidecarPayload, required: true }
+					: captionSidecarPayload
+				: undefined;
 		diagnostics.record("saving");
 		diagnostics.stage(result.tempFilePath ? "finalize-output-file" : "write-output-file");
 		markExportAsSaving();

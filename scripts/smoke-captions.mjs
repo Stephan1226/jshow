@@ -166,10 +166,35 @@ try {
 		if (!(await button("Export Video").isVisible())) await button("Export").click();
 		await expect(button("Export Video")).toBeVisible();
 	};
-	const exportClip = async (name) => {
+	const exportClip = async (name, retry = false) => {
 		const file = await saveTo(name + ".mp4");
+		if (retry) {
+			await app.evaluate((_electron, video) => {
+				const fs = process.getBuiltinModule("node:fs/promises");
+				const open = fs.open;
+				fs.open = async (file, ...args) => {
+					if (file === video.replace(/\.mp4$/, ".vtt")) {
+						fs.open = open;
+						throw Object.assign(new Error("Out of space in scratch profile"), {
+							code: "ENOSPC",
+						});
+					}
+					return open(file, ...args);
+				};
+			}, file);
+		}
 		await button("Export Video").click();
 		const activity = page.getByRole("region", { name: "Export", exact: true });
+		if (retry) {
+			const again = activity.getByRole("button", { name: "Save Again", exact: true });
+			await expect(again).toBeVisible({ timeout: 90000 });
+			for (const ext of ["mp4", "srt", "vtt"]) {
+				await assert.rejects(readFile(path.join(profile, name + "." + ext)), {
+					code: "ENOENT",
+				});
+			}
+			await again.click();
+		}
 		await expect(activity.getByText("Export complete", { exact: true })).toBeVisible({
 			timeout: 90000,
 		});
@@ -203,7 +228,7 @@ try {
 	await expect(
 		page.getByRole("switch", { name: "Export captions file", exact: true }),
 	).toBeChecked();
-	const clean = await exportClip("clean");
+	const clean = await exportClip("clean", true);
 	await checkFile(path.join(profile, "clean.srt"), "00:00:02,150 --> 00:00:04,350");
 	await checkFile(path.join(profile, "clean.vtt"), "00:00:02.150 --> 00:00:04.350");
 	// Compare decoded pixels both inside and after a cue. Lossy H.264 may
@@ -230,8 +255,20 @@ try {
 			],
 			{ maxBuffer: 1024 * 1024 },
 		);
-	const changedPixels = (time) => {
-		const a = frame(burned, time),
+	await showExport();
+	await burn.press("Space");
+	await expect(burn).toBeChecked();
+	await page.keyboard.press("Escape");
+	await expect(button("Export Video")).toHaveCount(0);
+	await page.getByRole("radio", { name: "Captions", exact: true }).click();
+	const visibility = page.getByRole("switch", { name: "Show", exact: true });
+	await visibility.press("Space");
+	await expect(visibility).not.toBeChecked();
+	await showExport();
+	await expect(warning).toHaveCount(0);
+	const hidden = await exportClip("hidden");
+	const changedPixels = (time, compared = burned) => {
+		const a = frame(compared, time),
 			b = frame(clean, time);
 		assert.equal(a.length, 640 * 360 * 3);
 		assert.equal(a.length, b.length);
@@ -248,13 +285,15 @@ try {
 	};
 	const active = changedPixels(1.5),
 		inactive = changedPixels(5.2);
-	console.log("Changed pixels at 640×360", { active, inactive });
+	const hiddenDiff = changedPixels(1.5, hidden);
+	console.log("Changed pixels at 640×360", { active, inactive, hiddenDiff });
+	assert(hiddenDiff < active / 5, "Hidden captions must not be rendered");
 	assert(
 		active > 200 && active > inactive * 3,
 		"Burned and clean MP4s must differ during the cue",
 	);
 	console.log(
-		"PASS · Standalone SRT/VTT, burned and clean MP4, synchronized sidecars and decoded pixel contrast",
+		"PASS · SRT/VTT, burned, hidden and clean MP4, failed sidecar rollback, Save Again and decoded pixels",
 	);
 
 	assert.deepEqual(errors, []);

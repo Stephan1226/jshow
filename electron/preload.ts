@@ -532,6 +532,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		fileName: string;
 		outputPath?: string | null;
 		captionSidecar?: {
+			required?: boolean;
 			format: "srt" | "vtt" | "both";
 			cues: Array<{
 				startMs: number;
@@ -818,6 +819,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		videoData: ArrayBuffer,
 		fileName: string,
 		captionSidecar?: {
+			required?: boolean;
 			format: "srt" | "vtt" | "both";
 			cues: Array<{
 				startMs: number;
@@ -832,6 +834,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		videoData: ArrayBuffer,
 		outputPath: string,
 		captionSidecar?: {
+			required?: boolean;
 			format: "srt" | "vtt" | "both";
 			cues: Array<{
 				startMs: number;

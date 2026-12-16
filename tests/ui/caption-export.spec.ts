@@ -18,13 +18,11 @@ async function setup(page: Page) {
 async function importCue(page: Page) {
 	await page.getByRole("button", { name: "Edit & import captions" }).click();
 	const dialog = page.getByRole("dialog", { name: "Edit & import captions" });
-	await dialog
-		.locator("input[type=file]")
-		.setInputFiles({
-			name: "한글.srt",
-			mimeType: "application/x-subrip",
-			buffer: Buffer.from("1\n00:00:00,250 --> 00:00:02,000\n질문 & 답변"),
-		});
+	await dialog.locator("input[type=file]").setInputFiles({
+		name: "한글.srt",
+		mimeType: "application/x-subrip",
+		buffer: Buffer.from("1\n00:00:00,250 --> 00:00:02,000\n질문 & 답변"),
+	});
 	await dialog.getByRole("button", { name: "Apply", exact: true }).click();
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(1);
 }
@@ -39,6 +37,9 @@ test("MP4 burn warning stays visible, clean MP4 forces sidecars and GIF warns ag
 	await openExport(page);
 	const warning = page.locator("[data-caption-burn-warning]");
 	await expect(warning).toContainText("Other apps won’t be able to edit or turn them off.");
+	await expect(
+		page.getByRole("button", { name: "Export Video", exact: true }),
+	).toHaveAccessibleDescription(/Other apps won’t be able to edit or turn them off/);
 	await expect(warning).toBeInViewport({ ratio: 1 });
 	const burn = page.getByRole("switch", { name: "Burn captions into video", exact: true });
 	const files = page.getByRole("switch", { name: "Export captions file", exact: true });
@@ -52,6 +53,9 @@ test("MP4 burn warning stays visible, clean MP4 forces sidecars and GIF warns ag
 	});
 	await page.getByRole("row", { name: "GIF", exact: true }).click();
 	await expect(burn).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: "Export GIF", exact: true }),
+	).toHaveAccessibleDescription(/Other apps won’t be able to edit or turn them off/);
 	await expect(warning).toBeInViewport({ ratio: 1 });
 	await page.getByRole("row", { name: "MP4", exact: true }).click();
 	await expect(warning).toHaveCount(0);

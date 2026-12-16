@@ -80,6 +80,7 @@ function plainText(lines: string[], vtt: boolean) {
 					: match;
 			},
 		)
+		.replace(/([<&]|--)\u2060/g, "$1")
 		.trim();
 }
 
