@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { promisify } from "node:util";
 import { app } from "electron";
+import { cancellableLookup, runMediaTool } from "../mediaToolProcess";
 import { parseAvailableFfmpegEncoders } from "../nativeVideoArgs/encoding";
 import { recordAppProcessDiagnostic } from "../register/exportDiagnostics";
 import {
@@ -76,15 +77,30 @@ export function loadFfprobeStatic(): string | null {
 	return null;
 }
 
+// A caller that owns a signal must also own newly started probes. Never
+// put a cancellable promise in the shared cache, or one closing editor
+// could interrupt a different export.
+async function runProbe(command: string, args: string[], signal?: AbortSignal) {
+	if (!signal) return execFileAsync(command, args, BINARY_PROBE_OPTIONS);
+	return runMediaTool(command, args, {
+		timeout: BINARY_PROBE_OPTIONS.timeout,
+		signal,
+		maxBuffer: 1024 * 1024,
+		captureOutput: true,
+	});
+}
+
 async function readCommandOutput(
 	command: string,
 	args: string[],
 	onFailure?: (error: unknown) => void,
+	signal?: AbortSignal,
 ): Promise<string | null> {
 	try {
-		const { stdout } = await execFileAsync(command, args, BINARY_PROBE_OPTIONS);
-		return stdout;
+		const { stdout } = await runProbe(command, args, signal);
+		return stdout ?? null;
 	} catch (error) {
+		signal?.throwIfAborted();
 		onFailure?.(error);
 		return null;
 	}
@@ -96,13 +112,22 @@ function binaryPathKey(binaryPath: string) {
 		: path.normalize(binaryPath);
 }
 
-async function findSystemBinaries(tool: MediaTool, excludedPath?: string): Promise<string[]> {
+async function findSystemBinaries(
+	tool: MediaTool,
+	excludedPath?: string,
+	signal?: AbortSignal,
+): Promise<string[]> {
 	const locator = process.platform === "win32" ? "where" : "which";
-	const output = await readCommandOutput(locator, [tool], (error) => {
-		const failure = mediaToolProcessFailure(error);
-		if (failure.syscall === "spawn")
-			recordMediaToolFailure(tool, "system-lookup", "system", failure);
-	});
+	const output = await readCommandOutput(
+		locator,
+		[tool],
+		(error) => {
+			const failure = mediaToolProcessFailure(error);
+			if (failure.syscall === "spawn")
+				recordMediaToolFailure(tool, "system-lookup", "system", failure);
+		},
+		signal,
+	);
 	const candidates = (output ?? "")
 		.split(/\r?\n/)
 		.map((line) => line.trim())
@@ -138,17 +163,19 @@ function probeBinary(
 	tool: MediaTool,
 	binaryPath: string,
 	source: MediaToolSource,
+	signal?: AbortSignal,
 ): Promise<string | null> {
 	const key = binaryPathKey(binaryPath);
 	const cached = binaryProblems.get(key);
-	if (cached) return cached;
+	if (cached) return signal ? cancellableLookup(signal, () => cached) : cached;
 
 	// Node's promisified execFile can still throw synchronously at spawn().
 	const probe = Promise.resolve()
-		.then(() => execFileAsync(binaryPath, ["-version"], BINARY_PROBE_OPTIONS))
+		.then(() => runProbe(binaryPath, ["-version"], signal))
 		.then(
 			() => null,
 			(error: unknown) => {
+				signal?.throwIfAborted();
 				const failure = mediaToolProcessFailure(error);
 				recordMediaToolFailure(tool, "version-probe", source, failure, binaryPath);
 				const problem = failure.killed
@@ -163,13 +190,13 @@ function probeBinary(
 				return problem;
 			},
 		);
-	binaryProblems.set(key, probe);
+	if (!signal) binaryProblems.set(key, probe);
 	return probe;
 }
 
-async function probeSystemBinaries(tool: MediaTool, candidates: string[]) {
+async function probeSystemBinaries(tool: MediaTool, candidates: string[], signal?: AbortSignal) {
 	for (const candidate of candidates) {
-		if ((await probeBinary(tool, candidate, "system")) === null) return candidate;
+		if ((await probeBinary(tool, candidate, "system", signal)) === null) return candidate;
 	}
 	return null;
 }
@@ -179,6 +206,7 @@ async function resolveBinaryPath(
 	bundledPaths: (string | null)[],
 	resolveSystem: () => Promise<string | null>,
 	excludedPath?: string,
+	signal?: AbortSignal,
 ): Promise<string> {
 	let bundledFailure: string | undefined;
 	for (const candidate of bundledPaths) {
@@ -188,7 +216,7 @@ async function resolveBinaryPath(
 			: candidate;
 		if (excludedPath && binaryPathKey(bundledPath) === binaryPathKey(excludedPath)) continue;
 		if (!existsSync(bundledPath)) continue;
-		const problem = await probeBinary(tool, bundledPath, "bundled");
+		const problem = await probeBinary(tool, bundledPath, "bundled", signal);
 		if (problem === null) return bundledPath;
 		bundledFailure ??= problem;
 	}
@@ -217,7 +245,10 @@ async function resolveBinaryPath(
 	);
 }
 
-async function resolveFfmpegPathOverride(excludedPath?: string): Promise<string | null> {
+async function resolveFfmpegPathOverride(
+	excludedPath?: string,
+	signal?: AbortSignal,
+): Promise<string | null> {
 	const override = process.env[FFMPEG_PATH_OVERRIDE_ENV]?.trim();
 	if (!override) return null;
 	const absolute = path.resolve(override);
@@ -226,27 +257,37 @@ async function resolveFfmpegPathOverride(excludedPath?: string): Promise<string 
 		console.warn(`[FFmpeg] ${FFMPEG_PATH_OVERRIDE_ENV} is not an executable file: ${absolute}`);
 		return null;
 	}
-	return (await probeBinary("ffmpeg", absolute, "override")) === null ? absolute : null;
+	return (await probeBinary("ffmpeg", absolute, "override", signal)) === null ? absolute : null;
 }
 
-function supportsJshowExports(binaryPath: string): Promise<boolean> {
+function supportsJshowExports(binaryPath: string, signal?: AbortSignal): Promise<boolean> {
 	const cached = systemFfmpegCapabilities.get(binaryPath);
-	if (cached !== undefined) return cached;
+	if (cached !== undefined) return signal ? cancellableLookup(signal, () => cached) : cached;
 
-	const check = checkJshowExportSupport(binaryPath);
-	systemFfmpegCapabilities.set(binaryPath, check);
+	const check = checkJshowExportSupport(binaryPath, signal);
+	if (!signal) systemFfmpegCapabilities.set(binaryPath, check);
 	return check;
 }
 
-async function checkJshowExportSupport(binaryPath: string): Promise<boolean> {
-	const encoderList = await readCommandOutput(binaryPath, ["-hide_banner", "-encoders"]);
+async function checkJshowExportSupport(binaryPath: string, signal?: AbortSignal): Promise<boolean> {
+	const encoderList = await readCommandOutput(
+		binaryPath,
+		["-hide_banner", "-encoders"],
+		undefined,
+		signal,
+	);
 	const encoders = parseAvailableFfmpegEncoders(encoderList ?? "");
 
 	// Automatic preference must keep software H.264 fallback, audio muxing, and GIF export working.
 	if (!["libx264", "aac", "gif", "png", "mjpeg"].every((name) => encoders.has(name))) {
 		return false;
 	}
-	const filterList = await readCommandOutput(binaryPath, ["-hide_banner", "-filters"]);
+	const filterList = await readCommandOutput(
+		binaryPath,
+		["-hide_banner", "-filters"],
+		undefined,
+		signal,
+	);
 	const filters = new Set(
 		Array.from(
 			(filterList ?? "").matchAll(/^\s*[T.][S.][C.]?\s+(\w+)\s+/gm),
@@ -258,27 +299,38 @@ async function checkJshowExportSupport(binaryPath: string): Promise<boolean> {
 	return supported;
 }
 
-export async function getFfmpegBinaryPath(excludedPath?: string): Promise<string> {
-	const override = await resolveFfmpegPathOverride(excludedPath);
+export async function getFfmpegBinaryPath(
+	excludedPath?: string,
+	signal?: AbortSignal,
+): Promise<string> {
+	signal?.throwIfAborted();
+	const override = await resolveFfmpegPathOverride(excludedPath, signal);
 	if (override) return override;
 
 	if (process.platform === "linux") {
-		const systemBinaries = await findSystemBinaries("ffmpeg", excludedPath);
+		const systemBinaries = await findSystemBinaries("ffmpeg", excludedPath, signal);
 		const [system] = systemBinaries;
-		if (system && (await supportsJshowExports(system))) return system;
+		if (system && (await supportsJshowExports(system, signal))) return system;
 		return resolveBinaryPath(
 			"ffmpeg",
 			[loadFfmpegStatic()],
-			() => probeSystemBinaries("ffmpeg", systemBinaries),
+			() => probeSystemBinaries("ffmpeg", systemBinaries, signal),
 			excludedPath,
+			signal,
 		);
 	}
 
 	return resolveBinaryPath(
 		"ffmpeg",
 		[loadFfmpegStatic()],
-		async () => probeSystemBinaries("ffmpeg", await findSystemBinaries("ffmpeg", excludedPath)),
+		async () =>
+			probeSystemBinaries(
+				"ffmpeg",
+				await findSystemBinaries("ffmpeg", excludedPath, signal),
+				signal,
+			),
 		excludedPath,
+		signal,
 	);
 }
 

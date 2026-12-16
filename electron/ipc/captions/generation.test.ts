@@ -15,9 +15,9 @@ const mocks = vi.hoisted(() => ({
 	managedModel: vi.fn(),
 	recordAppProcessDiagnostic: vi.fn(),
 }));
-vi.mock("./captionProcess", async (importOriginal) => ({
-	...(await importOriginal<typeof import("./captionProcess")>()),
-	runCaptionTool: async (...args: unknown[]) => (await mocks.exec(...args)) ?? { stderr: "" },
+vi.mock("../mediaToolProcess", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../mediaToolProcess")>()),
+	runMediaTool: async (...args: unknown[]) => (await mocks.exec(...args)) ?? { stderr: "" },
 }));
 vi.mock("node:fs/promises", () => ({
 	default: {

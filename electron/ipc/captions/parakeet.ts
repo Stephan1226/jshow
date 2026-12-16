@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { cancellableLookup } from "../mediaToolProcess";
 import type { CaptionCuePayload, CaptionWordPayload } from "../types";
-import { captionLookup } from "./captionProcess";
 import { assertParakeetModelDirectory } from "./parakeetModel";
 import { buildCaptionTextFromWords } from "./parser";
 
@@ -219,7 +219,7 @@ export async function transcribeParakeetAudio(
 	signal?: AbortSignal,
 ): Promise<CaptionCuePayload[]> {
 	signal?.throwIfAborted();
-	await captionLookup(signal, () => assertParakeetModelDirectory(modelPath));
+	await cancellableLookup(signal, () => assertParakeetModelDirectory(modelPath));
 	signal?.throwIfAborted();
 	let sherpa: Sherpa;
 	try {
