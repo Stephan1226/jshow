@@ -22,6 +22,17 @@ import { whisperSourceSha256, whisperVersion } from "./whisper-source.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const native = "electron/native/bin/darwin-arm64";
+const publicTarOptions = [
+	"--no-mac-metadata",
+	"--uid",
+	"0",
+	"--gid",
+	"0",
+	"--uname",
+	"root",
+	"--gname",
+	"wheel",
+];
 const helpers = [
 	"jshow-native-cursor-monitor",
 	"jshow-permission-drag-helper",
@@ -103,7 +114,7 @@ function cleanRevision() {
 	);
 	return revision;
 }
-function packSource(work, out, stem, revision) {
+async function packSource(work, out, stem, revision) {
 	const name = stem + "-source";
 	const source = path.join(work, name);
 	mkdirSync(source);
@@ -124,21 +135,25 @@ function packSource(work, out, stem, revision) {
 		path.join(source, ".cargo/config.toml"),
 		'[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "vendor/rust"\n',
 	);
+	const archiveFile = path.join(out, name + ".tar.gz");
+	await checkBuildPaths(source);
+	run("/usr/bin/tar", [...publicTarOptions, "-czf", archiveFile, "-C", work, name]);
+	// Rebuild from the actual archive before it can leave the staging directory.
+	const extracted = path.join(work, "source-check");
 	const emptyHome = path.join(work, "empty-cargo");
+	mkdirSync(extracted);
 	mkdirSync(emptyHome);
-	run("cargo", ["metadata", "--frozen", "--format-version=1"], {
-		cwd: crate,
-		env: { ...env, CARGO_HOME: emptyHome },
-		stdio: ["ignore", "ignore", "inherit"],
+	run("/usr/bin/tar", ["-xzf", archiveFile, "-C", extracted]);
+	const cwd = path.join(extracted, name);
+	assert.equal(readFileSync(path.join(cwd, "GIT_REVISION"), "utf8").trim(), revision);
+	const offline = { ...env, CARGO_HOME: emptyHome, CARGO_NET_OFFLINE: "true" };
+	run(process.execPath, ["scripts/build-rust-render.mjs"], { cwd, env: offline });
+	// The harness uses the prepared checkout's FFmpeg module and runs
+	// the helper resolved relative to the extracted tree.
+	run(process.execPath, [path.join(root, "scripts/smoke-rust-render.mjs")], {
+		cwd,
+		env: offline,
 	});
-	run("/usr/bin/tar", [
-		"--no-mac-metadata",
-		"-czf",
-		path.join(out, name + ".tar.gz"),
-		"-C",
-		work,
-		name,
-	]);
 }
 
 function verifyApp(app, version, revision) {
@@ -213,7 +228,7 @@ async function main() {
 		mkdirSync(dist);
 		mkdirSync(verify);
 		// Start with npm ci --ignore-scripts. Rebuild the native dependencies
-		// explicitly rather than running third-party download/install hooks.
+		// explicitly to control the FFmpeg source and build.
 		assert(process.env.npm_execpath, "Run via npm run release:mac");
 		const deps = JSON.parse(
 			output(process.execPath, [process.env.npm_execpath, "ls", "--depth=0", "--json"], {
@@ -269,9 +284,9 @@ async function main() {
 		run(process.execPath, ["scripts/smoke-packaged-binaries.mjs"], {
 			env: { ...env, JSHOW_RELEASE_DIR: verify },
 		});
-		packSource(work, dist, stem, revision);
+		await packSource(work, dist, stem, revision);
 		run("/usr/bin/tar", [
-			"--no-mac-metadata",
+			...publicTarOptions,
 			"-czf",
 			path.join(dist, stem + "-ffmpeg-sources.tar.gz"),
 			"-C",
