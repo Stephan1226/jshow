@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import ffmpeg from "ffmpeg-static";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-captions-"));
@@ -33,9 +35,10 @@ try {
 	);
 	app = await electron.launch({
 		args: [".", "--user-data-dir=" + profile],
-		env: { ...process.env, JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+		env: { ...fixtureEnvironment(profile), JSHOW_DEV_OPEN_RECORDING_INPUT: media },
 		timeout: 30000,
 	});
+	await checkFixtureProfile(app, profile);
 	page = await app.firstWindow({ timeout: 20000 });
 	page.setDefaultTimeout(15000);
 	page.on("pageerror", (e) => errors.push(e.message));
@@ -419,10 +422,6 @@ try {
 	}
 	throw error;
 } finally {
-	if (page && !page.isClosed())
-		await page
-			.evaluate(() => window.electronAPI.setHasUnsavedChanges(false))
-			.catch(() => undefined);
-	await app?.close();
-	await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+	await quitElectron(app, profile, { discardScratch: true });
+	await rm(profile, { recursive: true, force: true, maxRetries: 4 });
 }

@@ -5,13 +5,8 @@ import { setAppQuitting } from "../../appLifecycle";
 
 const mocks = await vi.hoisted(async () => {
 	const { EventEmitter } = await import("node:events");
-	return {
-		spawn: vi.fn(),
-		binary: vi.fn(),
-		screen: vi.fn(),
-		accessibility: vi.fn(),
-		app: Object.assign(new EventEmitter(), { isPackaged: true, getPath: vi.fn() }),
-		window: Object.assign(new EventEmitter(), {
+	const makeWindow = () =>
+		Object.assign(new EventEmitter(), {
 			isDestroyed: vi.fn(() => false),
 			hide: vi.fn(),
 			destroy: vi.fn(),
@@ -25,7 +20,15 @@ const mocks = await vi.hoisted(async () => {
 				setWindowOpenHandler: vi.fn(),
 				startDrag: vi.fn(),
 			}),
-		}),
+		});
+	return {
+		spawn: vi.fn(),
+		binary: vi.fn(),
+		screen: vi.fn(),
+		accessibility: vi.fn(),
+		app: Object.assign(new EventEmitter(), { isPackaged: true, getPath: vi.fn() }),
+		makeWindow,
+		window: makeWindow(),
 		icon: { isEmpty: () => false, resize: vi.fn(() => "jshow-drag-icon") },
 		owner: Object.assign(new EventEmitter(), {
 			isDestroyed: vi.fn(),
@@ -47,6 +50,7 @@ vi.mock("electron", () => ({
 	app: Object.assign(mocks.app, { getAppPath: () => "/workspace/jshow" }),
 	BrowserWindow: Object.assign(
 		vi.fn(function () {
+			mocks.window = mocks.makeWindow();
 			return mocks.window;
 		}),
 		{ fromWebContents: () => mocks.owner },
@@ -358,4 +362,13 @@ it("does not open a panel when the helper resolves during quit", async () => {
 	await pending;
 	expect(BrowserWindow).not.toHaveBeenCalled();
 	expect(mocks.spawn).not.toHaveBeenCalled();
+});
+
+it("leaves a native close in progress alone when its owner is destroyed", () => {
+	preloadPermissionAccessories(sender, ["accessibility"]);
+	mocks.window.emit("close");
+	sender.emit("destroyed");
+	expect(mocks.window.destroy).not.toHaveBeenCalled();
+	expect(sender.listenerCount("did-start-navigation")).toBe(0);
+	mocks.window.emit("closed");
 });

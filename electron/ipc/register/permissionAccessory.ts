@@ -13,6 +13,12 @@ type PreparedAccessory = ReturnType<typeof createAccessoryWindow> & {
 	forget: () => void;
 	dispose: () => void;
 };
+// macOS can close the owner while this panel is already closing.
+// A second destroy() at that point re-enters the native close callbacks.
+const closingPanels = new WeakSet<BrowserWindow>();
+function disposePanel(panel: BrowserWindow) {
+	if (!panel.isDestroyed() && !closingPanels.has(panel)) panel.destroy();
+}
 const prepared = new Map<Permission, PreparedAccessory>();
 let resolvingHelper: Promise<string> | undefined;
 
@@ -108,7 +114,7 @@ export function preloadPermissionAccessories(sender: WebContents, permissions: P
 		};
 		const dispose = () => {
 			forget();
-			if (!panel.window.isDestroyed()) panel.window.destroy();
+			disposePanel(panel.window);
 		};
 		const onNavigation = (
 			event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
@@ -219,6 +225,7 @@ function createAccessoryWindow(permission: Permission, owner: BrowserWindow, ren
 			nodeIntegration: false,
 		},
 	});
+	accessory.once("close", () => closingPanels.add(accessory));
 	permissionAccessoryWindowOwners.set(accessory, owner);
 	const url = new URL(rendererURL);
 	url.search = new URLSearchParams({ windowType: "permission-accessory", permission }).toString();
@@ -240,13 +247,13 @@ function createAccessoryWindow(permission: Permission, owner: BrowserWindow, ren
 	accessory.once("closed", cancelHide);
 	accessory.once("ready-to-show", () => {
 		loaded = true;
-		if (shouldShow) accessory.showInactive();
+		if (shouldShow && !isAppQuitting && !closingPanels.has(accessory)) accessory.showInactive();
 	});
 	void accessory.loadURL(url.toString()).catch(() => {
-		if (!accessory.isDestroyed()) accessory.destroy();
+		disposePanel(accessory);
 	});
 	const onFrame = (event: AccessoryFrame) => {
-		if (accessory.isDestroyed()) return;
+		if (isAppQuitting || closingPanels.has(accessory) || accessory.isDestroyed()) return;
 		if (!event.visible) {
 			if (hideTimer) return;
 			hideTimer = setTimeout(() => {
@@ -309,7 +316,7 @@ function ownAccessory(
 			sender.removeListener("did-start-navigation", close);
 			app.removeListener("before-quit", close);
 			accessory.removeListener("closed", close);
-			if (!accessory.isDestroyed()) accessory.destroy();
+			disposePanel(accessory);
 			if (active?.close === close) active = undefined;
 		};
 		const close = () => {

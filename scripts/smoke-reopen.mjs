@@ -5,6 +5,8 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { armFixtureTimeout, checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 async function check(mode) {
 	const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-reopen-"));
@@ -34,30 +36,17 @@ async function check(mode) {
 				},
 			}),
 		);
-		const env = Object.fromEntries(
-			Object.entries(process.env).filter(
-				([k]) =>
-					!k.startsWith("JSHOW_") &&
-					![
-						"VITE_DEV_SERVER_URL",
-						"ELECTRON_RUN_AS_NODE",
-						"FFMPEG_BIN",
-						"FFPROBE_BIN",
-					].includes(k),
-			),
-		);
 		app = await electron.launch({
 			args: [".", "--user-data-dir=" + profile],
-			env: { ...env, TMPDIR: profile + path.sep, JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+			env: { ...fixtureEnvironment(profile), JSHOW_DEV_OPEN_RECORDING_INPUT: media },
 			timeout: 30000,
 		});
+		const appPid = await checkFixtureProfile(app, profile);
 		const child = app.process();
-		watchdog = setTimeout(() => {
-			if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-		}, 60000);
+		watchdog = armFixtureTimeout(app, 60000);
 		const editor = await app.firstWindow({ timeout: 20000 });
 		const expectOwner = async () =>
-			assert.equal(JSON.parse(await readFile(owner, "utf8")).pid, child.pid);
+			assert.equal(JSON.parse(await readFile(owner, "utf8")).pid, appPid);
 		await expect(editor.locator('[data-variant="clip"]').first()).toBeVisible({
 			timeout: 20000,
 		});
@@ -96,6 +85,28 @@ async function check(mode) {
 		const exited = new Promise((resolve) =>
 			child.once("exit", (code, signal) => resolve({ code, signal })),
 		);
+		if (mode === "cancel-hidden") {
+			await editor.evaluate(() => window.electronAPI.showRecordingPermissions());
+			await expect
+				.poll(() =>
+					app.evaluate(({ BrowserWindow }) => {
+						const windows = BrowserWindow.getAllWindows();
+						return (
+							windows.some(
+								(w) =>
+									w.isVisible() &&
+									w.webContents.getURL().includes("windowType=onboarding"),
+							) &&
+							windows.some(
+								(w) =>
+									!w.isVisible() &&
+									w.webContents.getURL().includes("windowType=editor"),
+							)
+						);
+					}),
+				)
+				.toBe(true);
+		}
 		const dashboard = editor.getByRole("dialog", { name: "Projects dashboard" });
 		if (mode === "cancel-menu") {
 			await app.evaluate(({ Menu }) =>
@@ -141,7 +152,11 @@ async function check(mode) {
 						send(channel, ...args);
 					};
 					if (mode.startsWith("cancel")) {
-						dialog.showMessageBox = async () => {
+						dialog.showMessageBox = async (...args) => {
+							globalThis.savePrompt = {
+								parent: args.length === 2,
+								visible: editor.isVisible(),
+							};
 							globalThis.canceled = true;
 							return { response: 1 };
 						};
@@ -205,8 +220,26 @@ async function check(mode) {
 			await expect.poll(() => app.evaluate(() => globalThis.canceled)).toBe(true);
 			await expectOwner();
 			assert.equal(await app.evaluate(() => globalThis.saves), 1);
-			assert.equal(await app.evaluate(() => globalThis.windowsDuringQuit), 1);
-			if (mode === "cancel-menu") {
+			if (mode !== "cancel-hidden")
+				assert.equal(await app.evaluate(() => globalThis.windowsDuringQuit), 1);
+			if (mode === "cancel-hidden") {
+				assert.deepEqual(await app.evaluate(() => globalThis.savePrompt), {
+					parent: false,
+					visible: false,
+				});
+				await expect
+					.poll(() =>
+						app.evaluate(({ BrowserWindow }) =>
+							BrowserWindow.getAllWindows().some(
+								(w) =>
+									w.webContents.getURL().includes("windowType=editor") &&
+									w.isVisible(),
+							),
+						),
+					)
+					.toBe(true);
+				await expect(editor.locator('[data-variant="clip"]').first()).toBeVisible();
+			} else if (mode === "cancel-menu") {
 				await expect.poll(() => app.evaluate(() => globalThis.replayed)).toBe(true);
 				await editor.evaluate(
 					() =>
@@ -225,7 +258,7 @@ async function check(mode) {
 				ipcMain.emit("set-has-unsaved-changes", {}, false);
 				globalThis.resumeWrite();
 			});
-			await app.close();
+			await quitElectron(app, profile);
 			assert.deepEqual(await exited, { code: 0, signal: null });
 			app = undefined;
 			await assert.rejects(readFile(owner), { code: "ENOENT" });
@@ -338,21 +371,18 @@ async function check(mode) {
 			types.every((type) => allowed.includes(type)),
 			JSON.stringify(types),
 		);
-		await app.close();
+		await quitElectron(app, profile);
 		assert.deepEqual(await exited, { code: 0, signal: null });
 		app = undefined;
 		await assert.rejects(readFile(owner), { code: "ENOENT" });
 		console.log("PASS · Delayed shutdown and reactivation", mode);
 	} finally {
-		try {
-			if (app) {
-				await app.evaluate(() => globalThis.resumeWrite?.()).catch(() => undefined);
-				await app.close().catch(() => undefined);
-			}
-		} finally {
-			clearTimeout(watchdog);
-			await rm(profile, { recursive: true, force: true });
+		clearTimeout(watchdog);
+		if (app) {
+			await app.evaluate(() => globalThis.resumeWrite?.()).catch(() => undefined);
+			await quitElectron(app, profile, { discardScratch: true });
 		}
+		await rm(profile, { recursive: true, force: true });
 	}
 }
 for (const mode of process.argv.length > 2
@@ -366,6 +396,7 @@ for (const mode of process.argv.length > 2
 			"save",
 			"cancel",
 			"cancel-menu",
+			"cancel-hidden",
 			"hud-timer",
 			"quit",
 		])

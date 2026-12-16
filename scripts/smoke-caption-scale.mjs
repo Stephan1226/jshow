@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import ffmpeg from "ffmpeg-static";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-caption-scale-"));
 const media = path.join(profile, "recordings", "long.mp4");
@@ -52,9 +54,10 @@ try {
 	);
 	app = await electron.launch({
 		args: [".", "--user-data-dir=" + profile],
-		env: { ...process.env, JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+		env: { ...fixtureEnvironment(profile), JSHOW_DEV_OPEN_RECORDING_INPUT: media },
 		timeout: 30000,
 	});
+	await checkFixtureProfile(app, profile);
 	const page = await app.firstWindow({ timeout: 20000 });
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(e.message));
@@ -96,14 +99,6 @@ try {
 			" ms from Apply to interactive timeline",
 	);
 } finally {
-	// This isolated profile intentionally has a large unsaved scratch timeline.
-	// Do not leave a native save/discard prompt behind on the host desktop.
-	await app
-		?.evaluate(({ app, BrowserWindow }, expected) => {
-			if (app.getPath("userData") !== expected) throw new Error("Unexpected test profile");
-			for (const win of BrowserWindow.getAllWindows()) win.destroy();
-		}, profile)
-		.catch(() => undefined);
-	await app?.close();
-	await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+	await quitElectron(app, profile, { discardScratch: true });
+	await rm(profile, { recursive: true, force: true, maxRetries: 4 });
 }

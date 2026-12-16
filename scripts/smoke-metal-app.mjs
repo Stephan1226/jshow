@@ -7,6 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import ffmpeg from "ffmpeg-static";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {
 	console.log("SKIP · Rust/Metal integration requires Apple Silicon");
@@ -138,12 +140,13 @@ try {
 	app = await electron.launch({
 		args: [".", "--user-data-dir=" + profile],
 		env: {
-			...process.env,
+			...fixtureEnvironment(profile),
 			JSHOW_DEV_OPEN_RECORDING_INPUT: recording,
 			JSHOW_DISABLE_RUST_RENDER: "0",
 		},
 		timeout: 30000,
 	});
+	await checkFixtureProfile(app, profile);
 	await app.evaluate(({ app }, scratch) => app.setPath("temp", scratch), scratch);
 	page = await app.firstWindow({ timeout: 20000 });
 	page.setDefaultTimeout(15000);
@@ -306,11 +309,13 @@ try {
 	const closed = await start("closed");
 	await expect.poll(progress).toContainEqual(["rust-metal", 1, 720]);
 	assert((await pending()).length > 0);
-	await app.evaluate(({ BrowserWindow }) =>
-		BrowserWindow.getAllWindows()
-			.find((w) => w.webContents.getURL().includes("windowType=editor"))
-			.destroy(),
-	);
+	await app.evaluate(({ BrowserWindow }) => {
+		setImmediate(() =>
+			BrowserWindow.getAllWindows()
+				.find((w) => w.webContents.getURL().includes("windowType=editor"))
+				?.destroy(),
+		);
+	});
 	await expect.poll(pending, { timeout: 3500 }).toEqual([]);
 	assert(!(await readdir(profile)).includes(path.basename(closed)));
 	console.log(
@@ -329,6 +334,6 @@ try {
 	await page?.screenshot({ path: ".tmp/metal-app-error.png" }).catch(() => undefined);
 	throw error;
 } finally {
-	await app?.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
+	await quitElectron(app, profile, { discardScratch: true });
 	await rm(profile, { recursive: true, force: true, maxRetries: 4 });
 }

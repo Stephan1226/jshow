@@ -1,4 +1,5 @@
 import type { BrowserWindow, WebContents } from "electron";
+import { watchWindowHide } from "../../windowVisibility";
 
 type Owner = Pick<WebContents, "id" | "on" | "removeListener">;
 type Release = () => void;
@@ -52,7 +53,7 @@ export class RecordingSessionLock {
 			this.cancelStartup(owner.id, token);
 			notifyHidden?.();
 		};
-		window?.on("hide", hide);
+		const unwatchHide = watchWindowHide(window, hide);
 		owner.on("destroyed", gone);
 		owner.on("render-process-gone", gone);
 		owner.on("did-navigate", gone);
@@ -63,7 +64,7 @@ export class RecordingSessionLock {
 			active: false,
 			startup: new AbortController(),
 			unwatch: () => {
-				window?.removeListener("hide", hide);
+				unwatchHide();
 				owner.removeListener("destroyed", gone);
 				owner.removeListener("render-process-gone", gone);
 				owner.removeListener("did-navigate", gone);

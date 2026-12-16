@@ -8,6 +8,7 @@ import {
 	shouldProtectHudCapture,
 	supportsHudCaptureProtection,
 } from "../src/lib/hudCaptureProtection";
+import { isAppQuitting } from "./appLifecycle";
 import { USER_DATA_PATH } from "./appPaths";
 import { registerDesktopPresenceWindow } from "./desktopPresence";
 import { resolveEditorStartupView } from "./editorStartupView";
@@ -41,6 +42,7 @@ import { permissionAccessoryWindowOwners } from "./permissionAccessoryWindowOwne
 import { recordingEditorLoading } from "./recordingEditorLoading";
 import { outsideRecordingRects } from "./recordingFocus";
 import { getPackagedRendererBaseUrl } from "./rendererServer";
+import { hideWindow } from "./windowVisibility";
 
 const electronWindowsDir = path.dirname(fileURLToPath(import.meta.url));
 const nodeRequire = createRequire(import.meta.url);
@@ -520,7 +522,7 @@ ipcMain.on("hud-overlay-hide", (event) => {
 	const window = getHudOverlayWindow();
 	if (!window || window.webContents !== event.sender || !window.isVisible()) return;
 	hiddenHud = { window, restoreOnActivation: true };
-	window.hide();
+	hideWindow(window);
 });
 
 ipcMain.handle("get-hud-overlay-capture-protection", () => {
@@ -697,7 +699,7 @@ export function createHudOverlayWindow(): BrowserWindow {
 	}
 
 	const showHudWindow = () => {
-		if (hasShownHudWindow || win.isDestroyed() || hiddenHud?.window === win) {
+		if (isAppQuitting || hasShownHudWindow || win.isDestroyed() || hiddenHud?.window === win) {
 			return;
 		}
 		if (
@@ -1019,7 +1021,7 @@ export function showUpdateToastWindow(): BrowserWindow {
 		hudWasVisibleBeforeUpdateToast = Boolean(hud?.isVisible());
 	}
 	if (hud?.isVisible()) {
-		hud.hide();
+		hideWindow(hud);
 	}
 	positionUpdateToastWindow();
 	if (!win.isVisible()) {
@@ -1377,7 +1379,7 @@ function shouldHideDuringOnboarding(win: BrowserWindow, other: BrowserWindow): b
 
 function hideOtherOnboardingWindows(win: BrowserWindow) {
 	for (const other of BrowserWindow.getAllWindows()) {
-		if (shouldHideDuringOnboarding(win, other)) other.hide();
+		if (shouldHideDuringOnboarding(win, other)) hideWindow(other);
 	}
 }
 
@@ -1390,7 +1392,7 @@ function enforceOnboardingWindowExclusivity(win: BrowserWindow): void {
 		const hide = () => {
 			if (!win.isDestroyed() && shouldHideDuringOnboarding(win, other)) {
 				if (other.isVisible()) deferredWindows.add(other);
-				other.hide();
+				hideWindow(other);
 			}
 		};
 		listeners.set(other, hide);
@@ -1409,6 +1411,7 @@ function enforceOnboardingWindowExclusivity(win: BrowserWindow): void {
 		}
 		// Permissions completion prepares the HUD before closing onboarding. Show
 		// that destination only after onboarding is gone, preserving existing work.
+		if (isAppQuitting) return;
 		for (const other of deferredWindows) {
 			if (!other.isDestroyed()) other.show();
 		}
@@ -1529,6 +1532,7 @@ export function showOnboardingWindow(options?: {
 	});
 	hideOtherOnboardingWindows(win);
 	const show = () => {
+		if (isAppQuitting || win.isDestroyed()) return;
 		if (startupOnboarding?.window === win) startupOnboarding.waiting = false;
 		win.setBounds(bounds);
 		bringOnboardingWindowForward(win);
