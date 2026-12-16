@@ -5,6 +5,7 @@ import { ipcMain } from "electron";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+	windows: vi.fn(() => [] as unknown[]),
 	resolve: vi.fn(),
 	buildUrl: vi.fn(),
 	remember: vi.fn(),
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("electron", () => ({
 	app: { isPackaged: false, getPath: () => "/jshow-user", getAppPath: () => "/jshow" },
 	ipcMain: { handle: vi.fn() },
-	BrowserWindow: { getAllWindows: () => [] },
+	BrowserWindow: { getAllWindows: mocks.windows },
 	dialog: { showOpenDialog: mocks.chooseDirectory },
 	shell: {},
 }));
@@ -157,4 +158,34 @@ it("mints media capabilities only for a trusted document and approved canonical 
 	expect(await getUrl(trusted, "/private/file.txt")).toEqual({ success: false });
 	expect(await getUrl(trusted, {})).toEqual({ success: false });
 	expect(mocks.buildUrl).not.toHaveBeenCalled();
+});
+
+it("delivers both session updates past a closing HUD to the live editor", async () => {
+	const editor = vi.fn(),
+		dead = vi.fn();
+	const recipients = [
+		{ isDestroyed: () => false, webContents: { isDestroyed: () => true, send: dead } },
+		{ isDestroyed: () => false, webContents: { isDestroyed: () => false, send: editor } },
+	];
+	mocks.windows.mockReturnValueOnce(recipients).mockReturnValueOnce(recipients);
+	const videoPath = "/opened.mp4";
+	mocks.resolveSession.mockResolvedValueOnce({ videoPath, timeOffsetMs: 0 });
+	const session = { videoPath, webcamPath: "/camera.mp4", timeOffsetMs: 220 };
+	expect(await handlers.get("set-current-video-path")!(trusted, videoPath)).toMatchObject({
+		success: true,
+	});
+	expect(await handlers.get("set-current-recording-session")!(trusted, session)).toMatchObject({
+		success: true,
+	});
+	expect(dead).not.toHaveBeenCalled();
+	expect(editor).toHaveBeenNthCalledWith(
+		1,
+		"recording-session-changed",
+		expect.objectContaining({ videoPath }),
+	);
+	expect(editor).toHaveBeenNthCalledWith(
+		2,
+		"recording-session-changed",
+		expect.objectContaining(session),
+	);
 });

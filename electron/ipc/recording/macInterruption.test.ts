@@ -9,7 +9,11 @@ import {
 
 const send = vi.hoisted(() => vi.fn());
 vi.mock("electron", () => ({
-	BrowserWindow: { getAllWindows: () => [{ isDestroyed: () => false, webContents: { send } }] },
+	BrowserWindow: {
+		getAllWindows: () => [
+			{ isDestroyed: () => false, webContents: { isDestroyed: () => false, send } },
+		],
+	},
 }));
 vi.mock("../cursor/telemetry", () => ({}));
 vi.mock("../utils", () => ({}));

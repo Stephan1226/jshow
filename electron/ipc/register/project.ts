@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { dialog, ipcMain, shell } from "electron";
 import { RECORDINGS_DIR } from "../../appPaths";
 import { buildMediaUrl, getMediaServerBaseUrl, inspectMediaPreview } from "../../mediaServer";
 import { getMediaContentType } from "../../mediaTypes";
@@ -46,6 +46,7 @@ import { persistRecordingSessionManifest, resolveRecordingSession } from "../pro
 import { trashLibraryProjects } from "../project/trashProjects";
 import { discardRecordingFiles } from "../recording/discardFiles";
 import { findDuplicateRecordingSources } from "../recording/duplicateSources";
+import { emitRecordingSession } from "../recording/events";
 import { discardRecordingImport, importRecording } from "../recording/importRecording";
 import { listRecordings, setRecordingsRemoved, trashRecordingSources } from "../recording/library";
 import { readOriginals, resolveOriginal } from "../recording/sequenceOriginals";
@@ -1186,11 +1187,7 @@ export function registerProjectHandlers() {
 				setCurrentProjectPath(null);
 			}
 
-			for (const window of BrowserWindow.getAllWindows()) {
-				if (!window.isDestroyed()) {
-					window.webContents.send("recording-session-changed", nextSession);
-				}
-			}
+			emitRecordingSession(nextSession);
 
 			return { success: true, webcamPath: nextSession.webcamPath ?? null };
 		},
@@ -1232,11 +1229,7 @@ export function registerProjectHandlers() {
 			}
 			await persistRecordingSessionManifest(currentRecordingSession!);
 
-			for (const window of BrowserWindow.getAllWindows()) {
-				if (!window.isDestroyed()) {
-					window.webContents.send("recording-session-changed", currentRecordingSession);
-				}
-			}
+			emitRecordingSession(currentRecordingSession!);
 
 			return { success: true };
 		},

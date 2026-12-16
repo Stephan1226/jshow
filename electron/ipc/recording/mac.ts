@@ -1,6 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import fs from "node:fs/promises";
-import { BrowserWindow } from "electron";
 import {
 	persistPendingCursorTelemetry,
 	snapshotCursorTelemetryForPersistence,
@@ -30,7 +29,7 @@ import {
 	recordNativeCaptureDiagnostics,
 	validateRecordedVideo,
 } from "./diagnostics";
-import { emitRecordingInterrupted } from "./events";
+import { emitRecordingInterrupted, emitRecordingState } from "./events";
 import { parseNativeCaptureInterruption } from "./interruption";
 import { getFinalMacCompanionAudioPath } from "./macCompanionAudio";
 import { attachNativeCaptureStdinLifecycle } from "./nativeCaptureCommand";
@@ -220,14 +219,7 @@ export function attachNativeCaptureLifecycle(process: ChildProcessWithoutNullStr
 		setNativeCaptureMicrophonePath(null);
 
 		const sourceName = selectedSource?.name ?? "Screen";
-		BrowserWindow.getAllWindows().forEach((window) => {
-			if (!window.isDestroyed()) {
-				window.webContents.send("recording-state-changed", {
-					recording: false,
-					sourceName,
-				});
-			}
-		});
+		emitRecordingState(false, sourceName);
 
 		const reason = nativeCaptureOutputBuffer.includes("WINDOW_UNAVAILABLE")
 			? "window-unavailable"

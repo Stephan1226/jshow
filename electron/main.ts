@@ -86,6 +86,11 @@ import {
 } from "./windows";
 
 const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
+// Electron normally keeps macOS logs outside userData. Explicit test and
+// development profiles must never prune diagnostics for the installed app.
+if (process.argv.some((arg) => arg.startsWith("--user-data-dir="))) {
+	app.setAppLogsPath(path.join(app.getPath("userData"), "logs"));
+}
 const IS_SMOKE_EXPORT = process.env.JSHOW_SMOKE_EXPORT === "1";
 let startupWindowsReady = false;
 // Launch Services may deliver the document before app.whenReady or before React mounts.
