@@ -139,7 +139,7 @@ export async function bringSelectedWindowForward(
 
 export async function getDesktopSources(
 	opts?: Electron.SourcesOptions,
-	options?: { strict?: boolean },
+	options?: { strict?: boolean; linuxPicker?: boolean },
 ): Promise<SelectedSource[]> {
 	if (process.platform === "linux" && isLikelyLinuxWaylandSession(process.env)) {
 		return opts?.types && !opts.types.includes("screen")
@@ -153,6 +153,7 @@ export async function getDesktopSources(
 	});
 	if (
 		!options?.strict &&
+		!options?.linuxPicker &&
 		sourceListCache &&
 		sourceListCache.key === cacheKey &&
 		sourceListCache.expiresAt > Date.now()
@@ -180,7 +181,7 @@ export async function getDesktopSources(
 						types: electronTypes,
 					})
 					.catch((error) => {
-						if (options?.strict)
+						if (options?.strict || options?.linuxPicker)
 							throw new Error(
 								"Unable to detect recording sources. Check capture permission and try again.",
 							);
@@ -296,6 +297,13 @@ export async function getDesktopSources(
 				appIcon: includeWindowIcons && source.appIcon ? source.appIcon.toDataURL() : null,
 				sourceType: "window" as const,
 			}));
+		// Refresh in the X11 picker must enumerate now. Never present a
+		// synthesized display id that cannot be selected by desktopCapturer.
+		if (options?.linuxPicker)
+			return [
+				...screenSources.filter((s) => !s.id.startsWith("screen:fallback:")),
+				...windowSources,
+			];
 		const result = [...screenSources, ...windowSources];
 		sourceListCache = {
 			key: cacheKey,
@@ -443,7 +451,13 @@ export function registerSourceHandlers({
 	const sourceListPicker = createSourceListPicker(
 		() => getSourceSelectorWindow() ?? createSourceSelectorWindow(),
 	);
-	ipcMain.handle("get-sources", (_, opts) => getDesktopSources(opts));
+	ipcMain.handle("get-sources", (event, opts) =>
+		getDesktopSources(opts, {
+			linuxPicker:
+				process.platform === "linux" &&
+				getSourceSelectorWindow()?.webContents === event.sender,
+		}),
+	);
 
 	ipcMain.handle("select-source", async (event, source: SelectedSource) => {
 		if (isCursorCaptureActive) return selectedSource;
