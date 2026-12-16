@@ -30,6 +30,7 @@ vi.mock("electron", () => ({
 			mocks.listeners.set(channel, listener),
 	},
 	BrowserWindow: {
+		fromWebContents: () => null,
 		getAllWindows: () => [
 			{
 				isDestroyed: () => false,
@@ -122,7 +123,7 @@ import { registerRecordingHandlers } from "./recording";
 
 const platform = process.platform;
 const invoke = (channel: string, ...args: unknown[]) => mocks.handlers.get(channel)!(...args);
-const sender = () => Object.assign(new EventEmitter(), { id: 42 });
+const sender = () => Object.assign(new EventEmitter(), { id: 42, isDestroyed: () => false });
 
 describe("recording IPC composition", () => {
 	beforeEach(() => {

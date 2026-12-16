@@ -670,6 +670,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	recoverRecordingOwner: () => ipcRenderer.invoke("recover-recording-owner"),
 	reserveRecordingSession: () => invokeWithDiagnostics("reserve-recording-session"),
+	onRecordingStartupHidden: (callback: (token: string) => void) => {
+		const listener = (_event: Electron.IpcRendererEvent, token: string) => callback(token);
+		ipcRenderer.on("recording-startup-hidden", listener);
+		return () => ipcRenderer.removeListener("recording-startup-hidden", listener);
+	},
 	cancelRecordingStartup: (token: string) => ipcRenderer.send("cancel-recording-startup", token),
 	releaseRecordingStartup: (token: string) =>
 		ipcRenderer.send("recording-startup-finished", token),

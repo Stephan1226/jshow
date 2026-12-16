@@ -64,9 +64,10 @@ export function broadcastSelectedSourceChange() {
 
 export async function bringSelectedWindowForward(
 	source: SelectedSource,
+	signal?: AbortSignal,
 ): Promise<WindowBounds | null> {
 	const windowId = parseWindowId(source.id);
-	if (!windowId) return null;
+	if (!windowId || signal?.aborted) return null;
 
 	try {
 		if (process.platform === "darwin") {
@@ -74,7 +75,8 @@ export async function bringSelectedWindowForward(
 			const appName =
 				rawAppName && /^[\w .&()+'-]{1,64}$/.test(rawAppName) ? rawAppName : null;
 			if (!appName) return null;
-			await execFileAsync("open", ["-a", appName], { timeout: 2000 });
+			await execFileAsync("open", ["-a", appName], { timeout: 2000, signal });
+			if (signal?.aborted) return null;
 			try {
 				// Check silently: the Record permission flow asks for Accessibility in order,
 				// and prompting here stacked a second dialog over the Screen Recording one.
@@ -114,7 +116,7 @@ export async function bringSelectedWindowForward(
 						appName,
 						String(windowId),
 					],
-					{ timeout: 2000 },
+					{ timeout: 2000, signal },
 				);
 				const [x, y, width, height] = stdout.trim().split(",").map(Number);
 				if ([x, y, width, height].every(Number.isFinite) && width > 0 && height > 0) {
@@ -129,6 +131,7 @@ export async function bringSelectedWindowForward(
 		} else if (process.platform === "linux") {
 			await execFileAsync("wmctrl", ["-i", "-a", `0x${windowId.toString(16)}`], {
 				timeout: 1500,
+				signal,
 			});
 		}
 		await new Promise((resolve) => setTimeout(resolve, 250));

@@ -45,6 +45,24 @@ const state = {
 	countdowns: [],
 };
 globalThis.recordingFixture = state;
+const promises = require("node:fs/promises");
+const remove = promises.rm;
+let delayedPath;
+let finishRemoval;
+promises.rm = async (file, ...args) => {
+	if (file === delayedPath && delayedPath) {
+		delayedPath = undefined;
+		state.removing = true;
+		await new Promise((resolve) => {
+			const timer = setTimeout(resolve, state.quitWhileStarting ? 300 : 10000);
+			finishRemoval = () => {
+				clearTimeout(timer);
+				resolve();
+			};
+		});
+	}
+	return remove(file, ...args);
+};
 desktopCapturer.getSources = async (options) => {
 	if (
 		state.pauseStart &&
@@ -62,6 +80,17 @@ desktopCapturer.getSources = async (options) => {
 // Observe the handler's reply even when its originating document has gone.
 const handle = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel, listener) => {
+	if (channel === "reserve-recording-session") {
+		return handle(channel, async (...args) => {
+			const pending = listener(...args);
+			if (finishRemoval) {
+				state.joinedCleanup = pending instanceof Promise;
+				finishRemoval();
+				finishRemoval = undefined;
+			}
+			return pending;
+		});
+	}
 	if (channel === "start-countdown") {
 		return handle(channel, async (event, seconds) => {
 			// Give both test documents ample time to reload under a slow test runner.
@@ -166,6 +195,7 @@ for (const op of ["spawn", "execFile", "execFileSync", "spawnSync", "exec", "exe
 			// waiting on an OS dialog and has not reported readiness.
 			if (state.waitForReady) {
 				state.waitForReady = false;
+				delayedPath = config.outputPath;
 				writeFileSync(config.outputPath, "unstarted", { flag: "wx" });
 				const pending = spawn("/bin/sleep", ["120"], args[1]);
 				pending.once("close", (_code, signal) => {

@@ -318,6 +318,7 @@ interface Window {
 			message: string;
 			token: string;
 		}>;
+		onRecordingStartupHidden: (callback: (token: string) => void) => () => void;
 		cancelRecordingStartup: (token: string) => void;
 		releaseRecordingStartup: (token: string) => void;
 		stopNativeScreenRecording: () => Promise<{

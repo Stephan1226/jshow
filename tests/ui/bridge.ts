@@ -62,6 +62,7 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 						message: "",
 						token: "ui-recording-reservation",
 					}),
+					onRecordingStartupHidden: () => () => undefined,
 					cancelRecordingStartup: (_token: string) => undefined,
 					releaseRecordingStartup: (_token: string) => undefined,
 					setRecordingState: async (_recording: boolean) => undefined,

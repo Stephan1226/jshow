@@ -51,6 +51,11 @@ export function useRecorderSubscriptions(
 			});
 		}
 
+		const removeHiddenListener = window.electronAPI?.onRecordingStartupHidden?.((token) => {
+			// A pending browser capture may resolve after the OS permission
+			// dialog closes. Do not start a recorder for a hidden HUD.
+			if (startupToken?.current === token) recordingStartGeneration.current += 1;
+		});
 		const removeRecordingStateListener = window.electronAPI?.onRecordingStateChanged?.(
 			(state) => {
 				setRecording(state.recording);
@@ -115,6 +120,7 @@ export function useRecorderSubscriptions(
 			if (startupToken?.current)
 				window.electronAPI.cancelRecordingStartup?.(startupToken.current);
 			cleanup?.();
+			removeHiddenListener?.();
 			removeRecordingStateListener?.();
 			removeRecordingInterruptedListener?.();
 

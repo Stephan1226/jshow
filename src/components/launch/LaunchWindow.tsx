@@ -563,8 +563,9 @@ function LaunchWindowContent() {
 					variant="ghost"
 					size="icon"
 					iconSize="lg"
-					onClick={async () => {
-						if (await cancelPendingStart()) window.electronAPI?.hudOverlayHide?.();
+					onClick={() => {
+						void cancelPendingStart();
+						window.electronAPI?.hudOverlayHide?.();
 					}}
 					disabled={countdownActive}
 					aria-label={t("recording.hideHud")}

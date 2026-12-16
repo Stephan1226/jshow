@@ -1,8 +1,10 @@
 import type { ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 
 /** Drop the result of an OS permission request or lookup that cannot itself be canceled. */
-export function duringStartup<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+export function duringStartup<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+	if (!signal) return work;
 	return new Promise<T>((resolve, reject) => {
 		const cancel = () => reject(signal.reason);
 		work.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
@@ -11,7 +13,13 @@ export function duringStartup<T>(work: Promise<T>, signal: AbortSignal): Promise
 	});
 }
 
-/** Refuse a timestamp collision before handing any path to the capture helper. */
+// Separate app instances can share both the temporary directory and a
+// recordings folder. Keep the numeric filename accepted by legacy projects.
+export function takeId() {
+	return String(Date.now()) + randomBytes(8).readBigUInt64BE().toString().padStart(20, "0");
+}
+
+/** Refuse a collision before handing any path to the capture helper. */
 export async function checkCaptureFiles(files: (string | null)[]) {
 	const outputs = files.filter((file): file is string => file !== null);
 	await Promise.all(
@@ -28,9 +36,24 @@ export async function checkCaptureFiles(files: (string | null)[]) {
 	return outputs;
 }
 
+const starting = new Set<Promise<unknown>>();
+export function drainRecorderStarts() {
+	return starting.size ? Promise.allSettled(starting) : undefined;
+}
+export function waitForRecorder<T>(
+	child: ChildProcess,
+	ready: Promise<T>,
+	signal: AbortSignal | undefined,
+	outputs: string[],
+) {
+	const task = waitForReady(child, ready, signal, outputs);
+	starting.add(task);
+	return task.finally(() => starting.delete(task));
+}
+
 /** Only cancel the child while waiting for READY. From that point onward the
  * normal stop / interrupted-recording recovery owns the take. */
-export async function waitForRecorder<T>(
+async function waitForReady<T>(
 	child: ChildProcess,
 	ready: Promise<T>,
 	signal: AbortSignal | undefined,

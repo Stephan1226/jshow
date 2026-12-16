@@ -27,7 +27,7 @@ import { type NativeMacRecordingOptions, type SelectedSource } from "../../types
 import { getRecordingsDir, getScreen } from "../../utils";
 import { resolveWindowsCaptureTarget } from "../../windowsCaptureSelection";
 import { recordNativeCaptureDiagnostics } from "../diagnostics";
-import { checkCaptureFiles, duringStartup, waitForRecorder } from "../startup";
+import { checkCaptureFiles, duringStartup, takeId, waitForRecorder } from "../startup";
 import {
 	attachWindowsCaptureLifecycle,
 	isNativeWindowsCaptureAvailable,
@@ -75,7 +75,7 @@ export async function startWindowsCapture(
 		};
 	}
 
-	windowsInterruptedRecovery.current = null;
+	let prepared = false;
 	let wcProc: ChildProcessWithoutNullStreams | null = null;
 	let tempVideoPath: string | null = null;
 	let tempSystemAudioPath: string | null = null;
@@ -85,9 +85,9 @@ export async function startWindowsCapture(
 		const exePath = getWindowsCaptureExePath();
 		const recordingsDir = await duringStartup(getRecordingsDir(), signal);
 		if (signal.aborted) return { success: false, captureCancelled: true };
-		const timestamp = Date.now();
-		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
-		tempVideoPath = path.join(app.getPath("temp"), `jshow-native-${timestamp}.mp4`);
+		const id = takeId();
+		const outputPath = path.join(recordingsDir, `recording-${id}.mp4`);
+		tempVideoPath = path.join(app.getPath("temp"), `jshow-native-${id}.mp4`);
 
 		let systemAudioPath: string | null = null;
 		let microphonePath: string | null = null;
@@ -100,7 +100,6 @@ export async function startWindowsCapture(
 			getScreen().getPrimaryDisplay(),
 		);
 		const displayBounds = captureTarget.kind === "display" ? captureTarget.bounds : null;
-		setWindowsOrphanedMicAudioPath(null);
 
 		const config: Record<string, unknown> = {
 			outputPath: tempVideoPath,
@@ -163,21 +162,15 @@ export async function startWindowsCapture(
 		}
 
 		if (options?.capturesSystemAudio) {
-			systemAudioPath = path.join(recordingsDir, `recording-${timestamp}.system.wav`);
-			tempSystemAudioPath = path.join(
-				app.getPath("temp"),
-				`jshow-native-${timestamp}.system.wav`,
-			);
+			systemAudioPath = path.join(recordingsDir, `recording-${id}.system.wav`);
+			tempSystemAudioPath = path.join(app.getPath("temp"), `jshow-native-${id}.system.wav`);
 			config.captureSystemAudio = true;
 			config.audioOutputPath = tempSystemAudioPath;
-			setWindowsSystemAudioPath(systemAudioPath);
-		} else {
-			setWindowsSystemAudioPath(null);
 		}
 
 		if (options?.capturesMicrophone && !browserMicFallbackRequested) {
-			microphonePath = path.join(recordingsDir, `recording-${timestamp}.mic.wav`);
-			tempMicPath = path.join(app.getPath("temp"), `jshow-native-${timestamp}.mic.wav`);
+			microphonePath = path.join(recordingsDir, `recording-${id}.mic.wav`);
+			tempMicPath = path.join(app.getPath("temp"), `jshow-native-${id}.mic.wav`);
 			config.captureMic = true;
 			config.micOutputPath = tempMicPath;
 			if (options.microphoneDeviceId) {
@@ -186,14 +179,29 @@ export async function startWindowsCapture(
 			if (options.microphoneLabel) {
 				config.micDeviceName = options.microphoneLabel;
 			}
-			setWindowsMicAudioPath(microphonePath);
-		} else if (browserMicFallbackRequested) {
-			config.captureMic = false;
-			setWindowsMicAudioPath(null);
-		} else {
-			setWindowsMicAudioPath(null);
-		}
+		} else if (browserMicFallbackRequested) config.captureMic = false;
+		const destinations = await duringStartup(
+			checkCaptureFiles([
+				tempVideoPath,
+				tempSystemAudioPath,
+				tempMicPath,
+				outputPath,
+				systemAudioPath,
+				microphonePath,
+			]),
+			signal,
+		);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 
+		const outputs = destinations.filter(
+			(file) =>
+				file === tempVideoPath || file === tempSystemAudioPath || file === tempMicPath,
+		);
+		prepared = true;
+		windowsInterruptedRecovery.current = null;
+		setWindowsOrphanedMicAudioPath(null);
+		setWindowsSystemAudioPath(systemAudioPath);
+		setWindowsMicAudioPath(microphonePath);
 		recordNativeCaptureDiagnostics({
 			backend: "windows-wgc",
 			phase: "start",
@@ -208,8 +216,6 @@ export async function startWindowsCapture(
 			microphonePath,
 		});
 
-		const outputs = await checkCaptureFiles([tempVideoPath, tempSystemAudioPath, tempMicPath]);
-		if (signal.aborted) return { success: false, captureCancelled: true };
 		setWindowsCaptureOutputBuffer("");
 		setWindowsCaptureTargetPath(outputPath);
 		setWindowsCaptureTempPath(tempVideoPath);
@@ -301,6 +307,14 @@ export async function startWindowsCapture(
 		});
 		return { success: true, microphoneFallbackRequired, systemAudioCaptureUnavailable };
 	} catch (error) {
+		if (!prepared)
+			return signal.aborted
+				? { success: false, captureCancelled: true }
+				: {
+						success: false,
+						error: String(error),
+						message: "Failed to prepare native Windows capture",
+					};
 		recordNativeCaptureDiagnostics({
 			backend: "windows-wgc",
 			phase: "start",

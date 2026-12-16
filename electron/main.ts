@@ -47,6 +47,7 @@ import {
 import { prewarmMonitorHandles } from "./ipc/monitorResolver";
 import { recordingFocus } from "./ipc/recording/focus";
 import { clearRecordingTrashUndo } from "./ipc/recording/library";
+import { drainRecorderStarts } from "./ipc/recording/startup";
 import { setRecordingZoomShortcutActive } from "./ipc/recording/zoomShortcut";
 import {
 	drainAppProcessDiagnostics,
@@ -1115,8 +1116,9 @@ app.on("will-quit", (event) => {
 	}
 	const cleanup = cleanupNativeVideoExportSessions();
 	const diagnosticWrites = drainAppProcessDiagnostics();
+	const captures = drainRecorderStarts();
 	const captions = captionJob.shutdown();
-	if (!cleanup && !diagnosticWrites && !captions && !reopenAfterCleanup) return;
+	if (!cleanup && !diagnosticWrites && !captures && !captions && !reopenAfterCleanup) return;
 	event.preventDefault();
 	quitCleanupState = "waiting";
 	let timeout: NodeJS.Timeout | undefined;
@@ -1125,7 +1127,7 @@ app.on("will-quit", (event) => {
 	});
 	// A native recognition window already in progress must deliver its
 	// callback before Node exits. Cancel all further windows immediately.
-	const drained = Promise.allSettled([cleanup, diagnosticWrites]);
+	const drained = Promise.allSettled([cleanup, diagnosticWrites, captures]);
 	void Promise.allSettled([Promise.race([drained, deadline]), captions]).then(async () => {
 		clearTimeout(timeout);
 		// The exit deadline is best effort. Reusing this process requires

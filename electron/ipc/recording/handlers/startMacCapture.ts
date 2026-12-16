@@ -37,7 +37,7 @@ import { type NativeMacRecordingOptions, type SelectedSource } from "../../types
 import { getMacPrivacySettingsUrl, getRecordingsDir, getScreen, parseWindowId } from "../../utils";
 import { getFileSizeIfPresent, recordNativeCaptureDiagnostics } from "../diagnostics";
 import { attachNativeCaptureLifecycle, waitForNativeCaptureStart } from "../mac";
-import { checkCaptureFiles, duringStartup, waitForRecorder } from "../startup";
+import { checkCaptureFiles, duringStartup, takeId, waitForRecorder } from "../startup";
 import type { RecordingHandlerContext } from "./handlerContext";
 import { normalizeDesktopSourceName } from "./nativeCaptureSupport";
 
@@ -101,15 +101,15 @@ export async function startMacCapture(
 			signal,
 		);
 		if (signal.aborted) return { success: false, captureCancelled: true };
-		const timestamp = Date.now();
-		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
+		const id = takeId();
+		const outputPath = path.join(recordingsDir, `recording-${id}.mp4`);
 		const capturesSystemAudio = Boolean(options?.capturesSystemAudio);
 		const capturesMicrophone = Boolean(options?.capturesMicrophone);
 		const systemAudioOutputPath = capturesSystemAudio
-			? path.join(recordingsDir, `recording-${timestamp}.system.m4a`)
+			? path.join(recordingsDir, `recording-${id}.system.m4a`)
 			: null;
 		const microphoneOutputPath = capturesMicrophone
-			? path.join(recordingsDir, `recording-${timestamp}.mic.m4a`)
+			? path.join(recordingsDir, `recording-${id}.mic.m4a`)
 			: null;
 		const config: Record<string, unknown> = {
 			fps: 60,
@@ -169,11 +169,10 @@ export async function startMacCapture(
 			config.displayId = Number(getScreen().getPrimaryDisplay().id);
 		}
 
-		const outputs = await checkCaptureFiles([
-			outputPath,
-			systemAudioOutputPath,
-			microphoneOutputPath,
-		]);
+		const outputs = await duringStartup(
+			checkCaptureFiles([outputPath, systemAudioOutputPath, microphoneOutputPath]),
+			signal,
+		);
 		if (signal.aborted) return { success: false, captureCancelled: true };
 		setNativeCaptureOutputBuffer("");
 		setNativeCaptureTargetPath(outputPath);

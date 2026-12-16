@@ -128,3 +128,24 @@ it("does not let an old control cancel its replacement or an active recording", 
 	expect(next?.aborted).toBe(false);
 	expect(first.startupSignal(hud.id)).toBeUndefined();
 });
+it("cancels only pending starts on programmatic hide, not an active recording", () => {
+	const { first } = setup();
+	const hud = owner();
+	const window = new EventEmitter();
+	const notify = vi.fn();
+	first.reserve(hud, "old", window as unknown as Electron.BrowserWindow, notify);
+	const pending = first.startupSignal(hud.id);
+	window.emit("hide");
+	expect(notify).toHaveBeenCalledOnce();
+	expect(pending?.aborted).toBe(true);
+	first.finishStartup(hud.id, "old");
+	expect(window.listenerCount("hide")).toBe(0);
+	first.reserve(hud, "active", window as unknown as Electron.BrowserWindow, notify);
+	const active = first.startupSignal(hud.id);
+	first.setRecording(hud.id, true);
+	window.emit("hide");
+	expect(notify).toHaveBeenCalledOnce();
+	expect(active?.aborted).toBe(false);
+	first.setRecording(hud.id, false);
+	expect(window.listenerCount("hide")).toBe(0);
+});

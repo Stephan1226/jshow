@@ -9,6 +9,9 @@ type Owner = Pick<Electron.WebContents, "id" | "on" | "removeListener">;
 export class RecordingOwnerRecovery {
 	private owner: Owner | null = null;
 	private session = {};
+	get pendingRecovery() {
+		return this.recoveryTask;
+	}
 	get sessionToken() {
 		return this.session;
 	}

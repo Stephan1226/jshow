@@ -53,7 +53,7 @@ export function registerNativeStart(context: RecordingHandlerContext) {
 				return await startWindowsCapture(context, source, signal, options);
 			}
 			const visibleWindowBounds = source.id?.startsWith("window:")
-				? await duringStartup(bringSelectedWindowForward(source), signal)
+				? await duringStartup(bringSelectedWindowForward(source, signal), signal)
 				: null;
 			if (signal.aborted) return { success: false, captureCancelled: true };
 			if (process.platform === "linux" && isLinuxPortalCaptureEnabled()) {
