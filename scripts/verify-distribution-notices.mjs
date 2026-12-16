@@ -6,19 +6,13 @@ import { assertFfmpegSourceClearance } from "./ffmpeg-source-clearance.mjs";
 export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 	const directory = path.join(resourcesDir, "licenses");
 	const manifest = JSON.parse(readFileSync(path.join(directory, "manifest.json"), "utf8"));
-	const profile = process.env.RECORDLY_RELEASE_PROFILE || "agpl";
-	if ((manifest.releaseProfile ?? "agpl") !== profile)
-		throw new Error(
-			`Expected ${profile} distribution notices, found ${manifest.releaseProfile}.`,
-		);
 	if (
-		profile === "official" &&
+		manifest.releaseProfile !== "agpl" ||
 		!readFileSync(path.join(directory, "LICENSE.md")).equals(
-			readFileSync(new URL("../build/recordly-official-license.txt", import.meta.url)),
+			readFileSync(new URL("../LICENSE.md", import.meta.url)),
 		)
-	) {
-		throw new Error("Packaged official terms differ from the checked-in desktop licence.");
-	}
+	)
+		throw new Error("Missing or incorrect jshow AGPLv3 terms.");
 	const { platform, arch } = manifest;
 	const metadata = path.join(directory, "ffmpeg", "ffmpeg");
 	const sources = path.join(directory, "ffmpeg", "sources");

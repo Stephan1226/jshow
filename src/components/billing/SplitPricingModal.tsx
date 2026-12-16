@@ -19,7 +19,7 @@ import "./SplitPricingModal.css";
 
 /** Stripe states where a started subscription is waiting on a working payment method. */
 const PAYMENT_FAILED_STATUSES = new Set(["incomplete", "past_due", "unpaid"]);
-const upgradeIconUrl = `${import.meta.env.BASE_URL}app-icons/recordlymac-512.png`;
+const upgradeIconUrl = `${import.meta.env.BASE_URL}app-icons/jshow-512.png`;
 
 function PlanPrice({ price }: { price: CloudBillingPrice }) {
 	const t = useScopedT("billing");

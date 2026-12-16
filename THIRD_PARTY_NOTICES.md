@@ -1,9 +1,8 @@
 # Third-party notices
 
-Desktop installers include this document, Recordly's license, dependency notices,
-and the cursor source/license files in the application's `resources/licenses`
-directory (`Recordly.app/Contents/Resources/licenses` on macOS). Each component
-retains its own license; Recordly terms do not replace third-party permissions.
+jshow is an independent fork of [Recordly](https://github.com/webadderallorg/Recordly), modified on 16 December 2026. Original authors retain their copyrights. jshow is distributed under the GNU AGPLv3 without warranty.
+
+Desktop packages include this document, the AGPLv3 license, source information, dependency notices and the cursor source/license files in the application's `resources/licenses` directory (`jshow.app/Contents/Resources/licenses` on macOS). Each component retains its own license.
 
 ## OpenScreen
 

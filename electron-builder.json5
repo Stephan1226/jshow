@@ -1,8 +1,7 @@
 // @see - https://www.electron.build/configuration/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "dev.recordly.app",
-  "electronUpdaterCompatibility": ">=2.16",
+  "appId": "com.stephan1226.jshow",
   "asar": true,
   "electronFuses": {
     "enableNodeOptionsEnvironmentVariable": false,
@@ -17,13 +16,7 @@
     "node_modules/sherpa-onnx-*/**",
     "electron/native/bin/**"
   ],
-  "productName": "Recordly",
-  "protocols": [
-    {
-      "name": "Recordly authentication",
-      "schemes": ["recordly"]
-    }
-  ],
+  "productName": "jshow",
   "npmRebuild": true,
   "buildDependenciesFromSource": true,
   "compression": "normal",
@@ -43,7 +36,7 @@
     // Speech model weights belong in userData after an explicit model download.
     "!**/ggml-*.bin",
     "!**/*.onnx",
-    "!**/recordly-model.json",
+    "!**/jshow-model.json",
     "!node_modules/ffmpeg-static/ffmpeg.sources/**",
     "!node_modules/ffmpeg-static/ffmpeg.exe.sources/**",
     "!windows-ffmpeg/**",
@@ -77,59 +70,40 @@
   "publish": null,
 
   "mac": {
+    "minimumSystemVersion": "14.0",
     "hardenedRuntime": true,
     "entitlements": "build/entitlements.mac.plist",
     "entitlementsInherit": "build/entitlements.mac.inherit.plist",
-    "target": [
-      {
-        "target": "dmg",
-        "arch": ["x64", "arm64"]
-      },
-      {
-        "target": "zip",
-        "arch": ["x64", "arm64"]
-      }
-    ],
-    "icon": "icons/icons/mac/Recordly.icon",
-    "artifactName": "${productName}-${arch}.${ext}",
+    "target": ["zip"],
+    "icon": "icons/icons/mac/icon.icns",
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
     "extendInfo": {
-      "NSAudioCaptureUsageDescription": "Recordly needs audio capture permission to record system audio.",
-      "NSCameraUsageDescription": "Recordly needs camera access to record webcam video.",
-      "NSMicrophoneUsageDescription": "Recordly needs microphone access to record voice audio.",
+      "NSAudioCaptureUsageDescription": "jshow needs audio capture permission to record system audio.",
+      "NSCameraUsageDescription": "jshow needs camera access to record webcam video.",
+      "NSMicrophoneUsageDescription": "jshow needs microphone access to record voice audio.",
       "NSCameraUseContinuityCameraDeviceType": true,
       "CFBundleDocumentTypes": [
         {
-          "CFBundleTypeName": "Recordly Project",
+          "CFBundleTypeName": "jshow Project",
           "CFBundleTypeRole": "Editor",
-          "CFBundleTypeExtensions": ["recordly"],
+          "CFBundleTypeExtensions": ["jshow"],
           "CFBundleTypeIconFile": "icon.icns",
           "LSHandlerRank": "Owner",
-          "LSItemContentTypes": ["dev.recordly.app.project"]
+          "LSItemContentTypes": ["com.stephan1226.jshow.project"]
         }
       ],
       "UTExportedTypeDeclarations": [
         {
-          "UTTypeIdentifier": "dev.recordly.app.project",
-          "UTTypeDescription": "Recordly Project",
+          "UTTypeIdentifier": "com.stephan1226.jshow.project",
+          "UTTypeDescription": "jshow Project",
           "UTTypeConformsTo": ["public.json"],
           "UTTypeTagSpecification": {
-            "public.filename-extension": ["recordly"],
-            "public.mime-type": "application/x-recordly-project"
+            "public.filename-extension": ["jshow"],
+            "public.mime-type": "application/x-jshow-project"
           }
         }
       ]
     }
-  },
-  "dmg": {
-    "icon": "icons/icons/mac/icon.icns",
-    // dmg-builder pairs dmg-background@2x.png into a Retina TIFF automatically.
-    "background": "build/dmg-background.png",
-    "iconSize": 100,
-    "iconTextSize": 13,
-    "contents": [
-      { "x": 180, "y": 200, "type": "file" },
-      { "x": 480, "y": 200, "type": "link", "path": "/Applications" }
-    ]
   },
   "linux": {
     "target": [
@@ -155,7 +129,7 @@
       }
     ],
     "icon": "icons/icons/win/icon.ico",
-    "executableName": "Recordly",
+    "executableName": "jshow",
     "artifactName": "${productName}-windows-${arch}.${ext}"
   },
   "nsis": {
@@ -164,6 +138,6 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Recordly"
+    "shortcutName": "jshow"
   }
 }

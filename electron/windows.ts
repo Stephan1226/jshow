@@ -48,8 +48,7 @@ const nodeRequire = createRequire(import.meta.url);
 const APP_ROOT = path.join(electronWindowsDir, "..");
 const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
 const RENDERER_DIST = path.join(APP_ROOT, "dist");
-const WINDOW_ICON_FILENAME =
-	process.platform === "darwin" ? "recordlymac-512.png" : "recordly-512.png";
+const WINDOW_ICON_FILENAME = "jshow-512.png";
 // Resolved here rather than from VITE_PUBLIC: main.ts sets that only after this
 // module loads, so dev would otherwise read stale icons from an old dist build.
 const WINDOW_ICON_PATH = path.join(
@@ -109,8 +108,8 @@ ipcMain.on("get-editor-startup-view", (event) => {
 				projectPath: currentProjectPath,
 				videoPath: currentVideoPath,
 				recordingVideoPath: currentRecordingSession?.videoPath,
-				devInput: process.env.RECORDLY_DEV_OPEN_RECORDING_INPUT,
-				smokeExport: process.env.RECORDLY_SMOKE_EXPORT === "1",
+				devInput: process.env.JSHOW_DEV_OPEN_RECORDING_INPUT,
+				smokeExport: process.env.JSHOW_SMOKE_EXPORT === "1",
 			});
 });
 
@@ -119,65 +118,65 @@ function getEditorWindowQuery(): Record<string, string> {
 		windowType: "editor",
 	};
 
-	if (process.env.RECORDLY_DEV_OPEN_RECORDING_INPUT) {
-		query.devOpenInput = process.env.RECORDLY_DEV_OPEN_RECORDING_INPUT;
+	if (process.env.JSHOW_DEV_OPEN_RECORDING_INPUT) {
+		query.devOpenInput = process.env.JSHOW_DEV_OPEN_RECORDING_INPUT;
 	}
-	if (process.env.RECORDLY_DEV_OPEN_RECORDING_WEBCAM) {
-		query.devOpenWebcam = process.env.RECORDLY_DEV_OPEN_RECORDING_WEBCAM;
+	if (process.env.JSHOW_DEV_OPEN_RECORDING_WEBCAM) {
+		query.devOpenWebcam = process.env.JSHOW_DEV_OPEN_RECORDING_WEBCAM;
 	}
 
-	if (process.env.RECORDLY_SMOKE_EXPORT === "1") {
+	if (process.env.JSHOW_SMOKE_EXPORT === "1") {
 		query.smokeExport = "1";
-		if (process.env.RECORDLY_SMOKE_EXPORT_INPUT) {
-			query.smokeInput = process.env.RECORDLY_SMOKE_EXPORT_INPUT;
+		if (process.env.JSHOW_SMOKE_EXPORT_INPUT) {
+			query.smokeInput = process.env.JSHOW_SMOKE_EXPORT_INPUT;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_OUTPUT) {
-			query.smokeOutput = process.env.RECORDLY_SMOKE_EXPORT_OUTPUT;
+		if (process.env.JSHOW_SMOKE_EXPORT_OUTPUT) {
+			query.smokeOutput = process.env.JSHOW_SMOKE_EXPORT_OUTPUT;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_USE_NATIVE === "1") {
+		if (process.env.JSHOW_SMOKE_EXPORT_USE_NATIVE === "1") {
 			query.smokeUseNativeExport = "1";
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_ENCODING_MODE) {
-			query.smokeEncodingMode = process.env.RECORDLY_SMOKE_EXPORT_ENCODING_MODE;
+		if (process.env.JSHOW_SMOKE_EXPORT_ENCODING_MODE) {
+			query.smokeEncodingMode = process.env.JSHOW_SMOKE_EXPORT_ENCODING_MODE;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_SHADOW_INTENSITY) {
-			query.smokeShadowIntensity = process.env.RECORDLY_SMOKE_EXPORT_SHADOW_INTENSITY;
+		if (process.env.JSHOW_SMOKE_EXPORT_SHADOW_INTENSITY) {
+			query.smokeShadowIntensity = process.env.JSHOW_SMOKE_EXPORT_SHADOW_INTENSITY;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_WEBCAM_INPUT) {
-			query.smokeWebcamInput = process.env.RECORDLY_SMOKE_EXPORT_WEBCAM_INPUT;
+		if (process.env.JSHOW_SMOKE_EXPORT_WEBCAM_INPUT) {
+			query.smokeWebcamInput = process.env.JSHOW_SMOKE_EXPORT_WEBCAM_INPUT;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_WEBCAM_SHADOW) {
-			query.smokeWebcamShadow = process.env.RECORDLY_SMOKE_EXPORT_WEBCAM_SHADOW;
+		if (process.env.JSHOW_SMOKE_EXPORT_WEBCAM_SHADOW) {
+			query.smokeWebcamShadow = process.env.JSHOW_SMOKE_EXPORT_WEBCAM_SHADOW;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_WEBCAM_SIZE) {
-			query.smokeWebcamSize = process.env.RECORDLY_SMOKE_EXPORT_WEBCAM_SIZE;
+		if (process.env.JSHOW_SMOKE_EXPORT_WEBCAM_SIZE) {
+			query.smokeWebcamSize = process.env.JSHOW_SMOKE_EXPORT_WEBCAM_SIZE;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_PIPELINE) {
-			query.smokePipelineModel = process.env.RECORDLY_SMOKE_EXPORT_PIPELINE;
+		if (process.env.JSHOW_SMOKE_EXPORT_PIPELINE) {
+			query.smokePipelineModel = process.env.JSHOW_SMOKE_EXPORT_PIPELINE;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_BACKEND) {
-			query.smokeBackendPreference = process.env.RECORDLY_SMOKE_EXPORT_BACKEND;
+		if (process.env.JSHOW_SMOKE_EXPORT_BACKEND) {
+			query.smokeBackendPreference = process.env.JSHOW_SMOKE_EXPORT_BACKEND;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_RENDER_BACKEND) {
-			query.smokeRenderBackend = process.env.RECORDLY_SMOKE_EXPORT_RENDER_BACKEND;
+		if (process.env.JSHOW_SMOKE_EXPORT_RENDER_BACKEND) {
+			query.smokeRenderBackend = process.env.JSHOW_SMOKE_EXPORT_RENDER_BACKEND;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_MAX_ENCODE_QUEUE) {
-			query.smokeMaxEncodeQueue = process.env.RECORDLY_SMOKE_EXPORT_MAX_ENCODE_QUEUE;
+		if (process.env.JSHOW_SMOKE_EXPORT_MAX_ENCODE_QUEUE) {
+			query.smokeMaxEncodeQueue = process.env.JSHOW_SMOKE_EXPORT_MAX_ENCODE_QUEUE;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_MAX_DECODE_QUEUE) {
-			query.smokeMaxDecodeQueue = process.env.RECORDLY_SMOKE_EXPORT_MAX_DECODE_QUEUE;
+		if (process.env.JSHOW_SMOKE_EXPORT_MAX_DECODE_QUEUE) {
+			query.smokeMaxDecodeQueue = process.env.JSHOW_SMOKE_EXPORT_MAX_DECODE_QUEUE;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_MAX_PENDING_FRAMES) {
-			query.smokeMaxPendingFrames = process.env.RECORDLY_SMOKE_EXPORT_MAX_PENDING_FRAMES;
+		if (process.env.JSHOW_SMOKE_EXPORT_MAX_PENDING_FRAMES) {
+			query.smokeMaxPendingFrames = process.env.JSHOW_SMOKE_EXPORT_MAX_PENDING_FRAMES;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_PROJECT) {
-			query.smokeProject = process.env.RECORDLY_SMOKE_EXPORT_PROJECT;
+		if (process.env.JSHOW_SMOKE_EXPORT_PROJECT) {
+			query.smokeProject = process.env.JSHOW_SMOKE_EXPORT_PROJECT;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_QUALITY) {
-			query.smokeQuality = process.env.RECORDLY_SMOKE_EXPORT_QUALITY;
+		if (process.env.JSHOW_SMOKE_EXPORT_QUALITY) {
+			query.smokeQuality = process.env.JSHOW_SMOKE_EXPORT_QUALITY;
 		}
-		if (process.env.RECORDLY_SMOKE_EXPORT_FPS) {
-			query.smokeFps = process.env.RECORDLY_SMOKE_EXPORT_FPS;
+		if (process.env.JSHOW_SMOKE_EXPORT_FPS) {
+			query.smokeFps = process.env.JSHOW_SMOKE_EXPORT_FPS;
 		}
 	}
 
@@ -673,7 +672,7 @@ export function createHudOverlayWindow(): BrowserWindow {
 		backgroundColor: "#00000000",
 		resizable: false,
 		alwaysOnTop: true,
-		// The HUD is Recordly's persistent top-level window, so it owns the
+		// The HUD is jshow's persistent top-level window, so it owns the
 		// Windows taskbar entry while auxiliary overlays stay hidden there.
 		...getHudOverlayTaskbarOptions(process.platform),
 		hasShadow: false,
@@ -715,7 +714,7 @@ export function createHudOverlayWindow(): BrowserWindow {
 		applyHudOverlayCaptureProtectionToWindow(win, hudOverlayHiddenFromCapture);
 		if (process.platform === "win32") {
 			// A focusable window is required for a Windows taskbar entry, but the
-			// always-on-top HUD must not steal focus when Recordly starts.
+			// always-on-top HUD must not steal focus when jshow starts.
 			win.showInactive();
 		} else {
 			win.show();
@@ -985,7 +984,7 @@ export function createUpdateToastWindow(): BrowserWindow {
 
 	win.setVisibleOnAllWorkspaces(true, {
 		visibleOnFullScreen: true,
-		// Keep Recordly a foreground application so macOS does not temporarily
+		// Keep jshow a foreground application so macOS does not temporarily
 		// remove its Dock icon while showing an overlay window.
 		skipTransformProcessType: process.platform === "darwin",
 	});
@@ -1200,7 +1199,7 @@ export function createEditorWindow(): BrowserWindow {
 		resizable: true,
 		alwaysOnTop: false,
 		skipTaskbar: false,
-		title: "Recordly",
+		title: "jshow",
 		show: false,
 		backgroundColor: "#000000",
 		webPreferences: {
@@ -1644,7 +1643,7 @@ export function createCountdownWindow(): BrowserWindow {
 
 	win.setVisibleOnAllWorkspaces(true, {
 		visibleOnFullScreen: true,
-		// Keep Recordly a foreground application so macOS does not temporarily
+		// Keep jshow a foreground application so macOS does not temporarily
 		// remove its Dock icon while showing the countdown.
 		skipTransformProcessType: process.platform === "darwin",
 	});
@@ -1783,7 +1782,7 @@ export function isCapturePickerWebContents(contents: WebContents): boolean {
 
 /**
  * Outlines the area being recorded. The outline sits just outside the recorded
- * rectangle and belongs to Recordly, which recordings exclude, so it never shows
+ * rectangle and belongs to jshow, which recordings exclude, so it never shows
  * up in the video.
  */
 export function showAreaRecordingBorder(area: {

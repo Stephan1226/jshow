@@ -47,7 +47,7 @@ export default function PermissionAccessoryWindow() {
 						className="h-14 w-full cursor-grab justify-start gap-3 rounded-xl px-3 text-sm font-medium active:cursor-grabbing"
 					>
 						<img
-							src="/app-icons/recordlymac-128.png"
+							src="/app-icons/jshow-128.png"
 							alt=""
 							className="size-9 shrink-0"
 						/>
@@ -60,7 +60,7 @@ export default function PermissionAccessoryWindow() {
 					</Button>
 				</div>
 				<p className="text-xs leading-relaxed text-muted">
-					Drag the Recordly icon into the {permission} list above, then turn it on.
+					Drag the jshow icon into the {permission} list above, then turn it on.
 				</p>
 				{error && (
 					<p role="alert" className="text-xs text-danger">

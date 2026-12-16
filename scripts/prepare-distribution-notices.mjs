@@ -203,16 +203,10 @@ export async function prepareDistributionNotices({
 	outputDir,
 	platform = process.platform,
 	arch = process.arch,
-	releaseProfile = process.env.RECORDLY_RELEASE_PROFILE || "agpl",
+	releaseProfile = process.env.JSHOW_RELEASE_PROFILE || "agpl",
 }) {
-	if (releaseProfile !== "agpl" && releaseProfile !== "official")
-		throw new Error(`Unknown Recordly release profile: ${releaseProfile}`);
-	const licenseSource = path.join(
-		projectDir,
-		releaseProfile === "official" ? "build/recordly-official-license.txt" : "LICENSE.md",
-	);
-	if (releaseProfile === "official" && !(await readFile(licenseSource, "utf8")).trim())
-		throw new Error("The official desktop licence is empty.");
+	if (releaseProfile !== "agpl") throw new Error("jshow releases use AGPLv3.");
+	const licenseSource = path.join(projectDir, "LICENSE.md");
 	const os = { darwin: "mac", win32: "win", linux: "linux" }[platform];
 	if (!os) throw new Error(`Unsupported distribution platform: ${platform}`);
 	for (const file of requiredLegalFiles) {
@@ -306,10 +300,13 @@ export async function prepareDistributionNotices({
 	} catch {
 		/* Source archives can be built without Git metadata. */
 	}
-	const sourceNotice =
-		releaseProfile === "official"
-			? `Recordly ${metadata.version} official binary\nSource repository: https://github.com/webadderallorg/Recordly\nRecorded checkout revision: ${revision}\nSee THIRD_PARTY_NOTICES.md and the component notices and source materials in this directory. Third-party components remain available under their respective licenses.\n`
-			: `Recordly ${metadata.version}\nSource repository: https://github.com/webadderallorg/Recordly\nRecorded checkout revision: ${revision}\nCheckout includes uncommitted changes: ${dirty}\n\nThe recorded revision identifies the checkout base; when changes are present it is not the complete source for this binary. Distributors must provide the corresponding source for the actual build alongside the release. Previous release source: https://github.com/webadderallorg/Recordly/releases\n\nCursor source and its original licenses/provenance are included under assets/cursors. Third-party licenses remain applicable to their respective components, independently of any Recordly commercial terms. Caption model weights are downloaded separately; see THIRD_PARTY_NOTICES.md for model attribution and license links.\n`;
+	const sourceNotice = `jshow ${metadata.version} (just showing) — modified 2026-12-16
+Independent fork of Recordly by webadderallorg and contributors.
+AGPL-3.0. No warranty. See LICENSE.md and THIRD_PARTY_NOTICES.md.
+Source: https://github.com/Stephan1226/jshow/tree/${revision === "unavailable" ? `v${metadata.version}` : revision}
+Source archives and build inputs: https://github.com/Stephan1226/jshow/releases/tag/v${metadata.version}
+${dirty ? "This checkout may include uncommitted changes. Provide all modified sources before distributing." : "Clean source checkout."}
+`;
 
 	await writeFile(path.join(outputDir, "SOURCE_CODE.txt"), sourceNotice);
 	const manifest = {
