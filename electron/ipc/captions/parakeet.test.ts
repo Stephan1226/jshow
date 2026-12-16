@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./parakeetModel", () => ({ assertParakeetModelDirectory: vi.fn() }));
 
-import { mergeParakeetWindows, parseParakeetWords } from "./parakeet";
+import {
+	alignParakeetWord,
+	applyParakeetAlignments,
+	mergeParakeetWindows,
+	parseParakeetWords,
+} from "./parakeet";
 
 describe("Parakeet word timestamps", () => {
 	it("joins SentencePiece tokens and punctuation, preserving acoustic pauses and durations", () => {
@@ -95,8 +100,71 @@ describe("Parakeet word timestamps", () => {
 	});
 });
 
+describe("Parakeet padding inside a word", () => {
+	const word = { text: "quiet.", startMs: 28_160, endMs: 29_920, leadingSpace: true };
+	it("only narrows sustained digital padding and keeps even the quietest PCM16 sample", () => {
+		const pcm = new Float32Array(32_000);
+		pcm[600 * 16 + 15] = -1 / 32768;
+		pcm[1000 * 16] = 1 / 32768;
+		expect(alignParakeetWord(word, pcm, 28_000)).toEqual({
+			...word,
+			startMs: 28_560,
+			endMs: 29_041,
+		});
+	});
+	it("ignores silence outside the word, short gaps and low background levels", () => {
+		const pcm = new Float32Array(32_000);
+		pcm.fill(1 / 32768, 360 * 16 - 1, 1720 * 16 + 1);
+		expect(alignParakeetWord(word, pcm, 28_000)).toBe(word);
+		pcm.fill(-1 / 32768);
+		expect(alignParakeetWord(word, pcm, 28_000)).toBe(word);
+	});
+	it("does not infer speech from neighboring words, empty intervals or partial windows", () => {
+		const pcm = new Float32Array(32_000);
+		pcm[160 * 16 - 1] = 1;
+		pcm[1920 * 16] = 1;
+		expect(alignParakeetWord(word, pcm, 28_000)).toBe(word);
+		pcm[900 * 16] = 1;
+		expect(alignParakeetWord(word, pcm.subarray(0, 16_000), 28_000)).toBe(word);
+		expect(alignParakeetWord(word, pcm, 28_200)).toBe(word);
+	});
+	it("retains a positive duration when speech reaches either boundary", () => {
+		const pcm = new Float32Array(32_000);
+		pcm[160 * 16] = 1;
+		expect(alignParakeetWord(word, pcm, 28_000)).toEqual({ ...word, endMs: 28_201 });
+		pcm.fill(0);
+		pcm[1920 * 16 - 1] = 1;
+		expect(alignParakeetWord(word, pcm, 28_000)).toEqual({ ...word, startMs: 29_879 });
+	});
+});
+
 describe("Parakeet overlapping audio windows", () => {
 	const word = (text: string, startMs: number, endMs: number) => ({ text, startMs, endMs });
+	it("leaves all conflicting raw intervals unchanged even if the seam jumps back several words", () => {
+		const left = [
+			word("before", 28000, 28700),
+			word("a", 29200, 29400),
+			word("b", 29400, 29760),
+			word("shared", 29760, 30000),
+		];
+		const right = [
+			word("shared", 29200, 29280),
+			word("d", 29280, 29680),
+			word("e", 29680, 30000),
+			word("after", 30000, 30400),
+		];
+		const merged = mergeParakeetWindows(left, right, 30000);
+		expect(merged).toEqual([...left.slice(0, 3), ...right]);
+		const aligned = new WeakMap(
+			merged.map((w) => [w, { ...w, startMs: w.startMs + 20, endMs: w.endMs - 20 }]),
+		);
+		expect(applyParakeetAlignments(merged, aligned)).toEqual([
+			aligned.get(merged[0]),
+			...merged.slice(1, -1),
+			aligned.get(merged[merged.length - 1]),
+		]);
+	});
+
 	it("uses neighboring words to align a repeated word despite shifted estimates", () => {
 		const previous = [
 			word("go", 29000, 29080),

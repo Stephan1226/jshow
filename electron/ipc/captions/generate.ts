@@ -1,9 +1,9 @@
 import { execFile, spawnSync } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { app } from "electron";
 import { whisperLanguage } from "../../../src/shared/captionLanguages";
 import type { CaptionModelId } from "../../../src/shared/captionModels";
 import { getFfmpegBinaryPath } from "../ffmpeg/binary";
@@ -336,14 +336,11 @@ async function generateCaptionsForSource(
 		await ensureReadableFile(whisperModelPath);
 	}
 
-	const tempBase = path.join(
-		app.getPath("temp"),
-		`jshow-captions-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-	);
-	const wavPath = `${tempBase}.wav`;
-	const outputBase = `${tempBase}-whisper`;
-	const srtPath = `${outputBase}.srt`;
-	const jsonPath = `${outputBase}.json`;
+	// Keep this track's PCM and recognition output together. Use the
+	// process temp directory so an isolated run can own all artifacts.
+	const scratch = await fs.mkdtemp(path.join(tmpdir(), "jshow-captions-"));
+	const wavPath = path.join(scratch, "input.wav");
+	const outputBase = path.join(scratch, "whisper");
 
 	try {
 		const audioSource = await extractCaptionAudioSource({
@@ -433,11 +430,9 @@ async function generateCaptionsForSource(
 			audioSourceLabel: audioSource.label,
 		};
 	} finally {
-		await Promise.allSettled([
-			fs.rm(wavPath, { force: true }),
-			fs.rm(srtPath, { force: true }),
-			fs.rm(jsonPath, { force: true }),
-		]);
+		await fs.rm(scratch, { recursive: true, force: true, maxRetries: 3 }).catch(() => {
+			console.warn("[auto-captions] Unable to remove temporary transcription files");
+		});
 	}
 }
 

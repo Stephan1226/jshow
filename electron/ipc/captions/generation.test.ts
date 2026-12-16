@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
 	readFile: vi.fn(),
 	stat: vi.fn(),
 	rm: vi.fn(),
+	mkdtemp: vi.fn(),
 	companions: vi.fn(),
 	delay: vi.fn(),
 	session: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock("node:fs/promises", () => ({
 		readFile: mocks.readFile,
 		stat: mocks.stat,
 		rm: mocks.rm,
+		mkdtemp: mocks.mkdtemp,
 	},
 }));
 vi.mock("electron", () => ({ app: { getPath: () => "/tmp" } }));
@@ -85,7 +87,8 @@ beforeEach(() => {
 		.mockReset()
 		.mockImplementation(async (file: string) => (file.endsWith(".json") ? json : srt));
 	mocks.stat.mockReset().mockResolvedValue({ size: 44 + 2 * 32000 });
-	mocks.rm.mockResolvedValue(undefined);
+	mocks.rm.mockReset().mockResolvedValue(undefined);
+	mocks.mkdtemp.mockReset().mockResolvedValue("/temp/private-caption-job");
 });
 
 const whisperPath = path.resolve("/whisper");
@@ -223,7 +226,15 @@ describe("caption generation pipeline", () => {
 		);
 		expect(whisperCalls()).toHaveLength(1);
 		expect(whisperCalls()[0][1]).toEqual(expect.arrayContaining(["-mc", "0"]));
-		expect(mocks.rm).toHaveBeenCalledTimes(3);
+		expect(mocks.exec.mock.calls[0][1].at(-1)).toBe(
+			path.join("/temp/private-caption-job", "input.wav"),
+		);
+		expect(mocks.rm).toHaveBeenCalledTimes(1);
+		expect(mocks.rm).toHaveBeenCalledWith("/temp/private-caption-job", {
+			recursive: true,
+			force: true,
+			maxRetries: 3,
+		});
 	});
 
 	it("uses the selected managed model over stale engine paths and requests word timestamps", async () => {
@@ -379,6 +390,15 @@ describe("Parakeet caption generation", () => {
 		expect(result.cues[0].words?.map((word) => [word.startMs, word.endMs])).toEqual([
 			[100, 400],
 			[800, 1100],
+		]);
+	});
+	it("removes only its isolated scratch directory on recognizer failure", async () => {
+		mocks.parakeet.mockRejectedValueOnce(new Error("decode failed"));
+		await expect(generateAutoCaptionsFromVideo({ videoPath: "/video.mp4" })).rejects.toThrow(
+			"decode failed",
+		);
+		expect(mocks.rm.mock.calls).toEqual([
+			["/temp/private-caption-job", { recursive: true, force: true, maxRetries: 3 }],
 		]);
 	});
 	it("explicit Parakeet overrides a stale saved Whisper model", async () => {
