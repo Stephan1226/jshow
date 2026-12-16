@@ -99,8 +99,20 @@ test("Linux source list announces an empty result and describes the source type"
 				);
 			}
 			return [
-				{ id: "screen:1:0", name: "Primary display", display_id: "1" },
-				{ id: "window:101:0", name: "Document" },
+				{
+					id: "screen:1:0",
+					name: "Primary display",
+					display_id: "1",
+					thumbnail: null,
+					appIcon: null,
+				},
+				{
+					id: "window:101:0",
+					name: "Document",
+					display_id: "1",
+					thumbnail: null,
+					appIcon: null,
+				},
 			];
 		};
 	});
@@ -126,11 +138,36 @@ test("Linux source enumeration can be retried after a failure", async ({ page })
 		window.electronAPI.getSources = async () => {
 			calls += 1;
 			document.documentElement.dataset.requests = String(calls);
-			if (calls === 1) throw new Error("Test picker unavailable");
-			return [{ id: "screen:1:0", name: "Recovered display", display_id: "1" }];
+			if (calls === 1)
+				return new Promise<ProcessedDesktopSource[]>((_, reject) =>
+					window.addEventListener(
+						"fail-enumeration",
+						() => reject(new Error("Test picker unavailable")),
+						{ once: true },
+					),
+				);
+			return [
+				{
+					id: "screen:1:0",
+					name: "Recovered display",
+					display_id: "1",
+					thumbnail: null,
+					appIcon: null,
+				},
+			];
 		};
 	});
 	await page.goto("/?windowType=source-selector");
+	await expect(page.getByRole("status")).toHaveText("Loading sources…");
+	await page.evaluate(() =>
+		window.dispatchEvent(new StorageEvent("storage", { key: "jshow.locale", newValue: "ko" })),
+	);
+	await expect(page.getByRole("heading", { name: "녹화 소스 선택" })).toBeVisible();
+	await page.evaluate(() => window.dispatchEvent(new Event("fail-enumeration")));
+	await expect(page.getByRole("alert")).toContainText("녹화 소스를 불러올 수 없습니다.");
+	await page.evaluate(() =>
+		window.dispatchEvent(new StorageEvent("storage", { key: "jshow.locale", newValue: "en" })),
+	);
 	await expect(page.getByRole("alert")).toContainText("Could not load recording sources.");
 	await expect(page.locator("html")).toHaveAttribute("data-requests", "1");
 	await page.getByRole("button", { name: "Refresh", exact: true }).click();

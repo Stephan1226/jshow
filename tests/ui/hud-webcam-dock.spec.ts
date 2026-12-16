@@ -17,7 +17,16 @@ async function watchLocalCopies(page: Page) {
 	});
 	await page.route("**/*", (route) => {
 		const request = route.request();
-		if (request.method() === "GET" || request.method() === "HEAD") return route.continue();
+		const url = new URL(request.url());
+		if (
+			url.hostname === "127.0.0.1" &&
+			["GET", "HEAD"].includes(request.method()) &&
+			!url.pathname.includes("/functions/") &&
+			["script", "stylesheet", "document", "image", "font", "media"].includes(
+				request.resourceType(),
+			)
+		)
+			return route.continue();
 		uploads.push(request.url());
 		return route.abort();
 	});

@@ -32,7 +32,8 @@ function LinuxSourceList() {
 	const [sources, setSources] = useState<ProcessedDesktopSource[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [selecting, setSelecting] = useState(false);
-	const [error, setError] = useState<string>();
+	const [errorKey, setError] = useState<"sourcesLoadError" | "selectionError">();
+	const error = errorKey ? t(errorKey) : undefined;
 	const loadingSources = useRef(false);
 	const refresh = useCallback(async () => {
 		// Mount effects can replay while the operating system is still
@@ -50,12 +51,12 @@ function LinuxSourceList() {
 				}),
 			);
 		} catch {
-			setError(t("sourcesLoadError"));
+			setError("sourcesLoadError");
 		} finally {
 			loadingSources.current = false;
 			setLoading(false);
 		}
-	}, [t]);
+	}, []);
 	useEffect(() => {
 		void refresh();
 	}, [refresh]);
@@ -80,7 +81,7 @@ function LinuxSourceList() {
 			const selected = await window.electronAPI.selectSource(source);
 			if (selected?.id !== source.id) throw new Error(t("selectionUnavailable"));
 		} catch {
-			setError(t("selectionError"));
+			setError("selectionError");
 		} finally {
 			setSelecting(false);
 		}

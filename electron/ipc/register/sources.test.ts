@@ -287,3 +287,22 @@ it("does not probe Win32 window styles on other platforms", async () => {
 	await getDesktopSources({ types: ["window"] }, { strict: true });
 	expect(mocks.geometry).not.toHaveBeenCalled();
 });
+
+it("surfaces X11 enumeration failures to the picker and retries even with a warm cache", async () => {
+	const picker = pickerFixture();
+	picker.create();
+	const opts = {
+		types: ["screen", "window"] as ("screen" | "window")[],
+		thumbnailSize: { width: 160, height: 90 },
+	};
+	const request = () =>
+		mocks.handlers.get("get-sources")!({ sender: picker.win.webContents }, opts);
+	mocks.sources
+		.mockResolvedValueOnce([])
+		.mockRejectedValueOnce(new Error("permission revoked"))
+		.mockResolvedValueOnce([{ id: "window:123:0", name: "Document" }]);
+	await getDesktopSources(opts);
+	await expect(request()).rejects.toThrow("Unable to detect");
+	await expect(request()).resolves.toMatchObject([{ id: "window:123:0", name: "Document" }]);
+	expect(mocks.sources).toHaveBeenCalledTimes(3);
+});
