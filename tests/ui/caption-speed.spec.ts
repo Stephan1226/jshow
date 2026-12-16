@@ -1,15 +1,7 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { installDesktopBridge } from "./bridge";
 
-async function seek(page: Page, clip: Locator, timeMs: number) {
-	const end = Number(await clip.getAttribute("data-end-ms"));
-	const box = (await clip.locator(".timeline-block").boundingBox())!;
-	const cap = (await page.getByTestId("playhead-cap").boundingBox())!;
-	await page.mouse.move(cap.x + cap.width / 2, cap.y + cap.height / 2);
-	await page.mouse.down();
-	await page.mouse.move(box.x + (box.width * timeMs) / end, cap.y + cap.height / 2);
-	await page.mouse.up();
-}
+import { seek } from "./seek";
 
 test("captions render in preview and remain synchronized at 1x, 2x and 4x", async ({ page }) => {
 	test.setTimeout(60000);

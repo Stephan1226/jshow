@@ -138,23 +138,57 @@ test("switching landscape to portrait does not stop the camera at 56 pixels mid-
 	await expect(page.locator("main")).toHaveAttribute("data-ready", "true");
 	await page.getByRole("button", { name: "Portrait", exact: true }).click();
 	const camera = page.locator("[data-webcam-overlay]");
-	await expect
-		.poll(() => camera.evaluate((el) => parseFloat((el as HTMLElement).style.width)))
-		.toBeCloseTo(80, 0);
+	const canvas = page.locator("[data-webcam-motion-blur]");
+	const checkPausedSize = async () => {
+		await expect(canvas).toBeHidden();
+		await expect(camera).toBeVisible();
+		await expect
+			.poll(() => camera.evaluate((el) => el.getBoundingClientRect().width))
+			.toBeCloseTo(80, 0);
+	};
+	await checkPausedSize();
 	await page.getByRole("button", { name: "Play", exact: true }).click();
-	await expect
-		.poll(() => camera.evaluate((el) => el.getBoundingClientRect().width), {
-			timeout: 5000,
-			intervals: [50],
-		})
-		.toBeCloseTo(49.45, 0);
-	await expect
-		.poll(() => page.locator("main").getAttribute("data-time"), { timeout: 10000 })
-		.toMatch(/^[4-6]/);
+	await expect(canvas).toBeVisible();
+	const checkPaintedWidth = async (after: number, expected: number) => {
+		await expect
+			.poll(
+				() =>
+					canvas
+						.evaluate((layer: HTMLCanvasElement, after) => {
+							// The canvas retains transparent padding from previous, larger frames.
+							// This fixture has no shadow, so count opaque camera pixels on the widest row.
+							const time = Number(
+								document.querySelector("main")?.getAttribute("data-time"),
+							);
+							if (
+								time < after ||
+								!layer.width ||
+								!layer.height ||
+								!layer.checkVisibility({ checkOpacity: true })
+							)
+								return -1;
+							const pixels = layer
+								.getContext("2d")!
+								.getImageData(0, 0, layer.width, layer.height).data;
+							let width = 0;
+							for (let y = 0; y < layer.height; y++) {
+								let count = 0;
+								for (let x = 0; x < layer.width; x++) {
+									if (pixels[4 * (y * layer.width + x) + 3] >= 128) count++;
+								}
+								width = Math.max(width, count);
+							}
+							return (width * layer.getBoundingClientRect().width) / layer.width;
+						}, after)
+						.then((width) => Math.abs(width - expected)),
+				{ timeout: 6000, intervals: [50] },
+			)
+			.toBeLessThan(1);
+	};
+	await checkPaintedWidth(2, 49.45);
+	await checkPaintedWidth(4, 80);
 	await page.getByRole("button", { name: "Pause", exact: true }).click();
-	await expect
-		.poll(() => camera.evaluate((el) => parseFloat((el as HTMLElement).style.width)))
-		.toBeCloseTo(80, 0);
+	await checkPausedSize();
 });
 
 test("zoom steps near the blur threshold do not alternate shadow renderers", async ({ page }) => {
