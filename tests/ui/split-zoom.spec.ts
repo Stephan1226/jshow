@@ -65,23 +65,30 @@ test("clears all zooms from the toolbar, zoom panel and timeline shortcut in one
 	}
 
 	// Exercise hover geometry at full size before the toolbar contracts.
-	await toolbarClear.hover();
-	await page.mouse.move(5, 5);
-	for (const width of [800, 960, 1080]) {
-		await page.setViewportSize({ width, height: 800 });
-		await expect(toolbarClear).toBeInViewport({ ratio: 1 });
-		await expect
-			.poll(() =>
-				page
-					.locator(".editor-playback")
-					.evaluate((toolbar) => toolbar.scrollWidth - toolbar.clientWidth),
-			)
-			.toBeLessThanOrEqual(1);
+	for (const reducedMotion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion });
+		await page.setViewportSize({ width: 1440, height: 800 });
+		await toolbarClear.hover();
+		const glow = page.locator(".editor-playback-volume > .sliding-highlight");
+		await expect(glow).toHaveAttribute("data-visible", "");
+		await page.mouse.move(5, 5);
+		await expect(glow).not.toHaveAttribute("data-visible", "");
+		for (const width of [800, 960, 1080]) {
+			await page.setViewportSize({ width, height: 800 });
+			await expect(toolbarClear).toBeInViewport({ ratio: 1 });
+			await expect
+				.poll(() =>
+					page
+						.locator(".editor-playback")
+						.evaluate((toolbar) => toolbar.scrollWidth - toolbar.clientWidth),
+				)
+				.toBeLessThanOrEqual(1);
+			await toolbarClear.click();
+			await expect(zooms).toHaveCount(0);
+			await undo.click();
+			await expect(zooms).toHaveCount(2);
+		}
 	}
-	await toolbarClear.click();
-	await expect(zooms).toHaveCount(0);
-	await undo.click();
-	await expect(zooms).toHaveCount(2);
 });
 
 for (const action of ["button", "shortcut"] as const) {
