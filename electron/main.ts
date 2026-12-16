@@ -444,7 +444,7 @@ let defaultTrayIcon: ReturnType<typeof getTrayIcon> | null = null;
 let recordingTrayIcon: ReturnType<typeof getTrayIcon> | null = null;
 
 function getPlatformAppIconFilename(size: 32 | 128 | 512) {
-	const baseName = process.platform === "darwin" ? "recordlymac" : "recordly";
+	const baseName = "jshow";
 	return `app-icons/${baseName}-${size}.png`;
 }
 
@@ -1112,7 +1112,7 @@ function updateTrayMenu(recording: boolean = false) {
 	const trayIcon = recording ? getRecordingTrayIcon() : getDefaultTrayIcon();
 	const trayToolTip = recording
 		? nativeT("stopTooltip", { source: selectedSourceName })
-		: "Recordly";
+		: "jshow";
 	const menuTemplate = recording
 		? [
 				{
@@ -1386,7 +1386,7 @@ app.whenReady().then(async () => {
 	if (process.platform === "win32" && !process.windowsStore) {
 		// Dev gets its own taskbar identity; sharing the installed app's ID makes
 		// Windows show the installed shortcut's icon for dev windows.
-		app.setAppUserModelId(IS_DEV ? "dev.recordly.app.dev" : "dev.recordly.app");
+		app.setAppUserModelId(IS_DEV ? "com.stephan1226.jshow.dev" : "com.stephan1226.jshow");
 	}
 
 	session.defaultSession.setPermissionCheckHandler(

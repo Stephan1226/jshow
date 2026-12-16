@@ -12,7 +12,7 @@ const assets = {
 	"microsoft-logo.svg": ["auth/microsoft-logo.svg", "image/svg+xml"],
 	"recordly-demo.mp4": ["auth/recordly-demo.mp4", "video/mp4"],
 	"recordly-demo.jpg": ["auth/recordly-demo.jpg", "image/jpeg"],
-	"recordly-128.png": ["app-icons/recordly-128.png", "image/png"],
+	"recordly-128.png": ["app-icons/jshow-128.png", "image/png"],
 } as const;
 export function getStaticPaths() {
 	return Object.keys(assets).map((asset) => ({ params: { asset } }));

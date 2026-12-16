@@ -64,7 +64,7 @@ export function startPermissionAccessoryDrag(sender: WebContents) {
 	if (!active || active.window.isDestroyed() || active.window.webContents !== sender)
 		return { success: false };
 	const assets = process.env.VITE_PUBLIC || path.join(app.getAppPath(), "dist");
-	const icon = nativeImage.createFromPath(path.join(assets, "app-icons", "recordlymac-128.png"));
+	const icon = nativeImage.createFromPath(path.join(assets, "app-icons", "jshow-128.png"));
 	if (icon.isEmpty()) return { success: false };
 	sender.startDrag({ file: active.bundle, icon: icon.resize({ width: 64, height: 64 }) });
 	return { success: true };

@@ -1,28 +1,28 @@
 !ifndef BUILD_UNINSTALLER
 !ifdef APP_64
-Var recordlyUpdateNonce
-Var recordlyUpdateParent
-Var recordlyUpdateStage
-Var recordlyUpdateBackup
-Var recordlyUpdateSignal
-Var recordlyUpdateProcess
+Var jshowUpdateNonce
+Var jshowUpdateParent
+Var jshowUpdateStage
+Var jshowUpdateBackup
+Var jshowUpdateSignal
+Var jshowUpdateProcess
 
 !macro customHeader
-  VIAddVersionKey /LANG=1033 "RecordlyUpdateProtocol" "RecordlyStagedUpdate-3a187918d4f640939a87aa5bf14fe2da"
+  VIAddVersionKey /LANG=1033 "JshowUpdateProtocol" "JshowStagedUpdate-3a187918d4f640939a87aa5bf14fe2da"
 
-Function RecordlyStageUpdate
+Function JshowStageUpdate
   SetSilent silent
 
   # Validate the nonce before using it to name any file or directory.
-  StrLen $0 $recordlyUpdateNonce
-  System::Call 'shlwapi::StrSpnW(w "$recordlyUpdateNonce", w "0123456789abcdef") i.r1'
+  StrLen $0 $jshowUpdateNonce
+  System::Call 'shlwapi::StrSpnW(w "$jshowUpdateNonce", w "0123456789abcdef") i.r1'
   ${If} $0 != 32
   ${OrIf} $1 != 32
     SetErrorLevel 2
     Quit
   ${EndIf}
-  ${StdUtils.GetParameter} $recordlyUpdateParent "recordly-parent" "0"
-  ${StdUtils.GetParameter} $R6 "recordly-install-dir" ""
+  ${StdUtils.GetParameter} $jshowUpdateParent "jshow-parent" "0"
+  ${StdUtils.GetParameter} $R6 "jshow-install-dir" ""
   ReadRegStr $R7 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
   ReadRegStr $R8 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $R6 == ""
@@ -64,16 +64,16 @@ Function RecordlyStageUpdate
     Quit
   ${EndIf}
 
-  System::Call 'kernel32::OpenProcess(i 0x100000, i 0, i $recordlyUpdateParent) p.s'
-  Pop $recordlyUpdateProcess
-  ${If} $recordlyUpdateProcess == 0
+  System::Call 'kernel32::OpenProcess(i 0x100000, i 0, i $jshowUpdateParent) p.s'
+  Pop $jshowUpdateProcess
+  ${If} $jshowUpdateProcess == 0
     SetErrorLevel 2
     Quit
   ${EndIf}
-  StrCpy $recordlyUpdateStage "$INSTDIR.recordly-next-$recordlyUpdateNonce"
-  StrCpy $recordlyUpdateBackup "$INSTDIR.recordly-previous-$recordlyUpdateNonce"
-  StrCpy $recordlyUpdateSignal "$EXEDIR\recordly-update-$recordlyUpdateNonce"
-  System::Call 'kernel32::GetFileAttributesW(w "$recordlyUpdateStage") i.r0'
+  StrCpy $jshowUpdateStage "$INSTDIR.jshow-next-$jshowUpdateNonce"
+  StrCpy $jshowUpdateBackup "$INSTDIR.jshow-previous-$jshowUpdateNonce"
+  StrCpy $jshowUpdateSignal "$EXEDIR\jshow-update-$jshowUpdateNonce"
+  System::Call 'kernel32::GetFileAttributesW(w "$jshowUpdateStage") i.r0'
   ${If} $0 != -1
     SetErrorLevel 2
     Quit
@@ -81,9 +81,9 @@ Function RecordlyStageUpdate
 
   InitPluginsDir
   ClearErrors
-  CreateDirectory "$recordlyUpdateStage"
-  IfErrors recordlyStageFailed
-  SetOutPath "$recordlyUpdateStage"
+  CreateDirectory "$jshowUpdateStage"
+  IfErrors jshowStageFailed
+  SetOutPath "$jshowUpdateStage"
   !ifdef COMPRESS
     SetCompress off
   !endif
@@ -93,49 +93,49 @@ Function RecordlyStageUpdate
   !endif
   ClearErrors
   Nsis7z::Extract "$PLUGINSDIR\app-64.${COMPRESSION_METHOD}"
-  IfErrors recordlyStageFailed
+  IfErrors jshowStageFailed
   File "/oname=${UNINSTALL_FILENAME}" "${UNINSTALLER_OUT_FILE}"
-  IfErrors recordlyStageFailed
-  IfFileExists "$recordlyUpdateStage\${APP_EXECUTABLE_FILENAME}" 0 recordlyStageFailed
-  IfFileExists "$recordlyUpdateStage\resources\app.asar" 0 recordlyStageFailed
+  IfErrors jshowStageFailed
+  IfFileExists "$jshowUpdateStage\${APP_EXECUTABLE_FILENAME}" 0 jshowStageFailed
+  IfFileExists "$jshowUpdateStage\resources\app.asar" 0 jshowStageFailed
 
   SetOutPath "$TEMP"
-  IfFileExists "$recordlyUpdateSignal.cancel" recordlyStageFailed
+  IfFileExists "$jshowUpdateSignal.cancel" jshowStageFailed
   ClearErrors
-  FileOpen $0 "$recordlyUpdateStage\.recordly-ready" w
-  IfErrors recordlyStageFailed
+  FileOpen $0 "$jshowUpdateStage\.jshow-ready" w
+  IfErrors jshowStageFailed
   FileClose $0
 
   # The app authorizes activation after rechecking its restart guard. The
   # installer itself waits for the original process to release its files.
-  recordlyWaitForActivation:
-    IfFileExists "$recordlyUpdateSignal.cancel" recordlyStageFailed
-    IfFileExists "$recordlyUpdateSignal.activate" recordlyWaitForExit
-    System::Call 'kernel32::WaitForSingleObject(p $recordlyUpdateProcess, i 250) i.r0'
-    StrCmp $0 258 recordlyWaitForActivation
-    IfFileExists "$recordlyUpdateSignal.cancel" recordlyStageFailed
-    IfFileExists "$recordlyUpdateSignal.activate" recordlyWaitForExit recordlyStageFailed
+  jshowWaitForActivation:
+    IfFileExists "$jshowUpdateSignal.cancel" jshowStageFailed
+    IfFileExists "$jshowUpdateSignal.activate" jshowWaitForExit
+    System::Call 'kernel32::WaitForSingleObject(p $jshowUpdateProcess, i 250) i.r0'
+    StrCmp $0 258 jshowWaitForActivation
+    IfFileExists "$jshowUpdateSignal.cancel" jshowStageFailed
+    IfFileExists "$jshowUpdateSignal.activate" jshowWaitForExit jshowStageFailed
 
-  recordlyWaitForExit:
-    System::Call 'kernel32::WaitForSingleObject(p $recordlyUpdateProcess, i 15000) i.r0'
-    StrCmp $0 0 0 recordlyStageFailed
-    System::Call 'kernel32::CloseHandle(p $recordlyUpdateProcess)'
-    Delete "$recordlyUpdateStage\.recordly-ready"
+  jshowWaitForExit:
+    System::Call 'kernel32::WaitForSingleObject(p $jshowUpdateProcess, i 15000) i.r0'
+    StrCmp $0 0 0 jshowStageFailed
+    System::Call 'kernel32::CloseHandle(p $jshowUpdateProcess)'
+    Delete "$jshowUpdateStage\.jshow-ready"
 
     StrCpy $2 0
-  recordlyMoveOld:
+  jshowMoveOld:
     ClearErrors
-    Rename "$INSTDIR" "$recordlyUpdateBackup"
-    IfErrors 0 recordlyActivate
+    Rename "$INSTDIR" "$jshowUpdateBackup"
+    IfErrors 0 jshowActivate
     IntOp $2 $2 + 1
-    IntCmp $2 32 recordlyReopenOld 0 recordlyReopenOld
+    IntCmp $2 32 jshowReopenOld 0 jshowReopenOld
     Sleep 250
-    Goto recordlyMoveOld
+    Goto jshowMoveOld
 
-  recordlyActivate:
+  jshowActivate:
     ClearErrors
-    Rename "$recordlyUpdateStage" "$INSTDIR"
-    IfErrors recordlyRollBack
+    Rename "$jshowUpdateStage" "$INSTDIR"
+    IfErrors jshowRollBack
     WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion "${VERSION}"
     !ifdef ESTIMATED_SIZE
       WriteRegDWORD SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" EstimatedSize ${ESTIMATED_SIZE}
@@ -145,20 +145,20 @@ Function RecordlyStageUpdate
     ${GetParent} "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}" $0
     CreateDirectory "$0"
     System::Call 'kernel32::CopyFileW(w "$EXEPATH", w "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}", i 0)i'
-    RMDir /r "$recordlyUpdateBackup"
+    RMDir /r "$jshowUpdateBackup"
     !insertmacro quitSuccess
 
-  recordlyRollBack:
+  jshowRollBack:
     ClearErrors
-    Rename "$recordlyUpdateBackup" "$INSTDIR"
-    IfErrors recordlyStageFailed
+    Rename "$jshowUpdateBackup" "$INSTDIR"
+    IfErrors jshowStageFailed
 
-  recordlyReopenOld:
+  jshowReopenOld:
     ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" ""
 
-  recordlyStageFailed:
+  jshowStageFailed:
     SetOutPath "$TEMP"
-    RMDir /r "$recordlyUpdateStage"
+    RMDir /r "$jshowUpdateStage"
     SetErrorLevel 2
     Quit
 FunctionEnd
@@ -169,13 +169,13 @@ FunctionEnd
 !macro customInit
   !ifndef BUILD_UNINSTALLER
     !ifdef APP_64
-      ${StdUtils.GetParameter} $recordlyUpdateNonce "recordly-stage" ""
-      ${If} $recordlyUpdateNonce != ""
-        Call RecordlyStageUpdate
+      ${StdUtils.GetParameter} $jshowUpdateNonce "jshow-stage" ""
+      ${If} $jshowUpdateNonce != ""
+        Call JshowStageUpdate
       ${EndIf}
     !endif
 
-    # Earlier Recordly updaters pass --updated without the /S switch.
+    # Earlier jshow updaters pass --updated without the /S switch.
     ${if} ${isUpdated}
       SetSilent silent
     ${endif}

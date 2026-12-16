@@ -1,18 +1,18 @@
 {
-	"name": "recordly",
-	"productName": "Recordly",
-	"description": "A free, creator-focused screen recorder with auto-zoom, cursor effects, backgrounds, annotations, and more - built for polished videos out of the box.",
-	"author": "webadderall",
-	"homepage": "https://github.com/webadderallorg/Recordly",
+	"name": "jshow",
+	"productName": "jshow",
+	"description": "Just showing. Local screen recording, editing and captions.",
+	"author": "jshow contributors",
+	"homepage": "https://github.com/Stephan1226/jshow",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/webadderallorg/Recordly.git"
+		"url": "https://github.com/Stephan1226/jshow.git"
 	},
 	"bugs": {
-		"url": "https://github.com/webadderallorg/Recordly/issues"
+		"url": "https://github.com/Stephan1226/jshow/issues"
 	},
 	"private": true,
-	"version": "2.0.0",
+	"version": "3.0.0",
 	"type": "module",
 	"scripts": {
 		"dev": "vite --config vite.config.ts",
@@ -20,7 +20,6 @@
 		"postinstall": "node scripts/postinstall.mjs",
 		"install:ffmpeg": "node scripts/install-ffmpeg-static.mjs",
 		"build:ffmpeg-source": "node scripts/install-pinned-ffmpeg.mjs",
-		"env:pull": "node scripts/pull-dev-env.mjs",
 		"build": "npm run build:platform-native-helpers && tsc && vite build --config vite.config.ts && npm run normalize:electron-main-cjs && npm run smoke:electron-main-cjs && electron-builder",
 		"lint": "biome lint .",
 		"lint:fix": "biome lint --write .",
@@ -38,7 +37,6 @@
 		"build:portal-cursor": "node scripts/build-portal-cursor.mjs",
 		"build:mac": "npm run build:platform-native-helpers && tsc && vite build --config vite.config.ts && npm run normalize:electron-main-cjs && npm run smoke:electron-main-cjs && electron-builder --mac",
 		"build:win": "npm run build:platform-native-helpers && tsc && vite build --config vite.config.ts && npm run normalize:electron-main-cjs && npm run smoke:electron-main-cjs && electron-builder --win",
-		"build:win:store": "node scripts/build-windows-store.mjs",
 		"build:linux": "npm run build:platform-native-helpers && tsc && vite build --config vite.config.ts && npm run normalize:electron-main-cjs && npm run smoke:electron-main-cjs && electron-builder --linux",
 		"i18n:check": "node scripts/i18n-check.mjs",
 		"benchmark:export-queues": "node scripts/benchmark-export-queues.mjs",
@@ -46,15 +44,13 @@
 		"smoke:electron-main-cjs": "node scripts/smoke-electron-main-cjs.mjs",
 		"smoke:packaged-binaries": "node scripts/smoke-packaged-binaries.mjs",
 		"smoke:packaged-onboarding": "node scripts/smoke-packaged-onboarding.mjs",
-		"verify:macos-distribution": "node scripts/verify-macos-distribution.mjs",
 		"checksums:release": "node scripts/write-release-checksums.mjs",
-		"release:create": "node scripts/create-release.mjs",
-		"release:check-cloud": "node scripts/check-release-cloud-config.mjs",
 		"test": "vitest --run",
 		"test:watch": "vitest",
 		"typecheck": "tsc --noEmit",
 		"test:ui": "playwright test",
 		"dev:ui": "vite --mode ui --host 127.0.0.1",
+		"env:pull": "node scripts/pull-dev-env.mjs",
 		"announcement-studio": "vite --config vite.studio.config.ts",
 		"return-pages:build": "node scripts/build-return-pages.mjs",
 		"email:build": "npm run return-pages:build && node scripts/build-auth-emails.mjs",
@@ -121,5 +117,6 @@
 		"vitest": "^4.1.12",
 		"web-demuxer": "^4.0.0"
 	},
-	"main": "dist-electron/main.cjs"
+	"main": "dist-electron/main.cjs",
+	"license": "AGPL-3.0-only"
 }

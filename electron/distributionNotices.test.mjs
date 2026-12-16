@@ -8,7 +8,6 @@ import { prepareDistributionNotices } from "../scripts/prepare-distribution-noti
 
 const require = createRequire(import.meta.url);
 const JSON5 = require("json5");
-const storeConfiguration = require("../electron-builder.store.cjs");
 const root = fileURLToPath(new URL("../", import.meta.url));
 const directories = [];
 
@@ -19,7 +18,7 @@ async function put(directory, name, content) {
 }
 
 async function fixture() {
-	const directory = await mkdtemp(path.join(os.tmpdir(), "recordly-notices-"));
+	const directory = await mkdtemp(path.join(os.tmpdir(), "jshow-notices-"));
 	directories.push(directory);
 	for (const name of [
 		"LICENSE.md",
@@ -190,7 +189,7 @@ describe("desktop distribution notices", () => {
 		expect(styles.legalFiles).toContain("upstream/LICENSE");
 		expect(JSON.stringify(manifest)).not.toContain(projectDir);
 		expect(await readFile(path.join(outputDir, "SOURCE_CODE.txt"), "utf8")).toContain(
-			"not the complete source for this binary",
+			"https://github.com/Stephan1226/jshow/",
 		);
 	});
 
@@ -204,34 +203,11 @@ describe("desktop distribution notices", () => {
 		);
 	});
 
-	it("requires official terms and replaces only the app-level license for official builds", async () => {
+	it("rejects the upstream commercial distribution profile", async () => {
 		const projectDir = await fixture();
-		const options = {
-			projectDir,
-			platform: "darwin",
-			arch: "arm64",
-			releaseProfile: "official",
-		};
-		const licencePath = "build/recordly-official-license.txt";
-		await put(projectDir, licencePath, " ");
-		await expect(prepareDistributionNotices(options)).rejects.toThrow(
-			"The official desktop licence is empty.",
-		);
-		await cp(path.join(root, licencePath), path.join(projectDir, licencePath));
-		const { outputDir, manifest } = await prepareDistributionNotices(options);
-		expect(manifest.releaseProfile).toBe("official");
-		expect(await readFile(path.join(outputDir, "LICENSE.md"))).toEqual(
-			await readFile(path.join(projectDir, licencePath)),
-		);
-		expect(await readFile(path.join(outputDir, "SOURCE_CODE.txt"), "utf8")).toContain(
-			"Third-party components remain available under their respective licenses.",
-		);
-		expect(await readFile(path.join(outputDir, "THIRD_PARTY_NOTICES.md"))).toEqual(
-			await readFile(path.join(projectDir, "THIRD_PARTY_NOTICES.md")),
-		);
-		expect(await readFile(path.join(outputDir, "ffmpeg/sources/source.tar.xz"), "utf8")).toBe(
-			"Source archive fixture\n",
-		);
+		await expect(
+			prepareDistributionNotices({ projectDir, releaseProfile: "official" }),
+		).rejects.toThrow("AGPLv3");
 	});
 
 	it("includes the Windows FFprobe distribution provenance alongside the separately packaged executable", async () => {
@@ -256,22 +232,15 @@ describe("desktop distribution notices", () => {
 		).rejects.toThrow("demo-runtime is not installed");
 	});
 
-	it("runs notice preparation and adds an external license resource in desktop and Store configurations", async () => {
+	it("runs notice preparation and adds an external license resource in the desktop configuration", async () => {
 		const base = JSON5.parse(await readFile(path.join(root, "electron-builder.json5"), "utf8"));
 		expect(base.publish).toBeNull();
-		const store = storeConfiguration(undefined, {
-			RECORDLY_STORE_IDENTITY_NAME: "12345.TestRecordly",
-			RECORDLY_STORE_PUBLISHER: "CN=00000000-0000-0000-0000-000000000000",
-			RECORDLY_STORE_PUBLISHER_DISPLAY_NAME: "Test",
-			RECORDLY_STORE_VERSION: "2.0.1",
+		const config = base;
+		expect(config.beforePack).toBe("./scripts/prepare-distribution-notices.mjs");
+		expect(config.extraResources).toContainEqual({
+			from: ".tmp/distribution-notices/${os}-${arch}",
+			to: "licenses",
+			filter: ["**/*"],
 		});
-		for (const config of [base, store]) {
-			expect(config.beforePack).toBe("./scripts/prepare-distribution-notices.mjs");
-			expect(config.extraResources).toContainEqual({
-				from: ".tmp/distribution-notices/${os}-${arch}",
-				to: "licenses",
-				filter: ["**/*"],
-			});
-		}
 	});
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadOnboardingLogo, playOnboardingGlass } from "./onboardingGlass";
 import "./OnboardingIntroWindow.css";
 
-const iconUrl = `${import.meta.env.BASE_URL}app-icons/recordlymac-512.png`;
+const iconUrl = `${import.meta.env.BASE_URL}app-icons/jshow-512.png`;
 const LOGO_HOLD_MS = 400;
 
 export default function OnboardingIntroWindow() {

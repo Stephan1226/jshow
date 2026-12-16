@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /** The product mark, tinted by its surrounding control or wordmark. */
 export function RecordlyMark({ className, style }: { className?: string; style?: CSSProperties }) {
-	const source = `url(${import.meta.env.BASE_URL}app-icons/recordly-mark.svg)`;
+	const source = `url(${import.meta.env.BASE_URL}app-icons/jshow-mark.svg)`;
 	return (
 		<span
 			aria-hidden="true"

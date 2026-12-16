@@ -2,9 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/app-icons/recordly-32.png" />
+    <link rel="icon" type="image/png" href="/app-icons/jshow-32.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Recordly</title>
+    <title>jshow</title>
     <script>
       // Paint the destination shell before the renderer bundle is downloaded or evaluated.
       // Keep recording overlays transparent during their own startup.
@@ -128,7 +128,7 @@
       .loading-preview { container-type: inline-size; }
       .loading-preview-stage { position: relative; container-type: size; display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 0; }
       .loading-preview-stage .loading-preview-frame { width: min(100cqw, calc(100cqh * 16 / 9)); height: min(100cqh, calc(100cqw * 9 / 16)); max-width: 100%; flex: none; }
-      .loading-recordly-mark { position: absolute; inset: 0; margin: auto; width: min(64px, 20cqw, 40cqh); height: min(64px, 20cqw, 40cqh); background: var(--foreground, #252527); mask: url('/app-icons/recordly-mark.svg') center / contain no-repeat; -webkit-mask: url('/app-icons/recordly-mark.svg') center / contain no-repeat; animation: loading-recordly-rotate 2.4s linear infinite; pointer-events: none; }
+      .loading-recordly-mark { position: absolute; inset: 0; margin: auto; width: min(64px, 20cqw, 40cqh); height: min(64px, 20cqw, 40cqh); background: var(--foreground, #252527); mask: url('/app-icons/jshow-mark.svg') center / contain no-repeat; -webkit-mask: url('/app-icons/jshow-mark.svg') center / contain no-repeat; animation: loading-recordly-rotate 2.4s linear infinite; pointer-events: none; }
       html[data-theme="dark"] .loading-recordly-mark { background: var(--foreground, #eeeef0); }
       @keyframes loading-recordly-rotate { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .loading-recordly-mark { animation: none; } }
