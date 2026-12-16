@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { CaptionCuePayload, CaptionWordPayload } from "../types";
+import { captionLookup } from "./captionProcess";
 import { assertParakeetModelDirectory } from "./parakeetModel";
 import { buildCaptionTextFromWords } from "./parser";
 
@@ -218,7 +219,7 @@ export async function transcribeParakeetAudio(
 	signal?: AbortSignal,
 ): Promise<CaptionCuePayload[]> {
 	signal?.throwIfAborted();
-	await assertParakeetModelDirectory(modelPath);
+	await captionLookup(signal, () => assertParakeetModelDirectory(modelPath));
 	signal?.throwIfAborted();
 	let sherpa: Sherpa;
 	try {
@@ -265,7 +266,16 @@ export async function transcribeParakeetAudio(
 			for (let i = 0; i < samples.length; i++) samples[i] = bytes.readInt16LE(i * 2) / 32768;
 			const stream = recognizer.createStream();
 			stream.acceptWaveform({ sampleRate: 16000, samples });
-			const result = await recognizer.decodeAsync(stream);
+			const decoding = recognizer.decodeAsync(stream);
+			// The isolated editor test observes the actual callback boundary,
+			// without recording paths, speech, model output or wall-clock time.
+			const diagnose = Boolean(process.env.JSHOW_DEV_OPEN_RECORDING_INPUT);
+			if (diagnose) console.log("[parakeet] decode-started");
+			const result = await decoding;
+			if (diagnose)
+				console.log(
+					signal?.aborted ? "[parakeet] decode-canceled" : "[parakeet] decode-completed",
+				);
 			signal?.throwIfAborted();
 			const chunkWords = parseParakeetWords(result, start / 16);
 			for (const word of chunkWords) {

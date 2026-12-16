@@ -1,9 +1,8 @@
-import { execFile, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import { whisperLanguage } from "../../../src/shared/captionLanguages";
 import type { CaptionModelId } from "../../../src/shared/captionModels";
 import { getFfmpegBinaryPath } from "../ffmpeg/binary";
@@ -17,6 +16,7 @@ import { recordAppProcessDiagnostic } from "../register/exportDiagnostics";
 import { normalizeVideoSourcePath } from "../utils";
 import { type CaptionAudioCandidate, getCaptionCompanionAudioCandidates } from "./audioCandidates";
 import { resolveInstalledCaptionModel } from "./captionModels";
+import { captionLookup, runCaptionTool } from "./captionProcess";
 import { mergeCaptionSources } from "./mergeSources";
 import { readWhisperCaptionOutput } from "./output";
 import { transcribeParakeetAudio } from "./parakeet";
@@ -31,7 +31,6 @@ import {
 	type SilenceInterval,
 } from "./silence";
 
-const execFileAsync = promisify(execFile);
 const CAPTION_PCM_SAMPLE_RATE = 16_000;
 
 class NoCaptionAudioError extends Error {}
@@ -106,7 +105,7 @@ async function executeWhisper(
 	signal?: AbortSignal,
 ) {
 	try {
-		await execFileAsync(whisperExecutablePath, args, {
+		await runCaptionTool(whisperExecutablePath, args, {
 			signal,
 			timeout,
 			maxBuffer: 20 * 1024 * 1024,
@@ -228,7 +227,9 @@ export async function extractCaptionAudioSource(options: {
 }) {
 	const candidates =
 		options.candidates ??
-		(await resolveCaptionAudioCandidates(options.videoPath, options.signal));
+		(await captionLookup(options.signal, () =>
+			resolveCaptionAudioCandidates(options.videoPath),
+		));
 	const failures: Array<ReturnType<typeof captionAudioFailure>> = [];
 	const logFailedCandidates = (outcome: "recovered" | "failed") => {
 		if (!failures.length) return;
@@ -242,12 +243,14 @@ export async function extractCaptionAudioSource(options: {
 		options.signal?.throwIfAborted();
 		let readingSource = true;
 		try {
-			await ensureReadableFile(candidate.path);
+			await captionLookup(options.signal, () => ensureReadableFile(candidate.path));
 			const delayMs = candidate.label.endsWith("audio sidecar")
-				? ((await getCompanionAudioStartDelayMs(candidate.path)) ?? 0)
+				? ((await captionLookup(options.signal, () =>
+						getCompanionAudioStartDelayMs(candidate.path),
+					)) ?? 0)
 				: 0;
 			readingSource = false;
-			await execFileAsync(
+			await runCaptionTool(
 				options.ffmpegPath,
 				[
 					"-y",
@@ -292,7 +295,7 @@ export async function detectSilenceIntervals(options: {
 	signal?: AbortSignal;
 }): Promise<SilenceInterval[]> {
 	// ffmpeg writes silencedetect results to stderr; the null muxer just runs the filter.
-	const { stderr } = await execFileAsync(
+	const { stderr } = await runCaptionTool(
 		options.ffmpegPath,
 		[
 			"-hide_banner",
@@ -318,7 +321,7 @@ async function generateCaptionsForSource(
 	signal?: AbortSignal,
 ) {
 	signal?.throwIfAborted();
-	const ffmpegPath = await getFfmpegBinaryPath();
+	const ffmpegPath = await captionLookup(signal, getFfmpegBinaryPath);
 	const normalizedVideoPath = normalizeVideoSourcePath(options.videoPath);
 	if (!normalizedVideoPath) {
 		throw new Error("Missing source video path.");
@@ -327,27 +330,31 @@ async function generateCaptionsForSource(
 	// Managed model IDs resolve only verified installations. Legacy callers retain
 	// their explicit runtime/model paths for backwards compatibility.
 	const selectedModel = options.captionModelId
-		? await resolveInstalledCaptionModel(options.captionModelId)
+		? await captionLookup(signal, () => resolveInstalledCaptionModel(options.captionModelId!))
 		: null;
 	const useParakeet = selectedModel
 		? selectedModel.engine === "parakeet"
 		: options.engine === "parakeet" ||
 			(options.engine !== "whisper" && !options.whisperModelPath);
-	const modelStatus = useParakeet ? await getParakeetModelStatus() : null;
+	const modelStatus = useParakeet ? await captionLookup(signal, getParakeetModelStatus) : null;
 	const parakeetModelPath = selectedModel?.path ?? options.parakeetModelPath ?? modelStatus?.path;
 	if (useParakeet && !parakeetModelPath)
 		throw new Error("Download the Parakeet model in Caption settings first.");
 	const whisperExecutablePath = useParakeet
 		? null
-		: await resolveWhisperExecutablePath(options.whisperExecutablePath);
+		: await captionLookup(signal, () =>
+				resolveWhisperExecutablePath(options.whisperExecutablePath),
+			);
 	const whisperModelPath =
 		selectedModel?.path ??
 		(options.whisperModelPath ? path.resolve(options.whisperModelPath) : null);
 	if (!useParakeet) {
 		if (!whisperModelPath || !whisperExecutablePath)
 			throw new Error("Select a Whisper model first.");
-		await ensureReadableFile(whisperExecutablePath, { executable: true });
-		await ensureReadableFile(whisperModelPath);
+		await captionLookup(signal, () =>
+			ensureReadableFile(whisperExecutablePath, { executable: true }),
+		);
+		await captionLookup(signal, () => ensureReadableFile(whisperModelPath));
 	}
 
 	// Keep this track's PCM and recognition output together. Use the
@@ -467,7 +474,12 @@ export async function generateAutoCaptionsFromVideo(
 	signal?: AbortSignal,
 ) {
 	signal?.throwIfAborted();
-	const candidates = await resolveCaptionAudioCandidates(options.videoPath, signal);
+	// Only the optional audio-status probe requests strict metadata inspection.
+	// Ordinary transcription can still use a primary track or linked sidecar
+	// when a recording manifest is missing, corrupt or unreadable.
+	const candidates = await captionLookup(signal, () =>
+		resolveCaptionAudioCandidates(options.videoPath),
+	);
 	const microphone = candidates.filter((source) => source.label === "microphone audio sidecar");
 	const system = candidates.filter((source) => source.label === "system audio sidecar");
 	const secondary = candidates.filter(

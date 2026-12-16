@@ -15,17 +15,9 @@ const mocks = vi.hoisted(() => ({
 	managedModel: vi.fn(),
 	recordAppProcessDiagnostic: vi.fn(),
 }));
-vi.mock("node:child_process", () => ({
-	execFile: (...args: unknown[]) => {
-		const callback = args.pop() as (error: Error | null, result: unknown) => void;
-		Promise.resolve()
-			.then(() => mocks.exec(...args))
-			.then(
-				(result) => callback(null, result ?? { stderr: "" }),
-				(error) => callback(error, undefined),
-			);
-	},
-	spawnSync: vi.fn(),
+vi.mock("./captionProcess", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./captionProcess")>()),
+	runCaptionTool: async (...args: unknown[]) => (await mocks.exec(...args)) ?? { stderr: "" },
 }));
 vi.mock("node:fs/promises", () => ({
 	default: {
@@ -369,6 +361,30 @@ it("falls back to linked webcam audio when mic exists and other secondary source
 });
 
 describe("canceling a caption request", () => {
+	it("retains normal source lookup when cancellation is available", async () => {
+		const signal = new AbortController().signal;
+		const result = await generateAutoCaptionsFromVideo(options, signal);
+		expect(mocks.companions).toHaveBeenCalledWith(options.videoPath, undefined);
+		expect(mocks.session).toHaveBeenCalledWith(options.videoPath, undefined);
+		expect(result.cues[0].text).toBe("Hello world.");
+	});
+	it("does not wait for metadata on a disconnected volume or start extraction later", async () => {
+		const controller = new AbortController();
+		let resume!: () => void;
+		mocks.companions.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resume = () => resolve([]);
+				}),
+		);
+		const job = generateAutoCaptionsFromVideo(options, controller.signal);
+		controller.abort();
+		await expect(job).rejects.toMatchObject({ name: "AbortError" });
+		resume();
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(mocks.exec).not.toHaveBeenCalled();
+		expect(mocks.mkdtemp).not.toHaveBeenCalled();
+	});
 	it("skips all preparation once shutdown is committed", async () => {
 		const controller = new AbortController();
 		controller.abort();

@@ -51,7 +51,7 @@ Run from the checkout with the prepared npm dependencies and the matching Apple 
 
 The English timing test uses the macOS Daniel voice twice across two 30-second window boundaries. It checks the text, word timings and intervening silence in the saved project. By default it downloads Parakeet v3 (670 MB) to a temporary profile. To repeat the test offline, set `JSHOW_PARAKEET_SMOKE_MODEL` to the absolute path of a trusted, verified `parakeet-tdt-0.6b-v3-int8` directory from jshow. Five files, including the installation marker, are copied to an isolated profile. The original directory stays untouched.
 
-`npm run smoke:caption-quit` includes the English timing test, then clicks Regenerate Captions. It waits for the app to hold the extracted WAV open during recognition using macOS `lsof`, requests termination of that test process, and checks the exit status, saved captions and scratch directory. Use `npm run smoke:parakeet` to run only the timing checks.
+`npm run smoke:caption-quit` includes the English timing test, then clicks Regenerate Captions. The test changes a caption, waits for a native decode to start, requests termination of the test process and checks that its callback returns before exit. It also verifies scratch cleanup and reopens the edited project from Home in a fresh process with the same profile. Use `npm run smoke:parakeet` to run only the timing checks.
 
 For the standalone PCM test, set `JSHOW_PARAKEET_SMOKE_MODEL` as above. It is skipped unless both the directory and a mono PCM16 WAV at 16 kHz with speech across the three-second mark and a duration under nine seconds are supplied. Use Daniel to generate the same phrase as the editor check.
 
