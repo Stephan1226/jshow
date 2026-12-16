@@ -80,5 +80,6 @@
 	"recordingRelinkFailed": "Não foi possível reconectar a gravação",
 	"pauseRecordingTrackFailed": "A gravação da tela foi pausada, mas não foi possível pausar uma faixa de câmera ou áudio.",
 	"resumeRecordingTrackFailed": "A gravação da tela foi retomada, mas não foi possível retomar uma faixa de câmera ou áudio.",
-	"captionFilesSaveFailed": "O vídeo foi salvo, mas não foi possível salvar alguns arquivos de legendas."
+	"captionFilesSaveFailed": "O vídeo foi salvo, mas não foi possível salvar alguns arquivos de legendas.",
+	"newerEdits": "O projeto foi editado ao abrir outro arquivo. Tente novamente."
 }

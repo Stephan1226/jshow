@@ -80,5 +80,6 @@
 	"recordingRelinkFailed": "Không liên kết lại được bản ghi",
 	"pauseRecordingTrackFailed": "Ứng dụng đã tạm dừng ghi màn hình nhưng chưa tạm dừng được một luồng camera hoặc âm thanh.",
 	"resumeRecordingTrackFailed": "Ứng dụng đã tiếp tục ghi màn hình nhưng chưa tiếp tục được một luồng camera hoặc âm thanh.",
-	"captionFilesSaveFailed": "Đã lưu video nhưng không lưu được một số tệp phụ đề."
+	"captionFilesSaveFailed": "Đã lưu video nhưng không lưu được một số tệp phụ đề.",
+	"newerEdits": "Dự án hiện tại đã được chỉnh sửa khi mở tệp khác. Hãy thử lại."
 }

@@ -80,5 +80,6 @@
 	"recordingRelinkFailed": "Kayıt yeniden bağlanamadı",
 	"pauseRecordingTrackFailed": "Ekran kaydı duraklatıldı ancak kamera veya ses parçası duraklatılamadı.",
 	"resumeRecordingTrackFailed": "Ekran kaydı devam ettirildi ancak kamera veya ses parçası devam ettirilemedi.",
-	"captionFilesSaveFailed": "Video kaydedildi ancak bazı altyazı dosyaları kaydedilemedi."
+	"captionFilesSaveFailed": "Video kaydedildi ancak bazı altyazı dosyaları kaydedilemedi.",
+	"newerEdits": "Başka bir dosya açılırken geçerli proje düzenlendi. Tekrar deneyin."
 }

@@ -80,5 +80,6 @@
 	"recordingRelinkFailed": "De opname kon niet opnieuw worden gekoppeld",
 	"pauseRecordingTrackFailed": "De schermopname is gepauzeerd, maar een camera- of audiotrack kon niet worden gepauzeerd.",
 	"resumeRecordingTrackFailed": "De schermopname is hervat, maar een camera- of audiotrack kon niet worden hervat.",
-	"captionFilesSaveFailed": "De video is opgeslagen, maar sommige ondertitelbestanden konden niet worden opgeslagen."
+	"captionFilesSaveFailed": "De video is opgeslagen, maar sommige ondertitelbestanden konden niet worden opgeslagen.",
+	"newerEdits": "Het huidige project is bewerkt tijdens het openen van een ander bestand. Probeer het opnieuw."
 }

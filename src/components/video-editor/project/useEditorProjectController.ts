@@ -196,6 +196,7 @@ export function useEditorProjectController(input: Input) {
 		remountPreview: input.remountPreview,
 	});
 	const openActions = useProjectOpenActions({
+		currentProjectSnapshot: lifecycle.currentProjectSnapshot,
 		project: input.project,
 		appearance: input.appearance,
 		videoPlaybackRef: input.videoPlaybackRef,

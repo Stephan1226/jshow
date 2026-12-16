@@ -38,11 +38,12 @@ try {
 	page.setDefaultTimeout(15000);
 	page.on("pageerror", (e) => errors.push(e.message));
 	const button = (name) => page.getByRole("button", { name, exact: true });
-	const open = async (file) => {
+	const open = async (file, beforeReady) => {
 		await app.evaluate(
 			({ app }, target) => app.emit("open-file", { preventDefault: () => undefined }, target),
 			file,
 		);
+		if (beforeReady) await beforeReady();
 		await expect(page.locator(".editor-header-title")).toContainText(
 			path.basename(file, ".jshow"),
 			{ timeout: 15000 },
@@ -103,12 +104,40 @@ try {
 			["Hello just showing", 2150, 4350],
 		],
 	);
+	// Hold only this scratch document's first atomic rename, so the Finder
+	// event is guaranteed to arrive while the first write is still in flight.
+	await app.evaluate((_electron, destination) => {
+		const fs = process.getBuiltinModule("node:fs/promises");
+		const rename = fs.rename;
+		globalThis.testRenamePending = false;
+		fs.rename = async (from, to) => {
+			if (to !== destination) return rename(from, to);
+			fs.rename = rename;
+			await new Promise((resolve) => {
+				globalThis.testRenamePending = true;
+				const timeout = setTimeout(resolve, 10000);
+				globalThis.releaseTestRename = () => {
+					clearTimeout(timeout);
+					resolve();
+				};
+			});
+			return rename(from, to);
+		};
+	}, intro);
 	await open(intro);
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(0);
-	// Save the legacy project for the first time and deliver a Finder
-	// event immediately, while its permanent project id is being assigned.
 	await saveCurrent();
-	await open(project);
+	await expect.poll(() => app.evaluate(() => globalThis.testRenamePending)).toBe(true);
+	await page.evaluate(() => {
+		window.electronAPI.onProjectDocumentReady(() => {
+			document.documentElement.dataset.testFinder = "received";
+		});
+	});
+	await open(project, async () => {
+		await expect(page.locator("html")).toHaveAttribute("data-test-finder", "received");
+		await app.evaluate(() => globalThis.releaseTestRename());
+	});
+	assert(JSON.parse(await readFile(intro, "utf8")).projectId, "First save did not assign an ID");
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(2);
 	await tools();
 	await expect(editor.locator("textarea").first()).toHaveValue("안녕하세요 just showing");
