@@ -107,3 +107,55 @@ describe("transcript edits", () => {
 		expect(displayTimestamp(-2)).toBe("−00:00:00.002");
 	});
 });
+
+it("keeps manual and imported line breaks while preserving word timings", () => {
+	const text = "친구야\nhello";
+	const wrapped = editCueText(cue, text);
+	expect(wrapped.text).toBe(text);
+	expect(wrapped.words).toEqual(cue.words);
+	const next = editCueText(wrapped, "친구야\n  안녕");
+	expect(next.text).toBe("친구야\n  안녕");
+	expect(next.words?.[1]).toMatchObject({ startMs: 940, endMs: 1702, text: "안녕" });
+});
+
+it("allows a text-only correction with an untouched placeholder or old out-of-range cue", () => {
+	const rows = [
+		{ cue: { ...cue, text: "", endMs: 4000 }, text: "" },
+		{ cue, text: "new" },
+	];
+	expect(captionDraftIssue(rows, 0, 2000)).toBeNull();
+	expect(captionDraftIssue(rows, 10, 2000)).toBe("range");
+	expect(captionDraftIssue(rows, 0, 5000, true)).toBe("invalidText");
+});
+
+it("keeps literal SubRip arrows and WebVTT identifiers that also name metadata blocks", () => {
+	const arrow = { ...cue, text: "home --> settings" };
+	expect(parseSubtitleFile(serializeSrt([arrow]))[0].text).toBe(arrow.text);
+	const withIds = parseSubtitleFile(
+		"WEBVTT\n\nREGION\n00:00.100 --> 00:00.300\nFirst\n\nSTYLE\n00:00.400 --> 00:00.500\nSecond",
+	);
+	expect(withIds.map((c) => c.text)).toEqual(["First", "Second"]);
+	expect(editCueText(withIds[0], "Changed").exactTiming).toBe(true);
+	expect(() =>
+		parseSubtitleFile(
+			"00:00:00,000 --> 00:00:01,000\nFirst\n00:00:01,000 --> 00:00:02,000\nSecond",
+		),
+	).toThrow();
+});
+
+it("bounds total work even when each individual replacement fits", () => {
+	const rows = captionDrafts(
+		Array.from({ length: 12000 }, () => ({ ...cue, text: "a".repeat(40) })),
+	);
+	expect(() => replaceInDrafts(rows, "a", "x ".repeat(50))).toThrow();
+	expect(() => replaceInDrafts(rows, "a", "x".repeat(100))).toThrow();
+	const full = Array.from({ length: 300 }, () => ({ cue, text: "word ".repeat(400) }));
+	expect(captionDraftIssue(full, 0, 3000)).toBe("limit");
+	expect(
+		captionDraftIssue(
+			full.map((r) => ({ ...r, text: "a ".repeat(350) })),
+			0,
+			3000,
+		),
+	).toBe("limit");
+});

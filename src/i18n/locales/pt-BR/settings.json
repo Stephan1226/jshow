@@ -306,7 +306,8 @@
 			"invalidText": "Cada legenda deve conter de 1 a 4.096 caracteres.",
 			"stale": "As legendas mudaram. Reabra o editor.",
 			"previous": "Página anterior",
-			"next": "Próxima página"
+			"next": "Próxima página",
+			"limit": "O texto pode conter até 500.000 caracteres e 100.000 palavras."
 		}
 	},
 	"crop": {

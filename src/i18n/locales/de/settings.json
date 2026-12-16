@@ -306,7 +306,8 @@
 			"invalidText": "Jeder Untertitel braucht 1 bis 4.096 Zeichen.",
 			"stale": "Untertitel wurden geändert. Öffne den Editor erneut.",
 			"previous": "Vorherige Seite",
-			"next": "Nächste Seite"
+			"next": "Nächste Seite",
+			"limit": "Das Transkript darf bis zu 500.000 Zeichen und 100.000 Wörter enthalten."
 		}
 	},
 	"crop": {

@@ -306,7 +306,8 @@
 			"invalidText": "Chaque sous-titre doit contenir de 1 à 4 096 caractères.",
 			"stale": "Les sous-titres ont changé. Rouvrez l’éditeur.",
 			"previous": "Page précédente",
-			"next": "Page suivante"
+			"next": "Page suivante",
+			"limit": "La transcription est limitée à 500 000 caractères et 100 000 mots."
 		}
 	},
 	"crop": {

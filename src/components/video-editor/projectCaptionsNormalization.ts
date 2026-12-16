@@ -57,6 +57,7 @@ export function normalizeProjectCaptions(editor: Partial<ProjectEditorState>) {
 
 					return {
 						id: cue.id,
+						...(cue.exactTiming === true ? { exactTiming: true } : {}),
 						startMs,
 						endMs,
 						text: typeof cue.text === "string" ? cue.text.trim() : "",

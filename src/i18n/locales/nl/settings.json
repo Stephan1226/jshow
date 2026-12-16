@@ -306,7 +306,8 @@
 			"invalidText": "Elke ondertitel moet 1 tot 4096 tekens bevatten.",
 			"stale": "De ondertitels zijn gewijzigd. Open de editor opnieuw.",
 			"previous": "Vorige pagina",
-			"next": "Volgende pagina"
+			"next": "Volgende pagina",
+			"limit": "De tekst mag maximaal 500.000 tekens en 100.000 woorden bevatten."
 		}
 	},
 	"crop": {

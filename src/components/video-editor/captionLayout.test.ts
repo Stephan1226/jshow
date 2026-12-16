@@ -459,3 +459,25 @@ it("preparing Reveal does not add transcript measurements beyond line layout", (
 	};
 	expect(measurements("reveal")).toEqual(measurements("classic"));
 });
+
+it("honors short silences in imported subtitles without changing speech model gap smoothing", () => {
+	const cues = [
+		{ id: "a", startMs: 200, endMs: 1000, text: "First" },
+		{ id: "b", startMs: 1200, endMs: 1900, text: "Second" },
+	];
+	const options = {
+		cues,
+		settings: { ...LEGACY_CAPTION_SETTINGS, enabled: true },
+		maxWidthPx: 500,
+		measureText: (text: string) => text.length * 10,
+	};
+	expect(prepareCaptionLayout(options)(1100)).toBeTruthy();
+	const imported = { ...options, cues: cues.map((cue) => ({ ...cue, exactTiming: true })) };
+	const sample = prepareCaptionLayout(imported);
+	for (const timeMs of [1000, 1100, 1199]) {
+		expect(sample(timeMs)).toBeNull();
+		expect(buildActiveCaptionLayout({ ...imported, timeMs })).toBeNull();
+	}
+	expect(sample(850)?.cue.text).toBe("First");
+	expect(sample(1250)?.cue.text).toBe("Second");
+});

@@ -41,10 +41,21 @@ test("import UTF-8 SRT, replace and shift with one undoable apply", async ({ pag
 	await openTools(page);
 	await expect(dialog.locator("textarea").last()).toHaveValue("다시 만나요");
 	await expect(dialog.getByText("00:00:00.350")).toBeVisible();
+	await dialog.getByRole("textbox", { name: "Find", exact: true }).fill("만나요");
+	await dialog.getByRole("textbox", { name: "Replace with" }).fill("봐요");
+	await dialog.getByRole("button", { name: "Replace all" }).click();
+	await page.keyboard.press("Meta+z");
+	await page.keyboard.press("Control+z");
+	await expect(dialog.getByRole("alert")).toHaveCount(0);
+	await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
 	await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+	const show = page.getByRole("switch", { name: "Show", exact: true });
+	await expect(show).toBeChecked();
 	await page.getByRole("button", { name: "Undo", exact: true }).click();
+	await expect(show).not.toBeChecked();
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(0);
 	await page.getByRole("button", { name: "Redo", exact: true }).click();
+	await expect(show).toBeChecked();
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(2);
 });
 test("VTT import and failed edits leave live captions intact until Apply", async ({ page }) => {
@@ -102,13 +113,11 @@ test("a search reaches another page without changing its time or losing edits on
 			"\n" +
 			(i === 44 ? "Target section" : "Subtitle " + i),
 	);
-	await dialog
-		.locator("input[type=file]")
-		.setInputFiles({
-			name: "long.srt",
-			mimeType: "text/plain",
-			buffer: Buffer.from(entries.join("\n\n")),
-		});
+	await dialog.locator("input[type=file]").setInputFiles({
+		name: "long.srt",
+		mimeType: "text/plain",
+		buffer: Buffer.from(entries.join("\n\n")),
+	});
 	await expect(dialog.locator("textarea")).toHaveCount(30);
 	await dialog.locator("textarea").first().fill("한글로 변경");
 	await dialog.getByRole("textbox", { name: "Find", exact: true }).fill("Target");

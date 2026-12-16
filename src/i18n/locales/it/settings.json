@@ -306,7 +306,8 @@
 			"invalidText": "Ogni sottotitolo deve contenere da 1 a 4096 caratteri.",
 			"stale": "I sottotitoli sono cambiati. Riapri l’editor.",
 			"previous": "Pagina precedente",
-			"next": "Pagina successiva"
+			"next": "Pagina successiva",
+			"limit": "La trascrizione può contenere fino a 500.000 caratteri e 100.000 parole."
 		}
 	},
 	"crop": {

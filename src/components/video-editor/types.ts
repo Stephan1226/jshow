@@ -738,6 +738,8 @@ export function getAudioRegionEarliestStartMs(
 }
 
 export interface CaptionCue {
+	/** Imported subtitle tracks have explicit silence, including very short gaps. */
+	exactTiming?: boolean;
 	id: string;
 	startMs: number;
 	endMs: number;

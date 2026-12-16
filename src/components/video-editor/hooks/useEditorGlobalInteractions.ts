@@ -47,6 +47,10 @@ export function useEditorGlobalInteractions({
 				return;
 			}
 			if (event.defaultPrevented || event.isComposing) return;
+			// A disabled action may leave focus on the page while a transcript
+			// draft is open. Let native input undo work without changing the project.
+			if (typeof document !== "undefined" && document.querySelector?.("[data-caption-tools]"))
+				return;
 			const target = event.target as HTMLElement | null;
 			if (target?.closest?.("[data-recording-library], [data-inline-crop]")) return;
 			const editable =

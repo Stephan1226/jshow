@@ -209,6 +209,7 @@ export function updateCaptionCuesForEditedTarget(
 
 		return {
 			id: cue.id,
+			...(cue.exactTiming ? { exactTiming: true } : {}),
 			startMs: cue.startMs,
 			endMs: cue.endMs,
 			text: captionWordsToText(nextWords),

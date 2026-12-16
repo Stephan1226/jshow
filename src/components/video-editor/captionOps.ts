@@ -113,6 +113,7 @@ export function retimeCue(cues: CaptionCue[], id: string, span: CaptionRetimeSpa
 			: null;
 
 	const nextCueValue: CaptionCue = {
+		...(cue.exactTiming ? { exactTiming: true } : {}),
 		id: cue.id,
 		startMs: newStartMs,
 		endMs: newEndMs,
@@ -154,6 +155,7 @@ export function splitCue(cues: CaptionCue[], id: string, atMs: number): CaptionC
 	const rightWords = normalizeCaptionWordSpacing(words.slice(splitIndex));
 
 	const leftCue: CaptionCue = {
+		...(cue.exactTiming ? { exactTiming: true } : {}),
 		id: cue.id,
 		startMs: cue.startMs,
 		endMs: leftWords[leftWords.length - 1].endMs,
@@ -161,6 +163,7 @@ export function splitCue(cues: CaptionCue[], id: string, atMs: number): CaptionC
 		words: leftWords,
 	};
 	const rightCue: CaptionCue = {
+		...(cue.exactTiming ? { exactTiming: true } : {}),
 		id: createCaptionCueId(),
 		startMs: rightWords[0].startMs,
 		endMs: cue.endMs,
@@ -191,6 +194,7 @@ export function mergeCues(cues: CaptionCue[], idA: string, idB: string): Caption
 	]);
 
 	const mergedCue: CaptionCue = {
+		...(left.exactTiming || right.exactTiming ? { exactTiming: true } : {}),
 		id: left.id,
 		startMs: left.startMs,
 		endMs: right.endMs,

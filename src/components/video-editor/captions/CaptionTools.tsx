@@ -15,6 +15,7 @@ import {
 	parseSubtitleFile,
 	replaceInDrafts,
 	shiftCaptionTimes,
+	TranscriptLimitError,
 } from "./subtitleFile";
 
 export interface CaptionEditorActions {
@@ -69,13 +70,19 @@ function Editor({ cues, actions, disabled, close }: Props & { close: () => void 
 		[rows, query],
 	);
 	const dirty = !!fileName || offset !== 0 || rows.some((row) => row.cue.text !== row.text);
-	const issue = captionDraftIssue(rows, offset, actions.mediaDurationMs());
+	const duration = actions.mediaDurationMs();
+	const issue = useMemo(
+		() => captionDraftIssue(rows, offset, duration, !!fileName),
+		[rows, offset, duration, fileName],
+	);
 	const validation =
-		issue === "range"
-			? ts("captions.tools.range")
-			: issue === "invalidText"
-				? ts("captions.tools.invalidText")
-				: "";
+		issue === "limit"
+			? ts("captions.tools.limit")
+			: issue === "range"
+				? ts("captions.tools.range")
+				: issue === "invalidText"
+					? ts("captions.tools.invalidText")
+					: "";
 	const stale = initial.current !== cues;
 	const changePage = (index: number) => {
 		setPage(index);
@@ -105,8 +112,12 @@ function Editor({ cues, actions, disabled, close }: Props & { close: () => void 
 			setReplacement("");
 			setSelected(null);
 			changePage(0);
-		} catch {
-			setProblem(ts("captions.tools.invalidFile"));
+		} catch (error) {
+			setProblem(
+				error instanceof TranscriptLimitError
+					? ts("captions.tools.limit")
+					: ts("captions.tools.invalidFile"),
+			);
 		} finally {
 			setReading(false);
 		}
@@ -131,7 +142,10 @@ function Editor({ cues, actions, disabled, close }: Props & { close: () => void 
 		>
 			<Modal.Backdrop isDismissable={false} className="bg-black/25">
 				<Modal.Container size="lg" placement="center" scroll="inside">
-					<Modal.Dialog className="max-h-[92vh] w-[min(92vw,740px)] max-w-none gap-0 overflow-hidden p-0">
+					<Modal.Dialog
+						data-caption-tools
+						className="max-h-[92vh] w-[min(92vw,740px)] max-w-none gap-0 overflow-hidden p-0"
+					>
 						<Modal.CloseTrigger aria-label={t("common.actions.close")} />
 						<Modal.Header className="gap-3 px-5 pt-5 pb-4">
 							<Modal.Heading className="pr-9 text-lg font-semibold">
@@ -245,8 +259,12 @@ function Editor({ cues, actions, disabled, close }: Props & { close: () => void 
 												setRows(replaceInDrafts(rows, query, replacement));
 												setSelected(null);
 												setProblem("");
-											} catch {
-												setProblem(ts("captions.tools.invalidText"));
+											} catch (error) {
+												setProblem(
+													error instanceof TranscriptLimitError
+														? ts("captions.tools.limit")
+														: ts("captions.tools.invalidText"),
+												);
 											}
 										}}
 									>

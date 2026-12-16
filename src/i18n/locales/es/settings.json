@@ -306,7 +306,8 @@
 			"invalidText": "Cada subtítulo debe tener de 1 a 4096 caracteres.",
 			"stale": "Los subtítulos han cambiado. Vuelve a abrir el editor.",
 			"previous": "Página anterior",
-			"next": "Página siguiente"
+			"next": "Página siguiente",
+			"limit": "El texto admite hasta 500 000 caracteres y 100 000 palabras."
 		}
 	},
 	"crop": {

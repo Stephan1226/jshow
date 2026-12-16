@@ -26,7 +26,7 @@ const selections = [
 ] as const;
 type StoredSnapshot = Record<(typeof collections)[number], number[]> &
 	Record<(typeof settings)[number], number> &
-	Record<(typeof selections)[number], string | null>;
+	Record<(typeof selections)[number], string | null> & { captionsEnabled?: boolean };
 
 /** Pool shared region/caption objects so 3000 edits do not duplicate all project media. */
 export type PersistedEditorHistory = {
@@ -47,6 +47,7 @@ export function createProjectHistorySnapshot(
 		annotationRegions: editor.annotationRegions ?? [],
 		audioRegions: editor.audioRegions ?? [],
 		autoCaptions: editor.autoCaptions ?? [],
+		captionsEnabled: editor.autoCaptionSettings?.enabled ?? false,
 		sourceAudioTrackSettingsByClip: editor.sourceAudioTrackSettingsByClip ?? {},
 		defaultSourceAudioTrackSettings: editor.defaultSourceAudioTrackSettings ?? {},
 		selectedZoomId: null,
@@ -72,7 +73,7 @@ export function persistEditorHistory(
 		return id;
 	};
 	const encode = (snapshot: EditorHistorySnapshot): StoredSnapshot => {
-		const result = {} as StoredSnapshot;
+		const result = { captionsEnabled: snapshot.captionsEnabled } as StoredSnapshot;
 		for (const key of collections) result[key] = snapshot[key].map(intern);
 		for (const key of settings) result[key] = intern(snapshot[key]);
 		for (const key of selections) result[key] = snapshot[key];
@@ -120,6 +121,11 @@ export function restoreEditorHistory(
 			}
 			for (const key of settings) data[key] = read(snapshot[key]);
 			const normalized = createProjectHistorySnapshot(normalizeProjectEditor(data));
+			// Histories from before visibility was undoable inherit the project's setting.
+			normalized.captionsEnabled =
+				typeof snapshot.captionsEnabled === "boolean"
+					? snapshot.captionsEnabled
+					: (editor.autoCaptionSettings?.enabled ?? false);
 			for (const key of selections)
 				normalized[key] = typeof snapshot[key] === "string" ? snapshot[key] : null;
 			recordEditorHistorySnapshot(shared, normalized, { applyingHistory: true });

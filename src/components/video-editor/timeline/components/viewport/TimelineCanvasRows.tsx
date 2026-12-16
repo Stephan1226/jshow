@@ -6,6 +6,7 @@ import { useScopedT } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
 import { formatBinding } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { captionInOverview, captionViewport } from "../../core/captionViewport";
 import { getEmbeddedCaptionSpan, getRegionDisplaySpan } from "../../core/clipPresentation";
 import {
 	CAPTION_ROW_ID,
@@ -92,7 +93,7 @@ export const TimelineCanvasRows = memo(function TimelineCanvasRows({
 	const {
 		pixelsToValue,
 		valueToPixels,
-		range: { start: rangeStart },
+		range: { start: rangeStart, end: rangeEnd },
 	} = useTimelineContext();
 	const hiddenIds = useMemo(() => new Set(liveHiddenItemIds ?? []), [liveHiddenItemIds]);
 	const { clipItems, zoomItems, captionItems, annotationRows, audioRows } = useMemo(() => {
@@ -161,6 +162,19 @@ export const TimelineCanvasRows = memo(function TimelineCanvasRows({
 				displaySpan: getRegionDisplaySpan(item.span, clips),
 			})),
 		[clipItems, clips],
+	);
+
+	const msPerPixel = pixelsToValue(1);
+	const { blocks: captionBlocks, groups: captionGroups } = useMemo(
+		() =>
+			captionViewport(
+				captionItems,
+				clipPresentation,
+				{ start: rangeStart, end: rangeEnd },
+				msPerPixel,
+				selectedCaptionId,
+			),
+		[captionItems, clipPresentation, rangeStart, rangeEnd, msPerPixel, selectedCaptionId],
 	);
 
 	const zoomGhostSpan =
@@ -328,9 +342,49 @@ export const TimelineCanvasRows = memo(function TimelineCanvasRows({
 							</div>
 						</div>
 					)}
-					{captionItems.map((item) => {
-						const displaySpan = getEmbeddedCaptionSpan(item.span, clipPresentation);
-						if (!displaySpan) return null;
+					{captionGroups.map((group) => {
+						const first = group.blocks[0].item;
+						const label =
+							group.blocks.length === 1
+								? first.label
+								: first.label +
+									" … " +
+									group.blocks[group.blocks.length - 1].item.label;
+						return (
+							<button
+								type="button"
+								key={first.id}
+								data-caption-overview={group.blocks.length}
+								data-timeline-item="true"
+								className="absolute inset-y-0 cursor-pointer rounded-sm border border-white/30 bg-accent hover:brightness-110 focus-visible:outline-2 focus-visible:outline-accent"
+								aria-label={label}
+								title={label}
+								style={{
+									pointerEvents: "auto",
+									[direction === "rtl" ? "right" : "left"]: valueToPixels(
+										group.start - rangeStart,
+									),
+									width: Math.max(1, valueToPixels(group.end - group.start)),
+								}}
+								onMouseDown={(event) => event.stopPropagation()}
+								onPointerDown={(event) => event.stopPropagation()}
+								onClick={(event) => {
+									event.stopPropagation();
+									const r = event.currentTarget.getBoundingClientRect();
+									const position =
+										(direction === "rtl"
+											? r.right - event.clientX
+											: event.clientX - r.left) / Math.max(1, r.width);
+									onSelectCaption?.(
+										event.detail === 0
+											? first.id
+											: captionInOverview(group, position).id,
+									);
+								}}
+							/>
+						);
+					})}
+					{captionBlocks.map(({ item, displaySpan }) => {
 						return (
 							<Item
 								id={item.id}

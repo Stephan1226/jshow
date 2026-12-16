@@ -1,14 +1,25 @@
-import {
-	normalizeCaptionEditText,
-	normalizeCaptionWords,
-	updateCaptionCuesForEditedTarget,
-} from "../captionEditing";
+import { normalizeCaptionWords, updateCaptionCuesForEditedTarget } from "../captionEditing";
 import { createCaptionCue } from "../captionOps";
 import type { CaptionCue } from "../types";
 
 export const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
 export const MAX_CAPTION_LENGTH = 4096;
 const MAX_CUES = 12000;
+const MAX_TEXT_LENGTH = 500000;
+const MAX_WORDS = 100000;
+export class TranscriptLimitError extends Error {}
+
+// A short query can otherwise expand a small file into millions of timed words.
+function measureTranscript() {
+	let length = 0;
+	let words = 0;
+	return (text: string) => {
+		length += text.length;
+		if (length > MAX_TEXT_LENGTH) throw new TranscriptLimitError();
+		words += text.match(/\S+/g)?.length ?? 0;
+		if (words > MAX_WORDS) throw new TranscriptLimitError();
+	};
+}
 
 function timestamp(value: string, vtt: boolean) {
 	const parsed = /^(?:(\d{1,4}):)?([0-5]\d):([0-5]\d)([.,])(\d{3})$/.exec(value);
@@ -35,7 +46,7 @@ export function displayTimestamp(ms: number) {
 	);
 }
 
-function plainText(lines: string[]) {
+function plainText(lines: string[], vtt: boolean) {
 	// Decode once, without handing untrusted markup to a DOM parser.
 	const named: Record<string, string> = {
 		amp: "&",
@@ -48,7 +59,12 @@ function plainText(lines: string[]) {
 		rlm: "\u200f",
 	};
 	const raw = lines.join("\n");
-	if (raw.length > MAX_CAPTION_LENGTH || raw.includes("-->"))
+	if (
+		raw.length > MAX_CAPTION_LENGTH ||
+		(vtt
+			? raw.includes("-->")
+			: lines.some((line) => /^\s*\d{1,4}:\d{2}:\d{2}[.,]\d{3}\s+-->\s+\d/.test(line)))
+	)
 		throw new Error("Invalid subtitle block");
 	return raw
 		.replace(/<br\s*\/?>/gi, "\n")
@@ -80,10 +96,12 @@ export function parseSubtitleFile(data: string): CaptionCue[] {
 	const vtt = /^WEBVTT(?:[ \t\n]|$)/.test(blocks[0]);
 	if (vtt && blocks.shift()!.includes("-->")) throw new Error("Missing WebVTT header separator");
 	const cues: CaptionCue[] = [];
+	const measure = measureTranscript();
 	for (const block of blocks) {
 		const lines = block.split("\n");
 		const first = lines[0].trim();
-		if (vtt && /^(?:NOTE(?:[ \t]|$)|STYLE$|REGION$)/.test(first)) continue;
+		if (vtt && /^(?:NOTE(?:[ \t]|$)|STYLE$|REGION$)/.test(first) && !lines[1]?.includes("-->"))
+			continue;
 		if (!first.includes("-->") && (vtt || /^\d+$/.test(first))) lines.shift();
 		const time = lines
 			.shift()
@@ -93,10 +111,11 @@ export function parseSubtitleFile(data: string): CaptionCue[] {
 			throw new Error("Invalid subtitle block");
 		const startMs = timestamp(time[0], vtt);
 		const endMs = timestamp(time[2], vtt);
-		const text = plainText(lines);
+		const text = plainText(lines, vtt);
+		measure(text);
 		if (!text || endMs <= startMs || startMs < (cues[cues.length - 1]?.endMs ?? 0))
 			throw new Error("Empty, overlapping or unordered subtitles");
-		cues.push(createCaptionCue({ startMs, endMs, text }));
+		cues.push({ ...createCaptionCue({ startMs, endMs, text }), exactTiming: true });
 	}
 	if (!cues.length) throw new Error("No subtitles");
 	return cues;
@@ -106,8 +125,8 @@ export function parseSubtitleFile(data: string): CaptionCue[] {
 export function editCueText(cue: CaptionCue, text: string): CaptionCue {
 	if (cue.text === text) return cue;
 	const words = normalizeCaptionWords(cue);
-	if (!words.length) return { ...cue, text: normalizeCaptionEditText(text) };
-	return (
+	if (!words.length) return { ...cue, text: text.trim() };
+	const edited =
 		updateCaptionCuesForEditedTarget(
 			[cue],
 			{
@@ -125,8 +144,10 @@ export function editCueText(cue: CaptionCue, text: string): CaptionCue {
 				})),
 			},
 			text,
-		)[0] ?? cue
-	);
+		)[0] ?? cue;
+	// Word alignment works on tokens, but the editor and subtitle sidecars
+	// preserve explicit line breaks and intentional spaces in the transcript.
+	return text.trim() ? { ...edited, text: text.trim() } : cue;
 }
 
 export function shiftCaptionTimes(cue: CaptionCue, ms: number): CaptionCue {
@@ -148,27 +169,53 @@ export function captionDrafts(cues: CaptionCue[]): CaptionDraft[] {
 	return cues.map((cue) => ({ cue, text: cue.text }));
 }
 
-export function captionDraftIssue(rows: CaptionDraft[], offset: number, duration: number) {
+export function captionDraftIssue(
+	rows: CaptionDraft[],
+	offset: number,
+	duration: number,
+	imported = false,
+) {
+	if (!Number.isSafeInteger(offset)) return "range";
 	if (
-		!Number.isSafeInteger(offset) ||
-		!Number.isFinite(duration) ||
-		duration <= 0 ||
-		rows.some(({ cue }) => cue.startMs + offset < 0 || cue.endMs + offset > duration)
+		(imported || offset !== 0) &&
+		(!Number.isFinite(duration) ||
+			duration <= 0 ||
+			rows.some(({ cue }) => cue.startMs + offset < 0 || cue.endMs + offset > duration))
 	)
 		return "range";
-	if (rows.some((row) => !row.text.trim() || row.text.length > MAX_CAPTION_LENGTH))
+	if (
+		rows.some(
+			({ cue, text }) =>
+				(imported || text !== cue.text) &&
+				(!text.trim() || text.length > MAX_CAPTION_LENGTH),
+		)
+	)
 		return "invalidText";
+	if (imported || rows.some(({ cue, text }) => cue.text !== text)) {
+		try {
+			const measure = measureTranscript();
+			for (const row of rows) measure(row.text);
+		} catch {
+			return "limit";
+		}
+	}
 	return null;
 }
 
 export function replaceInDrafts(rows: CaptionDraft[], query: string, replacement: string) {
 	if (!query) return rows;
+	const measure = measureTranscript();
 	return rows.map((row) => {
 		// Cap expansion before allocating a potentially very large replacement.
 		const parts = row.text.split(query);
-		if (parts.length === 1) return row;
+		if (parts.length === 1) {
+			measure(row.text);
+			return row;
+		}
 		const length = row.text.length + (parts.length - 1) * (replacement.length - query.length);
 		if (length > MAX_CAPTION_LENGTH) throw new Error("Caption too long");
-		return { ...row, text: parts.join(replacement) };
+		const text = parts.join(replacement);
+		measure(text);
+		return { ...row, text };
 	});
 }
