@@ -77,7 +77,7 @@ class BufferedAudioDecoder {
 afterEach(() => vi.unstubAllGlobals());
 
 it("drains the source audio decoder when input capacity changes before output", async () => {
-	vi.stubGlobal("window", { location: { href: "https://recordly.example/editor" } });
+	vi.stubGlobal("window", { location: { href: "https://jshow.example/editor" } });
 	vi.stubGlobal("AudioDecoder", BufferedAudioDecoder);
 	vi.stubGlobal(
 		"AudioBuffer",
@@ -95,7 +95,7 @@ it("drains the source audio decoder when input capacity changes before output", 
 	);
 
 	const result = await new TestAudioMediaProcessor().streamDecode(
-		"https://recordly.example/source.opus",
+		"https://jshow.example/source.opus",
 	);
 
 	expect(result?.getChannelData(0)).toEqual(new Float32Array(packetCount).fill(0.25));

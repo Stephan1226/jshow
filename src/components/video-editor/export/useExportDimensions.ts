@@ -12,7 +12,6 @@ import {
 } from "@/lib/exporter";
 import { getSourceQualityBitrate } from "@/lib/exporter/exportBitrate";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
-import { capShareDimensions, type ShareResolution } from "../cloud/shareResolution";
 import {
 	calculateMp4ExportDimensions,
 	calculateMp4SourceDimensions,
@@ -132,7 +131,6 @@ export function useExportDimensions({
 		async (
 			frameRate: ExportMp4FrameRate,
 			quality: ExportQuality = "source",
-			shareResolution?: ShareResolution,
 			route?: Pick<Mp4ExportRouting, "pipelineModel" | "backendPreference">,
 		) => {
 			const requested = calculateMp4ExportDimensions(
@@ -141,14 +139,12 @@ export function useExportDimensions({
 				quality,
 				customExportResolution,
 			);
-			const target = shareResolution
-				? capShareDimensions(requested, shareResolution)
-				: requested;
+			const target = requested;
 			// Modern native routes can encode raw frames with bundled FFmpeg when
 			// WebCodecs cannot encode this size. Browser-only routes still probe below.
 			const canUseNativeEncoder = route
 				? route.pipelineModel === "modern" && route.backendPreference !== "webcodecs"
-				: shareResolution !== undefined;
+				: false;
 			if (
 				canUseNativeEncoder &&
 				typeof window.electronAPI?.nativeVideoExportStart === "function"

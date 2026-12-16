@@ -56,7 +56,7 @@ describe("stopWindowsCapture", () => {
 	let proc: CaptureProcess;
 
 	beforeEach(async () => {
-		directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-stop-win-"));
+		directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-stop-win-"));
 		proc = new CaptureProcess();
 		vi.clearAllMocks();
 

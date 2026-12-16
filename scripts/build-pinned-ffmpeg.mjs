@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MAC_SOURCE_ARCHIVES, sourceArchive } from "./build-redistributable-ffmpeg.mjs";
 
-export const PINNED_BUILD_ID = "recordly-ffmpeg-8.1.2-x264-libvpx-zlib-v2";
+export const PINNED_BUILD_ID = "jshow-ffmpeg-8.1.2-x264-libvpx-zlib-v2";
 export const PINNED_SOURCE_ARCHIVES = Object.freeze([
 	...MAC_SOURCE_ARCHIVES,
 	{
@@ -72,12 +72,12 @@ function run(command, args, options, log) {
 function nativeTools(platform) {
 	if (platform === "linux")
 		return { bash: "/bin/bash", objdump: "/usr/bin/objdump", env: { PATH: "/usr/bin:/bin" } };
-	const msys = path.resolve(process.env.RECORDLY_MSYS2_ROOT || "C:/msys64");
+	const msys = path.resolve(process.env.JSHOW_MSYS2_ROOT || "C:/msys64");
 	const bash = path.join(msys, "usr/bin/bash.exe");
 	const objdump = path.join(msys, "ucrt64/bin/objdump.exe");
 	if (!existsSync(bash) || !existsSync(objdump)) {
 		throw new Error(
-			"Set RECORDLY_MSYS2_ROOT to MSYS2 with UCRT64 GCC, NASM, pkgconf and MSYS make installed.",
+			"Set JSHOW_MSYS2_ROOT to MSYS2 with UCRT64 GCC, NASM, pkgconf and MSYS make installed.",
 		);
 	}
 	const systemRoot = process.env.SystemRoot || "C:/Windows";
@@ -124,7 +124,7 @@ async function inspectBinary(binary, tools, platform) {
 
 export async function withPinnedFfmpegWorkspace(use) {
 	const parent = await fs.realpath(os.tmpdir());
-	const prefix = "recordly-ffmpeg-";
+	const prefix = "jshow-ffmpeg-";
 	const work = await fs.mkdtemp(path.join(parent, prefix));
 	const removeWorkspace = async () => {
 		const target = await fs.realpath(work);

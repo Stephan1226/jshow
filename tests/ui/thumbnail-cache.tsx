@@ -10,7 +10,7 @@ import "@/index.css";
 let requests = 0;
 const wallpaperMode = location.search.includes("wallpapers");
 window.electronAPI = {
-	getAssetBasePath: async () => "file:///Applications/Recordly.app/Contents/Resources/assets/",
+	getAssetBasePath: async () => "file:///Applications/jshow.app/Contents/Resources/assets/",
 	generateWallpaperThumbnail: async (path: string) => {
 		if (path.includes("golden-gate"))
 			return new Promise(() => {

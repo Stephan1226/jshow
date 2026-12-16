@@ -1,4 +1,4 @@
-// Adapted from Recordly PRs #1142/#1143 by sam hoang (@samhvw8).
+// Adapted from jshow PRs #1142/#1143 by sam hoang (@samhvw8).
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -21,7 +21,7 @@ const REMUX_TIMEOUT_MS = 10 * 60 * 1000;
  * still plays, so the recording is never lost over this step.
  */
 export async function writeWebmDuration(ffmpegPath: string, filePath: string): Promise<boolean> {
-	const tempDir = await fs.mkdtemp(path.join(path.dirname(filePath), ".recordly-remux-"));
+	const tempDir = await fs.mkdtemp(path.join(path.dirname(filePath), ".jshow-remux-"));
 	const tempPath = path.join(tempDir, "recording.webm");
 	try {
 		await execFileAsync(
@@ -77,7 +77,7 @@ export async function remuxH264WebmToMp4(
 		return null;
 	}
 	const mp4Path = filePath.replace(/\.webm$/i, ".mp4");
-	const tempDir = await fs.mkdtemp(path.join(path.dirname(filePath), ".recordly-remux-"));
+	const tempDir = await fs.mkdtemp(path.join(path.dirname(filePath), ".jshow-remux-"));
 	const tempPath = path.join(tempDir, "recording.mp4");
 	try {
 		await execFileAsync(

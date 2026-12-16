@@ -70,7 +70,7 @@ export function isLinuxPortalCaptureEnabled(
 	return (
 		platform === "linux" &&
 		isLikelyLinuxWaylandSession(env) &&
-		env.RECORDLY_LINUX_PORTAL_CURSOR !== "0"
+		env.JSHOW_LINUX_PORTAL_CURSOR !== "0"
 	);
 }
 
@@ -355,7 +355,7 @@ export async function startLinuxPortalCapture(options: {
 			`${outputPath}.cursor.json`,
 			...(options.systemAudio ? ["--system-audio"] : []),
 			...(options.startPaused ? ["--start-paused"] : []),
-			...(process.env.RECORDLY_LINUX_PORTAL_CURSOR_PERSIST === "1" ? [] : ["--no-persist"]),
+			...(process.env.JSHOW_LINUX_PORTAL_CURSOR_PERSIST === "1" ? [] : ["--no-persist"]),
 		],
 		{ stdio: ["pipe", "pipe", "pipe"] },
 	);

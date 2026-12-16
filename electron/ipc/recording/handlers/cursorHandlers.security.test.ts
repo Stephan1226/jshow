@@ -22,8 +22,8 @@ vi.mock("node:fs/promises", () => ({
 
 vi.mock("electron", () => ({
 	app: {
-		getPath: () => "/recordly-test",
-		getAppPath: () => "/recordly-test",
+		getPath: () => "/jshow-test",
+		getAppPath: () => "/jshow-test",
 	},
 	ipcMain: {
 		handle: (channel: string, handler: (...args: unknown[]) => unknown) => {

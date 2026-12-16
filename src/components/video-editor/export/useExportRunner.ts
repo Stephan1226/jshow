@@ -1,5 +1,4 @@
 import { useCallback, useRef } from "react";
-import { useOptionalBilling } from "@/components/billing/BillingProvider";
 import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
 import type { ExportSettings } from "@/lib/exporter/types";
@@ -11,7 +10,7 @@ import { createSmokeExportProgressSampler } from "../smokeExportProgress";
 import type { ExportBranchContext } from "./exportBranchContext";
 import { getExportFileName } from "./exportFileName";
 import { type PendingExportSave, writeSmokeExportReport } from "./exportPersistence";
-import { type ExportRunnerInput, showExportErrorToast } from "./exportRunnerSupport";
+import { type ExportRunnerInput } from "./exportRunnerSupport";
 import { stopGifSizeEstimates } from "./gifEstimateCache";
 import { runGifExport } from "./runGifExport";
 import { runMp4Export } from "./runMp4Export";
@@ -19,9 +18,6 @@ import { useGifSizeEstimate } from "./useGifSizeEstimate";
 
 export function useExportRunner(input: ExportRunnerInput) {
 	useGifSizeEstimate(input);
-	const billing = useOptionalBilling();
-	const billingRef = useRef(billing);
-	billingRef.current = billing;
 	const inputRef = useRef(input);
 	inputRef.current = input;
 	const recordSuccessfulExport = useCallback((capturedIdentity?: LibraryExportIdentity) => {
@@ -32,16 +28,9 @@ export function useExportRunner(input: ExportRunnerInput) {
 	}, []);
 
 	const handleExport = useCallback(
-		async (
-			settings: ExportSettings,
-			options?: { destination?: "download" | "share" },
-		): Promise<string | undefined> => {
+		async (settings: ExportSettings): Promise<string | undefined> => {
 			const operation = beginAppOperation("export.run");
-			const diagnostics = createExportDiagnostics(
-				settings,
-				options?.destination ?? "download",
-				operation,
-			);
+			const diagnostics = createExportDiagnostics(settings, "download", operation);
 			const runInput = inputRef.current;
 			const exportIdentity = {
 				...runInput.exportIdentity,
@@ -99,22 +88,20 @@ export function useExportRunner(input: ExportRunnerInput) {
 			exportSession.setIsOptimizingGif(false);
 			setExportError(null);
 			clearPendingExportSave();
-			if (options?.destination !== "share") {
-				const fileName = getExportFileName(runInput.projectName, settings.format);
-				exportSession.setSuggestedFileName(fileName);
-				const sidecarFormat =
-					settings.format === "mp4" && settings.includeCaptionSidecar
-						? runInput.captionSidecarPayload?.format
-						: undefined;
-				void window.electronAPI
-					.suggestExportFileName?.(fileName, sidecarFormat)
-					.then((suggested) => {
-						if (suggested && !exportWasCancelled()) {
-							exportSession.setSuggestedFileName(suggested);
-						}
-					})
-					.catch(() => undefined);
-			}
+			const fileName = getExportFileName(runInput.projectName, settings.format);
+			exportSession.setSuggestedFileName(fileName);
+			const sidecarFormat =
+				settings.format === "mp4" && settings.includeCaptionSidecar
+					? runInput.captionSidecarPayload?.format
+					: undefined;
+			void window.electronAPI
+				.suggestExportFileName?.(fileName, sidecarFormat)
+				.then((suggested) => {
+					if (suggested && !exportWasCancelled()) {
+						exportSession.setSuggestedFileName(suggested);
+					}
+				})
+				.catch(() => undefined);
 			const smokeExportStartedAt = smokeExportConfig.enabled ? performance.now() : null;
 
 			try {
@@ -143,8 +130,6 @@ export function useExportRunner(input: ExportRunnerInput) {
 				const branchContext: ExportBranchContext = {
 					input: { ...runInput, videoPath },
 					settings,
-					options,
-					billingRef,
 					previewWidth,
 					previewHeight,
 					effectiveShadowIntensity,
@@ -194,8 +179,6 @@ export function useExportRunner(input: ExportRunnerInput) {
 					});
 				}
 				setExportError(errorMessage);
-				if (options?.destination === "share")
-					showExportErrorToast(`Export failed: ${errorMessage}`);
 				if (smokeExportConfig.enabled) {
 					window.close();
 				}

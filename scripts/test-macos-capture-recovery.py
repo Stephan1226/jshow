@@ -27,7 +27,7 @@ import AppKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 640, height: 360), styleMask: [.titled], backing: .buffered, defer: false)
-window.title = "Recordly recording recovery test"
+window.title = "jshow recording recovery test"
 window.isReleasedWhenClosed = false
 window.level = .floating
 let label = NSTextField(labelWithString: "")
@@ -44,7 +44,7 @@ let start = Date()
 let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
     guard animate else { return }
     let elapsed = Date().timeIntervalSince(start)
-    label.stringValue = String(format: "Recordly test  %.1f s", elapsed)
+    label.stringValue = String(format: "jshow test  %.1f s", elapsed)
     window.contentView!.layer!.backgroundColor = NSColor(calibratedHue: (elapsed / 17).truncatingRemainder(dividingBy: 1), saturation: 0.3, brightness: 0.95, alpha: 1).cgColor
 }
 window.orderFrontRegardless()
@@ -62,7 +62,7 @@ extension ScreenCaptureRecorder {
         guard let active else { return }
         try? await active.stopCapture()
         if permanent { await onCaptureQueue { self.captureFilter = nil } }
-        self.stream(active, didStopWithError: NSError(domain: userStop ? SCStreamErrorDomain : "RecordlyIntegrationTest", code: userStop ? SCStreamError.Code.userStopped.rawValue : 1, userInfo: [NSLocalizedDescriptionKey: "Injected stream interruption"]))
+        self.stream(active, didStopWithError: NSError(domain: userStop ? SCStreamErrorDomain : "JshowIntegrationTest", code: userStop ? SCStreamError.Code.userStopped.rawValue : 1, userInfo: [NSLocalizedDescriptionKey: "Injected stream interruption"]))
     }
 }
 extension RecorderService {

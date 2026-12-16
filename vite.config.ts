@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { treeKillSync } from "vite-plugin-electron";
 import electron from "vite-plugin-electron/simple";
 import {
@@ -12,20 +12,10 @@ import {
 } from "./scripts/electronDevProcessLifecycle";
 import { getElectronDevArgs, prepareElectronDevRuntime } from "./scripts/electronDevRuntime";
 
-function rendererContentSecurityPolicy(mode: string): Plugin {
-	const env = loadEnv(mode, __dirname, "VITE_");
-	const origins = [env.VITE_SUPABASE_URL, env.VITE_CLOUD_SHARE_ENDPOINT].flatMap((value) => {
-		try {
-			const url = new URL(value);
-			return url.protocol === "https:" && !url.username && !url.password ? [url.origin] : [];
-		} catch {
-			return [];
-		}
-	});
+function rendererContentSecurityPolicy(): Plugin {
 	const loopback = "http://127.0.0.1:* http://localhost:*";
-	const cloud = [...new Set(["https://videos.recordly.dev", ...origins])].join(" ");
 	return {
-		name: "recordly-renderer-content-security-policy",
+		name: "jshow-renderer-content-security-policy",
 		apply: "build",
 		transformIndexHtml: {
 			order: "post",
@@ -43,10 +33,10 @@ function rendererContentSecurityPolicy(mode: string): Plugin {
 					"base-uri 'none'",
 					"form-action 'none'",
 					"worker-src 'self' blob:",
-					`connect-src 'self' blob: data: ${loopback} ${cloud} https://fonts.googleapis.com https://fonts.gstatic.com https://api.openverse.org https://upload.wikimedia.org`,
-					`frame-src 'self' ${loopback} ${cloud}`,
+					`connect-src 'self' blob: data: ${loopback} https://fonts.googleapis.com https://fonts.gstatic.com https://api.openverse.org https://upload.wikimedia.org`,
+					`frame-src 'self' ${loopback}`,
 					`img-src 'self' blob: data: file: https: ${loopback}`,
-					`media-src 'self' blob: data: file: ${loopback} ${cloud}`,
+					`media-src 'self' blob: data: file: ${loopback}`,
 					"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
 					"font-src 'self' blob: data: https://fonts.gstatic.com",
 				].join("; ");
@@ -64,7 +54,7 @@ function rendererContentSecurityPolicy(mode: string): Plugin {
 
 function electronMainCjsOutputPlugin(): Plugin {
 	return {
-		name: "recordly-electron-main-cjs-output",
+		name: "jshow-electron-main-cjs-output",
 		enforce: "post",
 		config(config) {
 			// Vite mergeConfig concatenates lib.formats with the plugin's ESM default.
@@ -94,7 +84,7 @@ function electronMainCjsOutputPlugin(): Plugin {
 
 function electronMainCjsGuardPlugin(): Plugin {
 	return {
-		name: "recordly-electron-main-cjs-guard",
+		name: "jshow-electron-main-cjs-guard",
 		closeBundle() {
 			const scriptPath = path.resolve(__dirname, "scripts/smoke-electron-main-cjs.mjs");
 			const result = spawnSync(process.execPath, [scriptPath], {
@@ -115,9 +105,9 @@ function electronMainCjsGuardPlugin(): Plugin {
 // https://vitejs.dev/config/
 const electronHost = process as NodeJS.Process & {
 	electronApp?: ChildProcess;
-	recordlyElectronDevQueue?: ElectronDevQueue;
+	jshowElectronDevQueue?: ElectronDevQueue;
 };
-electronHost.recordlyElectronDevQueue ??= { pending: Promise.resolve() };
+electronHost.jshowElectronDevQueue ??= { pending: Promise.resolve() };
 const lifecycle = createElectronDevLifecycle(
 	{
 		getProcess: () => electronHost.electronApp,
@@ -126,30 +116,30 @@ const lifecycle = createElectronDevLifecycle(
 		},
 		stopProcessTree: treeKillSync,
 	},
-	electronHost.recordlyElectronDevQueue,
+	electronHost.jshowElectronDevQueue,
 );
 
 export default defineConfig(({ mode }) => ({
 	// Renderer-only UI tests must not invalidate a running Electron dev server.
-	cacheDir: process.env.RECORDLY_VITE_CACHE_DIR
-		? path.resolve(__dirname, process.env.RECORDLY_VITE_CACHE_DIR)
+	cacheDir: process.env.JSHOW_VITE_CACHE_DIR
+		? path.resolve(__dirname, process.env.JSHOW_VITE_CACHE_DIR)
 		: path.join(
 				__dirname,
 				"node_modules",
-				mode === "ui" || process.env.RECORDLY_RENDERER_ONLY === "1" ? ".vite-ui" : ".vite",
+				mode === "ui" || process.env.JSHOW_RENDERER_ONLY === "1" ? ".vite-ui" : ".vite",
 			),
 	server: {
 		// A normal Electron launch must share one loopback address and port with other dev launches.
-		...(mode !== "ui" && process.env.RECORDLY_RENDERER_ONLY !== "1"
+		...(mode !== "ui" && process.env.JSHOW_RENDERER_ONLY !== "1"
 			? { host: "127.0.0.1", strictPort: true }
 			: {}),
 		// Keep browser scenarios stable while other workers edit the shared checkout.
-		...(process.env.RECORDLY_UI_TEST_RUN === "1" ? { hmr: false, watch: null } : {}),
+		...(process.env.JSHOW_UI_TEST_RUN === "1" ? { hmr: false, watch: null } : {}),
 	},
 	plugins: [
 		react(),
-		rendererContentSecurityPolicy(mode),
-		...(mode === "ui" || process.env.RECORDLY_RENDERER_ONLY === "1"
+		rendererContentSecurityPolicy(),
+		...(mode === "ui" || process.env.JSHOW_RENDERER_ONLY === "1"
 			? []
 			: [
 					electron({
@@ -162,7 +152,7 @@ export default defineConfig(({ mode }) => ({
 									})
 									.catch((error) =>
 										console.error(
-											"[Recordly dev] Electron restart failed:",
+											"[jshow dev] Electron restart failed:",
 											error,
 										),
 									);
@@ -206,7 +196,7 @@ export default defineConfig(({ mode }) => ({
 									.then(reload)
 									.catch((error) =>
 										console.error(
-											"[Recordly dev] Electron preload reload failed:",
+											"[jshow dev] Electron preload reload failed:",
 											error,
 										),
 									);

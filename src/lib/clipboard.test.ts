@@ -7,8 +7,8 @@ it("uses the desktop bridge even when the renderer clipboard is denied", async (
 	const browser = vi.fn().mockRejectedValue(new Error("Not focused"));
 	vi.stubGlobal("window", { electronAPI: { writeClipboardText: native } });
 	vi.stubGlobal("navigator", { clipboard: { writeText: browser } });
-	await copyTextToClipboard("https://recordly.test/v/123");
-	expect(native).toHaveBeenCalledWith("https://recordly.test/v/123");
+	await copyTextToClipboard("https://jshow.test/v/123");
+	expect(native).toHaveBeenCalledWith("https://jshow.test/v/123");
 	expect(browser).not.toHaveBeenCalled();
 });
 it.each([

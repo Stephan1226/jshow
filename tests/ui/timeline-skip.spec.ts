@@ -9,7 +9,7 @@ test("preview skip buttons visit zooms, clip boundaries, and markers in timeline
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/timeline-skip.recordly",
+			path: "/projects/timeline-skip.jshow",
 			project: {
 				version: 2,
 				videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,

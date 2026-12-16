@@ -10,7 +10,7 @@ import { getGpuSwitches } from "./gpuSwitches";
 it.skipIf(process.platform !== "darwin").each(["standard", "development"] as const)(
 	"captures microphone and camera on macOS with the %s launcher",
 	(launcher) => {
-		const directory = mkdtempSync(path.join(tmpdir(), "recordly-media-policy-"));
+		const directory = mkdtempSync(path.join(tmpdir(), "jshow-media-policy-"));
 		try {
 			const require = createRequire(import.meta.url);
 			const electron = require("electron") as string;

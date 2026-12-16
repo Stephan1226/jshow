@@ -7,7 +7,6 @@ import {
 	RENDERER_LAYER_SUBSTITUTED_EVENT,
 } from "@/lib/exporter/rendererMedia";
 import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
-import type { ShareResolution } from "../cloud/shareResolution";
 import type { Mp4ExportRouting } from "../mp4ExportRouting";
 import type { getSmokeExportConfig } from "../smokeExportConfig";
 import type { useAppearanceState } from "../state/useAppearanceState";
@@ -37,7 +36,6 @@ export type ExportRunnerInput = {
 	ensureSupportedMp4SourceDimensions: (
 		frameRate: ReturnType<typeof useExportSettings>["mp4FrameRate"],
 		quality?: ExportQuality,
-		shareResolution?: ShareResolution,
 		route?: Pick<Mp4ExportRouting, "pipelineModel" | "backendPreference">,
 	) => Promise<SupportedMp4Dimensions>;
 	captionSidecarPayload?: PendingExportSave["captionSidecar"];

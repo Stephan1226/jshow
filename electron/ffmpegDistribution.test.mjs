@@ -13,7 +13,7 @@ import {
 
 const fixtures = [];
 function fixture(overrides = {}) {
-	const directory = mkdtempSync(path.join(os.tmpdir(), "recordly-ffmpeg-provenance-"));
+	const directory = mkdtempSync(path.join(os.tmpdir(), "jshow-ffmpeg-provenance-"));
 	fixtures.push(directory);
 	const binary = path.join(directory, "ffmpeg");
 	const bytes = Buffer.from("unapproved executable fixture");
@@ -106,7 +106,7 @@ describe("FFmpeg redistribution checks", () => {
 const directRelease = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1";
 const invalidArtifact = gzipSync(Buffer.from("unapproved executable fixture"));
 function installTarget(platform = "linux", arch = "x64") {
-	const root = mkdtempSync(path.join(os.tmpdir(), "recordly-ffmpeg-download-"));
+	const root = mkdtempSync(path.join(os.tmpdir(), "jshow-ffmpeg-download-"));
 	fixtures.push(root);
 	return ensureRedistributableFfmpeg({ root, platform, arch });
 }

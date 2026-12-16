@@ -73,14 +73,8 @@ export function registerPermissionHandlers() {
 	);
 	ipcMain.handle("open-external-url", async (_, url: string) => {
 		try {
-			// Only the two displayed contact addresses may launch a mail client; other protocols stay blocked.
 			const parsed = new URL(url);
-			if (
-				parsed.protocol !== "https:" &&
-				parsed.protocol !== "http:" &&
-				url !== "mailto:support@recordly.dev" &&
-				url !== "mailto:youngchen3442@gmail.com"
-			) {
+			if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
 				return { success: false, error: `Blocked non-HTTP URL: ${parsed.protocol}` };
 			}
 			await shell.openExternal(url);

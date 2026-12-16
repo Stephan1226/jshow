@@ -47,7 +47,7 @@ import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
 import { useProjectOpenActions } from "./useProjectOpenActions";
 
-const target = "/projects/reconnect.recordly";
+const target = "/projects/reconnect.jshow";
 const source = "/recordings/original.mp4";
 const url = (port: number, file = source) =>
 	`http://127.0.0.1:${port}/video?path=${encodeURIComponent(file)}&token=fixture-${port}`;
@@ -81,7 +81,7 @@ function bridge(electronAPI: Record<string, unknown>) {
 }
 
 const initialProject = () => ({
-	currentProjectPath: "/projects/current.recordly",
+	currentProjectPath: "/projects/current.jshow",
 	videoSourcePath: source as string | null,
 	videoPath: url(12345),
 	setError: vi.fn(),
@@ -172,7 +172,7 @@ it.each([
 	render({
 		...project,
 		...(kind === "project"
-			? { currentProjectPath: "/projects/new.recordly" }
+			? { currentProjectPath: "/projects/new.jshow" }
 			: kind === "source"
 				? { videoSourcePath: "/recordings/new.mp4" }
 				: { videoPath: url(23456, "/recordings/new.mp4") }),
@@ -191,7 +191,7 @@ it("does not revive a request after switching away and back to the same identity
 	const actions = render(project);
 	const request = actions.handleRelinkProjectRecording(target);
 	await vi.waitFor(() => expect(relink).toHaveBeenCalled());
-	render({ ...project, currentProjectPath: "/projects/other.recordly" });
+	render({ ...project, currentProjectPath: "/projects/other.jshow" });
 	render(project);
 	pending.resolve(result);
 	expect(await request).toBe(false);
@@ -239,7 +239,7 @@ it("does not invalidate an active relink for a discarded render of another proje
 	await vi.waitFor(() => expect(relink).toHaveBeenCalled());
 	// React began work for a different identity, but discarded it before commit.
 	render(
-		{ ...project, currentProjectPath: "/projects/uncommitted.recordly" },
+		{ ...project, currentProjectPath: "/projects/uncommitted.jshow" },
 		undefined,
 		{},
 		false,
@@ -276,7 +276,7 @@ it.each([
 	expect(retry).toBeTypeOf("function");
 	const saveDiscarded = vi.fn().mockResolvedValue(false);
 	render(
-		{ ...project, currentProjectPath: "/projects/discarded.recordly" },
+		{ ...project, currentProjectPath: "/projects/discarded.jshow" },
 		vi.fn(),
 		{ hasUnsavedChanges: true, saveProject: saveDiscarded },
 		false,
@@ -294,7 +294,7 @@ it.each([
 	// The same persistent toast action must adopt a later committed handler.
 	const saveNext = vi.fn().mockResolvedValue(true);
 	const applyNext = vi.fn().mockResolvedValue(true);
-	render({ ...project, currentProjectPath: "/projects/committed.recordly" }, applyNext, {
+	render({ ...project, currentProjectPath: "/projects/committed.jshow" }, applyNext, {
 		hasUnsavedChanges: true,
 		saveProject: saveNext,
 	});
@@ -312,7 +312,7 @@ it.each([
 	},
 	{
 		name: "deletion failure",
-		errors: ["Could not trash project.recordly: EACCES"],
+		errors: ["Could not trash project.jshow: EACCES"],
 		sourcesKept: ["/media/unshared.mp4"],
 		deleted: [],
 	},

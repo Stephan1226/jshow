@@ -60,7 +60,7 @@ const sender = () =>
 	({ isDestroyed: () => false, send: vi.fn() }) as unknown as Electron.WebContents;
 beforeEach(async () => {
 	vi.stubEnv("https_proxy", "http://test-proxy.invalid");
-	state.userData = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-caption-model-test-"));
+	state.userData = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-caption-model-test-"));
 	state.requests = [];
 	state.body = "truncated";
 	state.status = 200;

@@ -9,7 +9,7 @@ test("clears all zooms from the toolbar, zoom panel and timeline shortcut in one
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: true,
-			path: "/projects/clear-zoom.recordly",
+			path: "/projects/clear-zoom.jshow",
 			project: {
 				version: 2,
 				videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
@@ -84,7 +84,7 @@ for (const action of ["button", "shortcut"] as const) {
 		await installDesktopBridgeOverrides(page, () => {
 			window.electronAPI.loadCurrentProjectFile = async () => ({
 				success: true,
-				path: "/projects/split-zoom.recordly",
+				path: "/projects/split-zoom.jshow",
 				project: {
 					version: 2,
 					videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
@@ -114,7 +114,7 @@ for (const action of ["button", "shortcut"] as const) {
 			};
 			window.electronAPI.saveProjectFile = async (project) => {
 				sessionStorage.setItem("test-split-zoom", JSON.stringify(project.editor));
-				return { success: true, path: "/projects/split-zoom.recordly" };
+				return { success: true, path: "/projects/split-zoom.jshow" };
 			};
 		});
 		await page.goto("/?windowType=editor");

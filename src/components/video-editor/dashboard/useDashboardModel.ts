@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
-import { removeProjectShareLinks } from "../cloud/projectShareLinks";
 import type { ProjectLibraryEntry } from "../ProjectBrowserDialog";
 import type { SettingsSection } from "../SettingsSections";
-import { deleteLibraryProjectsWithMedia } from "./deleteLibraryProjects";
 import {
 	compareLibraryEntries,
 	defaultLibrarySortDirection,
@@ -25,8 +23,6 @@ export function useDashboardModel({
 	onOpenProject,
 	onRenameProject,
 	onDeleteProjects,
-	accountId,
-	authToken,
 	open,
 	initialSection = "projects",
 }: DashboardProps) {
@@ -247,30 +243,16 @@ export function useDashboardModel({
 					for (let index = 0; index < paths.length; index += 500)
 						deleted.push(...(await raw.remove(paths.slice(index, index + 500))));
 				} else {
-					// Recheck local references before any permanent cloud mutation.
 					await reviewDeletion(paths);
-					const result = await deleteLibraryProjectsWithMedia({
-						paths,
-						allProjectPaths: entries.map((entry) => entry.path),
-						accountId,
-						token: authToken,
-						removeLocal: async (eligible, options) => {
-							const removed: string[] = [];
-							for (let index = 0; index < eligible.length; index += 500) {
-								const batch = await onDeleteProjects(
-									eligible.slice(index, index + 500),
-									{ ...options, protectedSources: readProtectedSources() },
-								);
-								removed.push(...batch);
-								deleted.push(...batch);
-							}
-							return removed;
-						},
-					});
-					if (result.errors.length) toast.error(result.errors.join("\n"));
+					for (let index = 0; index < paths.length; index += 500) {
+						const batch = await onDeleteProjects(paths.slice(index, index + 500), {
+							includeSources: true,
+							protectedSources: readProtectedSources(),
+						});
+						deleted.push(...batch);
+					}
 				}
 			} finally {
-				if (!isRaw) removeProjectShareLinks(deleted);
 				if (deleted.length) {
 					save((current) =>
 						current.map((folder) => ({

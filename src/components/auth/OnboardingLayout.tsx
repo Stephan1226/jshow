@@ -2,8 +2,7 @@ import { Button, Description, Modal } from "@heroui/react";
 import { ArrowRight } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
-import { RecordlyDemoVideo } from "@/components/ui/RecordlyDemoVideo";
-import { RecordlyMark } from "@/components/ui/RecordlyMark";
+import { JshowMark } from "@/components/ui/JshowMark";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useScopedT } from "@/contexts/I18nContext";
 import "./Onboarding.css";
@@ -35,8 +34,6 @@ export function OnboardingLayout({
 		...(showPermissions ? [{ key: "permissions" as const, label: t("permissions") }] : []),
 	] as const;
 	const reduceMotion = useReducedMotion();
-	const withIntro =
-		new URLSearchParams(window.location.search).get("welcomeSoundtrack") === "intro";
 	const transition = { duration: reduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] as const };
 	return (
 		<div
@@ -56,10 +53,15 @@ export function OnboardingLayout({
 				transition={transition}
 				className="onboarding-artwork relative m-2 overflow-hidden rounded-t-2xl"
 			>
-				<RecordlyDemoVideo
-					className="absolute inset-0"
-					waitForOnboardingIntro={withIntro}
-				/>
+				<div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#074958] to-[#021d2b] text-white">
+					<img
+						className="size-24"
+						alt=""
+						src={`${import.meta.env.BASE_URL}app-icons/jshow-256.png`}
+					/>
+					<div className="text-3xl font-bold tracking-tight">jshow</div>
+					<div className="mt-1 text-sm tracking-wide text-white/70">just showing</div>
+				</div>
 			</motion.div>
 			<motion.div
 				layout={reduceMotion || carousel ? false : "position"}
@@ -153,7 +155,7 @@ export function OnboardingHeader({
 }
 
 function OnboardingTitleLogo() {
-	return <RecordlyMark className="onboarding-title-logo" />;
+	return <JshowMark className="onboarding-title-logo" />;
 }
 
 export function OnboardingTitleBrand() {
@@ -163,14 +165,14 @@ export function OnboardingTitleBrand() {
 			className="inline-flex items-center gap-2 whitespace-nowrap align-bottom"
 		>
 			<OnboardingTitleLogo />
-			Recordly
+			jshow
 		</span>
 	);
 }
 
 export function OnboardingHeroTitle({ text }: { text: string }) {
 	return (
-		<span className="recordly-signin-hero">
+		<span className="jshow-signin-hero">
 			<OnboardingTitle text={text} />
 		</span>
 	);

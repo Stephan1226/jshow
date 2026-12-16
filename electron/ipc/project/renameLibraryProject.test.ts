@@ -5,9 +5,9 @@ import { expect, it } from "vitest";
 import { renameLibraryProject } from "./renameLibraryProject";
 
 it("renames a library project with its preview without overwriting another project", async () => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-rename-"));
-	const original = path.join(dir, "Original.recordly"),
-		target = path.join(dir, "Renamed.recordly");
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-rename-"));
+	const original = path.join(dir, "Original.jshow"),
+		target = path.join(dir, "Renamed.jshow");
 	const sidecars = (file: string) => [`${file}.png`];
 	try {
 		await fs.writeFile(original, "project");
@@ -32,9 +32,9 @@ it("renames a library project with its preview without overwriting another proje
 });
 
 it("moves legacy backups and previews into managed storage while leaving one visible document", async () => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-rename-managed-"));
-	const original = path.join(dir, "Original.recordly"),
-		target = path.join(dir, "Renamed.recordly");
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-rename-managed-"));
+	const original = path.join(dir, "Original.jshow"),
+		target = path.join(dir, "Renamed.jshow");
 	const cache = path.join(dir, ".managed");
 	const sidecars = (file: string) => [
 		[path.join(cache, `${path.basename(file)}.png`), `${file}.png`],
@@ -46,7 +46,7 @@ it("moves legacy backups and previews into managed storage while leaving one vis
 		await fs.writeFile(`${original}.bak`, "previous project");
 		expect(await renameLibraryProject(original, "Renamed", [original], sidecars)).toBe(target);
 		expect((await fs.readdir(dir)).filter((name) => !name.startsWith("."))).toEqual([
-			"Renamed.recordly",
+			"Renamed.jshow",
 		]);
 		expect(await fs.readFile(sidecars(target)[0][0], "utf8")).toBe("preview");
 		expect(await fs.readFile(sidecars(target)[1][0], "utf8")).toBe("previous project");
@@ -56,9 +56,9 @@ it("moves legacy backups and previews into managed storage while leaving one vis
 });
 
 it("preserves unique recovery generations when legacy and managed versions conflict", async () => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-rename-conflict-"));
-	const original = path.join(dir, "Original.recordly"),
-		target = path.join(dir, "Renamed.recordly");
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-rename-conflict-"));
+	const original = path.join(dir, "Original.jshow"),
+		target = path.join(dir, "Renamed.jshow");
 	const sidecars = (file: string) => [[`${file}.managed`, `${file}.bak`]];
 	try {
 		await fs.writeFile(original, "project");
@@ -77,9 +77,9 @@ it("preserves unique recovery generations when legacy and managed versions confl
 });
 
 it("renames a refreshed managed preview even when its older legacy PNG differs", async () => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-rename-previews-"));
-	const original = path.join(dir, "Original.recordly"),
-		target = path.join(dir, "Renamed.recordly");
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-rename-previews-"));
+	const original = path.join(dir, "Original.jshow"),
+		target = path.join(dir, "Renamed.jshow");
 	const cache = path.join(dir, ".managed");
 	const sidecars = (file: string) => [
 		{
@@ -100,7 +100,7 @@ it("renames a refreshed managed preview even when its older legacy PNG differs",
 		);
 		expect((await fs.stat(sidecars(target)[0].paths[0])).mtimeMs).toBe(2000);
 		expect((await fs.readdir(dir)).filter((name) => !name.startsWith("."))).toEqual([
-			"Renamed.recordly",
+			"Renamed.jshow",
 		]);
 		for (const previous of sidecars(original)[0].paths)
 			await expect(fs.access(previous)).rejects.toMatchObject({ code: "ENOENT" });
@@ -110,9 +110,9 @@ it("renames a refreshed managed preview even when its older legacy PNG differs",
 });
 
 it("rolls back a preview replacement when distinct recovery backups still conflict", async () => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-rename-mixed-conflict-"));
-	const original = path.join(dir, "Original.recordly"),
-		target = path.join(dir, "Renamed.recordly");
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-rename-mixed-conflict-"));
+	const original = path.join(dir, "Original.jshow"),
+		target = path.join(dir, "Renamed.jshow");
 	const sidecars = (file: string) => [
 		{ paths: [`${file}.managed.png`, `${file}.png`], kind: "preview" as const },
 		[`${file}.managed.backup`, `${file}.bak`],
@@ -142,9 +142,9 @@ it.each([
 	true,
 	false,
 ])("retires orphan target previews without following symlinks (source preview: %s)", async (withPreview) => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-rename-orphan-"));
-	const source = path.join(dir, "Source.recordly"),
-		target = path.join(dir, "Target.recordly");
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-rename-orphan-"));
+	const source = path.join(dir, "Source.jshow"),
+		target = path.join(dir, "Target.jshow");
 	const victim = path.join(dir, "unrelated.txt");
 	const sidecars = (file: string) => [
 		{ paths: [`${file}.managed.png`, `${file}.png`], kind: "preview" as const },
@@ -174,9 +174,9 @@ it.each([
 });
 
 it("preserves an orphan target recovery generation rather than overwriting it on rename", async () => {
-	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-rename-target-backup-"));
-	const source = path.join(dir, "Source.recordly"),
-		target = path.join(dir, "Target.recordly");
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-rename-target-backup-"));
+	const source = path.join(dir, "Source.jshow"),
+		target = path.join(dir, "Target.jshow");
 	const sidecars = (file: string) => [[`${file}.backup`, `${file}.bak`]];
 	try {
 		await fs.writeFile(source, "source project");

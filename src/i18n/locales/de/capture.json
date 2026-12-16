@@ -31,7 +31,7 @@
 	"screens": "Bildschirme",
 	"windows": "Fenster",
 	"refresh": "Aktualisieren",
-	"updateLabel": "Recordly-Update",
+	"updateLabel": "jshow-Update",
 	"downloadingUpdate": "Update wird heruntergeladen",
 	"transferred": "{{transferred}} von {{total}}",
 	"speed": "{{speed}}/s",

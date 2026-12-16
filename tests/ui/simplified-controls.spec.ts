@@ -64,7 +64,7 @@ test("Generate captions downloads once and continues without a second click", as
 		window.electronAPI.downloadCaptionModel = async () => {
 			document.documentElement.dataset.speechDownloads = "1";
 			await new Promise<void>((resolve) =>
-				window.addEventListener("recordly-test-download", () => resolve(), { once: true }),
+				window.addEventListener("jshow-test-download", () => resolve(), { once: true }),
 			);
 			return { success: true, path: "/models/parakeet-v3" };
 		};
@@ -85,7 +85,7 @@ test("Generate captions downloads once and continues without a second click", as
 	await download.click();
 	await expect(page.locator("html")).toHaveAttribute("data-speech-downloads", "1");
 	await expect(page.getByRole("button", { name: /Downloading/ })).toBeDisabled();
-	await page.evaluate(() => window.dispatchEvent(new Event("recordly-test-download")));
+	await page.evaluate(() => window.dispatchEvent(new Event("jshow-test-download")));
 	await expect(page.locator("html")).toHaveAttribute("data-caption-generations", "1");
 	await expect(
 		page.getByRole("button", { name: "Regenerate Captions", exact: true }),
@@ -108,8 +108,8 @@ test("export shows FPS alongside resolution and keeps CUDA under Advanced", asyn
 			}) as Awaited<ReturnType<typeof window.electronAPI.getNativeExportCapabilities>>;
 	});
 	await page.goto("/?windowType=editor");
-	await page.getByRole("button", { name: "Publish", exact: true }).click();
-	await page.getByRole("row", { name: "Save to device", exact: true }).click();
+	await page.getByRole("button", { name: "Export", exact: true }).click();
+
 	const fps = page.getByRole("grid", { name: "FPS", exact: true });
 	await expect(fps).toBeVisible();
 	await expect(page.getByRole("switch", { name: "NVIDIA CUDA", exact: true })).toHaveCount(0);

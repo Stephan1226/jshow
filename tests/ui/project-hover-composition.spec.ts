@@ -21,7 +21,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 				success: true,
 				entries: [
 					{
-						path: "/projects/complete-scene.recordly",
+						path: "/projects/complete-scene.jshow",
 						name: "Complete scene",
 						updatedAt: 1,
 						thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,

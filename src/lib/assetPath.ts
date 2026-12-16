@@ -69,7 +69,7 @@ export async function getAssetPath(relativePath: string): Promise<string> {
 					// HTTP renderers load bundled files through their own origin.
 					if (base.startsWith("file:") && isWebContext && window.location.origin) {
 						return new URL(
-							`__recordly_assets/${encodedRelativePath}`,
+							`__jshow_assets/${encodedRelativePath}`,
 							`${window.location.origin}/`,
 						).toString();
 					}

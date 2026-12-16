@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 	persistRecordingsDirectory: vi.fn(),
 }));
 vi.mock("electron", () => ({
-	app: { isPackaged: false, getPath: () => "/recordly-user", getAppPath: () => "/recordly" },
+	app: { isPackaged: false, getPath: () => "/jshow-user", getAppPath: () => "/jshow" },
 	ipcMain: { handle: vi.fn() },
 	BrowserWindow: { getAllWindows: () => [] },
 	dialog: { showOpenDialog: mocks.chooseDirectory },
@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 it("lets a user replace an unavailable recordings folder", async () => {
-	const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-folder-picker-"));
+	const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-folder-picker-"));
 	try {
 		const unavailable = path.join(temporary, "not-a-directory");
 		await fs.writeFile(unavailable, "unavailable");

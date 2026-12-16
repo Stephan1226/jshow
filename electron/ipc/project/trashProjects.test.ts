@@ -2,8 +2,8 @@ import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { trashLibraryProjects } from "./trashProjects";
 
-const projectAPath = path.resolve("/private/tmp/a.recordly");
-const projectBPath = path.resolve("/private/tmp/b.recordly");
+const projectAPath = path.resolve("/private/tmp/a.jshow");
+const projectBPath = path.resolve("/private/tmp/b.jshow");
 
 it("rejects paths outside the project library before touching files", async () => {
 	const trash = vi.fn();
@@ -18,7 +18,7 @@ it("rejects paths outside the project library before touching files", async () =
 });
 it("trashes only selected project files, deduplicates paths, and reports partial failures", async () => {
 	const trash = vi.fn(async (p: string) => {
-		if (p.endsWith("b.recordly")) throw Error("locked");
+		if (p.endsWith("b.jshow")) throw Error("locked");
 	});
 	const result = await trashLibraryProjects([projectAPath, projectAPath, projectBPath], {
 		list: async () => ({
@@ -28,6 +28,6 @@ it("trashes only selected project files, deduplicates paths, and reports partial
 		thumbnailPath: (p) => p + ".missing.png",
 	});
 	expect(result.deleted).toEqual([projectAPath]);
-	expect(result.errors).toEqual(["Could not trash b.recordly"]);
+	expect(result.errors).toEqual(["Could not trash b.jshow"]);
 	expect(trash.mock.calls.map(([p]) => p)).toEqual([projectAPath, projectBPath]);
 });

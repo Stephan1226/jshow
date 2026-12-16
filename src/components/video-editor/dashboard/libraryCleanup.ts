@@ -1,4 +1,3 @@
-import { getProjectShareLink, getProjectShareLinkStrict } from "../cloud/projectShareLinks";
 import type { ProjectLibraryEntry } from "../ProjectBrowserDialog";
 import { fromFileUrl } from "../projectMediaPaths";
 import type { EditorProjectData } from "../projectPersistence";
@@ -219,17 +218,11 @@ export async function scanCleanup(
 					throw new Error("Incomplete source references");
 				const project = preview.value.project;
 				if (!project?.videoPath || !project.editor) throw new Error("Invalid project");
-				const knownExport =
-					hasLibraryExport(history.records, {
-						projectId: project.projectId,
-						projectPath: entry.path,
-						sourcePath: project.videoPath,
-					}) ||
-					Boolean(
-						rules.includes("neverExported")
-							? getProjectShareLinkStrict(entry.path)
-							: getProjectShareLink(entry.path),
-					);
+				const knownExport = hasLibraryExport(history.records, {
+					projectId: project.projectId,
+					projectPath: entry.path,
+					sourcePath: project.videoPath,
+				});
 				collectPaths(project, references);
 				collectPaths(preview.value.videoUrl, references);
 				collectPaths(preview.value.webcamUrl, references);

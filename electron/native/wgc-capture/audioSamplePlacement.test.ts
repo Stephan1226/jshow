@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 it.skipIf(process.platform === "win32")(
 	"native PCM keeps capture-clock gaps, overlaps, and long recordings in sample alignment",
 	() => {
-		const directory = mkdtempSync(join(tmpdir(), "recordly-audio-placement-"));
+		const directory = mkdtempSync(join(tmpdir(), "jshow-audio-placement-"));
 		try {
 			const file = join(directory, "test.cpp");
 			const binary = join(directory, "test");

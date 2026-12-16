@@ -29,7 +29,7 @@ interface RouteHealthStore {
 
 type RouteHealthStorage = Pick<Storage, "getItem" | "setItem">;
 
-const STORAGE_KEY = "recordly.exportRouteHealth.v1";
+const STORAGE_KEY = "jshow.exportRouteHealth.v1";
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const ROUTE_MEMORY_BASE_TTL_MS = 3 * DAY_MS;
 export const ROUTE_MEMORY_MAX_TTL_MS = 14 * DAY_MS;

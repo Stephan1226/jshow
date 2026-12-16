@@ -5,8 +5,7 @@ import path from "node:path";
 
 const projectRoot = process.cwd();
 const nativeRoot = path.join(projectRoot, "electron", "native");
-const moduleCacheRoot = path.join(os.tmpdir(), "recordly-swift-module-cache");
-const nodeHeaders = path.resolve(path.dirname(process.execPath), "..", "include", "node");
+const moduleCacheRoot = path.join(os.tmpdir(), "jshow-swift-module-cache");
 
 if (process.platform !== "darwin") {
 	console.log("[build-native-helpers] Skipping: host platform is not macOS.");
@@ -23,29 +22,31 @@ function getTargetConfigs() {
 			archTag: "darwin-x64",
 			swiftTarget: "x86_64-apple-macos14.0",
 		},
-	];
+	].filter(
+		({ archTag }) => !process.env.JSHOW_ARCH || archTag === `darwin-${process.env.JSHOW_ARCH}`,
+	);
 }
 
 const helpers = [
 	{
 		source: "PermissionDragHelper.swift",
-		output: "recordly-permission-drag-helper",
+		output: "jshow-permission-drag-helper",
 	},
 	{
 		source: "ScreenCaptureKitRecorder.swift",
-		output: "recordly-screencapturekit-helper",
+		output: "jshow-screencapturekit-helper",
 	},
 	{
 		source: "ScreenCaptureKitWindowList.swift",
-		output: "recordly-window-list",
+		output: "jshow-window-list",
 	},
 	{
 		source: "SystemCursorAssets.swift",
-		output: "recordly-system-cursors",
+		output: "jshow-system-cursors",
 	},
 	{
 		source: "NativeCursorMonitor.swift",
-		output: "recordly-native-cursor-monitor",
+		output: "jshow-native-cursor-monitor",
 	},
 ];
 
@@ -58,41 +59,6 @@ if (swiftcCheck.status !== 0) {
 for (const target of getTargetConfigs()) {
 	const outputDir = path.join(nativeRoot, "bin", target.archTag);
 	await mkdir(outputDir, { recursive: true });
-
-	const addonPath = path.join(outputDir, "recordly-saved-sign-in.node");
-	const addon = spawnSync(
-		"xcrun",
-		[
-			"clang",
-			"-std=c11",
-			"-O2",
-			"-Wall",
-			"-Wextra",
-			"-Werror",
-			"-target",
-			target.swiftTarget,
-			"-I",
-			nodeHeaders,
-			"-bundle",
-			"-undefined",
-			"dynamic_lookup",
-			"-framework",
-			"CoreFoundation",
-			"-framework",
-			"Security",
-			path.join(nativeRoot, "SavedSignInKeychain.c"),
-			"-o",
-			addonPath,
-		],
-		{ encoding: "utf8", timeout: 120000 },
-	);
-	if (addon.status !== 0) {
-		const details = [addon.error?.message, addon.stderr, addon.stdout]
-			.filter(Boolean)
-			.join("\n");
-		throw new Error(`Could not build the saved sign-in addon (${target.archTag}): ${details}`);
-	}
-	console.log(`[build-native-helpers] Built saved sign-in Keychain addon (${target.archTag})`);
 
 	for (const helper of helpers) {
 		const sourcePath = path.join(nativeRoot, helper.source);

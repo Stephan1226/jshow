@@ -2,7 +2,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { app } from "electron";
 import { getFfmpegBinaryPath } from "../../ffmpeg/binary";
-import { replaceShareExportSource } from "../../growingShareUpload";
 import {
 	buildEditedTrackSourceAudioFilter,
 	buildTrimmedSourceAudioFilter,
@@ -162,7 +161,7 @@ export async function muxNativeVideoExportAudio(
 			const extension = getEditedAudioExtension(options.editedAudioMimeType);
 			audioInputPath = path.join(
 				app.getPath("temp"),
-				`recordly-export-audio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${extension}`,
+				`jshow-export-audio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${extension}`,
 			);
 			tempArtifacts.push(audioInputPath);
 			const tempAudioWriteStartedAt = getNowMs();
@@ -184,7 +183,6 @@ export async function muxNativeVideoExportAudio(
 		ownsOutput = true;
 		await output.close();
 		if (session?.terminating) throw new Error("Native video export was cancelled");
-		replaceShareExportSource(videoPath, outputPath);
 		const ffmpegExecStartedAt = getNowMs();
 		await runFfmpegAudioMux(ffmpegPath, args, 15 * 60 * 1000, options, onProgress, session);
 		metrics.ffmpegExecMs = getNowMs() - ffmpegExecStartedAt;
@@ -218,7 +216,7 @@ export async function muxExportedVideoAudioBuffer(
 ) {
 	const tempVideoPath = path.join(
 		app.getPath("temp"),
-		`recordly-export-video-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`,
+		`jshow-export-video-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`,
 	);
 	const metrics: NativeVideoAudioMuxMetrics = {};
 	let succeeded = false;

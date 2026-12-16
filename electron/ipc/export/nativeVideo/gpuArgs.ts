@@ -166,7 +166,7 @@ export function buildExperimentalNvidiaCudaStaticLayoutArgs(
 		formatCliNumber(options.durationSec),
 		"--stream-sync",
 		"--prewarm-ms",
-		process.env.RECORDLY_NVIDIA_CUDA_PREWARM_MS || "500",
+		process.env.JSHOW_NVIDIA_CUDA_PREWARM_MS || "500",
 		"--content-x",
 		String(Math.round(options.offsetX)),
 		"--content-y",
@@ -265,7 +265,7 @@ export function buildExperimentalNvidiaCudaStaticLayoutArgs(
 	if (options.timelineMapPath) {
 		args.push("--timeline-map", options.timelineMapPath);
 	}
-	if (process.env.RECORDLY_NVIDIA_CUDA_SAMPLE_GPU === "1") {
+	if (process.env.JSHOW_NVIDIA_CUDA_SAMPLE_GPU === "1") {
 		args.push("--sample-gpu");
 	}
 

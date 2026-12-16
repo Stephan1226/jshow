@@ -5,7 +5,7 @@ import {
 	updateProjectFolders,
 } from "./projectFolderStorage";
 
-const legacy = [{ id: "work", name: "Work", color: "#123abc", paths: ["/demo.recordly"] }];
+const legacy = [{ id: "work", name: "Work", color: "#123abc", paths: ["/demo.jshow"] }];
 
 function installStorage() {
 	let saved: unknown = null;
@@ -35,7 +35,7 @@ it("migrates legacy folders and keeps names, colours and projects after the rend
 	const { set, browserStorage } = installStorage();
 	expect(readProjectFolders()).toEqual(legacy);
 	migrateProjectFolders();
-	expect(set).toHaveBeenCalledWith("recordly.project-folders.v1", legacy, {
+	expect(set).toHaveBeenCalledWith("jshow.project-folders.v1", legacy, {
 		found: false,
 		value: null,
 	});

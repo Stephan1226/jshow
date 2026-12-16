@@ -28,7 +28,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 				timeout: 60000,
 			});
 			await expect(page.getByRole("status", { name: "Loading editor" })).toBeVisible();
-			const mark = page.locator(".loading-recordly-mark");
+			const mark = page.locator(".loading-jshow-mark");
 			await expect(mark).toBeVisible();
 			const markBounds = (await mark.boundingBox())!;
 			const previewBounds = (await page.locator(".loading-preview-frame").boundingBox())!;

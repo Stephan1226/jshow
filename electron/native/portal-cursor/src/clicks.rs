@@ -1,5 +1,5 @@
 use crate::pipewire_capture::{Anchor, PauseState};
-use recordly_portal_cursor::telemetry;
+use jshow_portal_cursor::telemetry;
 use std::fs::{self, File};
 use std::io::Read;
 use std::os::unix::fs::FileTypeExt;
@@ -359,7 +359,7 @@ pub fn start(
             verbose,
         };
         std::thread::Builder::new()
-            .name(format!("recordly-clicks-{name}"))
+            .name(format!("jshow-clicks-{name}"))
             .spawn(move || {
                 read_device(file, tap_tracker, &context, clock);
             })
@@ -896,7 +896,7 @@ fn query_touchpad_geometry(file: &File) -> TouchpadGeometry {
 }
 
 fn touchpad_tap_enabled() -> bool {
-    if let Ok(value) = std::env::var("RECORDLY_PORTAL_TOUCHPAD_TAP") {
+    if let Ok(value) = std::env::var("JSHOW_PORTAL_TOUCHPAD_TAP") {
         let trimmed = value.trim();
         if trimmed == "1" || trimmed.eq_ignore_ascii_case("true") {
             return true;
@@ -927,7 +927,7 @@ pub(crate) fn parse_tap_button_map(raw: &str) -> TapButtonMap {
 }
 
 fn touchpad_tap_button_map() -> TapButtonMap {
-    if let Ok(value) = std::env::var("RECORDLY_PORTAL_TOUCHPAD_TAP_BUTTON_MAP")
+    if let Ok(value) = std::env::var("JSHOW_PORTAL_TOUCHPAD_TAP_BUTTON_MAP")
         && !value.trim().is_empty()
     {
         return parse_tap_button_map(&value);

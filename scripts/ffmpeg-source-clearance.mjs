@@ -33,7 +33,7 @@ export function assertFfmpegSourceClearance({
 			metadataPath: probeMetadata,
 		});
 		if (main.buildId !== PINNED_BUILD_ID || probe.buildId !== PINNED_BUILD_ID) {
-			throw new Error("Both executables must come from Recordly's pinned build.");
+			throw new Error("Both executables must come from jshow's pinned build.");
 		}
 		const evidence = JSON.parse(readFileSync(path.join(sources, "build.json"), "utf8"));
 		if (

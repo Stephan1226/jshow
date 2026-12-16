@@ -14,30 +14,13 @@ test.beforeEach(async ({ page }) => {
 			sourceCount: 0,
 			preservedSourceCount: 0,
 		});
-		window.electronAPI.onCloudShareProgress = () => () => undefined;
-		window.electronAPI.cloudShareManage = async () => ({
-			success: true,
-			videos: [],
-			usage: {
-				recordings: 0,
-				recordingLimit: 5,
-				storageBytes: 0,
-				storageLimitBytes: 1e11,
-				maxRecordingBytes: 1e9,
-			},
-		});
 		window.electronAPI.setHasUnsavedChanges = (dirty) => {
 			document.documentElement.dataset.projectDirty = String(dirty);
 		};
 	});
 });
 async function openDashboardSettings(page: Page, home: Locator) {
-	await home.getByRole("button", { name: "Recordly account", exact: true }).click();
-	await page
-		.getByRole("dialog", { name: "Account menu", exact: true })
-		.getByRole("button", { name: "Settings", exact: true })
-		.click();
-	await expect(page.getByRole("dialog", { name: "Account menu", exact: true })).not.toBeVisible();
+	await home.getByRole("button", { name: "Settings", exact: true }).click();
 }
 async function waitForInitialProject(page: Page) {
 	await expect(page.locator("html")).toHaveAttribute("data-project-creates", "1", {
@@ -101,7 +84,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 	await installDesktopBridgeOverrides(page, () => {
 		let entries = [
 			{
-				path: "/projects/launch.recordly",
+				path: "/projects/launch.jshow",
 				name: "Launch video",
 				updatedAt: 1758000000000,
 				thumbnailPath: null,
@@ -109,7 +92,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 				isInProjectsDirectory: true,
 			},
 			{
-				path: "/projects/demo.recordly",
+				path: "/projects/demo.jshow",
 				name: "App walkthrough",
 				updatedAt: 1759000000000,
 				thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,
@@ -117,7 +100,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 				isInProjectsDirectory: true,
 			},
 			{
-				path: "/projects/tutorial.recordly",
+				path: "/projects/tutorial.jshow",
 				name: "Getting started",
 				updatedAt: 1757000000000,
 				thumbnailPath: null,
@@ -160,7 +143,7 @@ test("home dashboard searches, sorts, opens projects and returns to the editor",
 	await expect(page.getByRole("dialog", { name: "Project details" })).toHaveCount(0);
 	await expect(page.locator("html")).toHaveAttribute(
 		"data-opened-project",
-		"/projects/demo.recordly",
+		"/projects/demo.jshow",
 	);
 	await expect(home).toBeVisible();
 	await home.getByRole("button", { name: "New folder", exact: true }).click();
@@ -276,7 +259,7 @@ test("autosave creates one untitled project, stays idle without edits, and refre
 			projects: [],
 			entries: [
 				{
-					path: "/projects/preview.recordly",
+					path: "/projects/preview.jshow",
 					name: "Generated preview",
 					updatedAt: 1,
 					thumbnailPath: document.documentElement.dataset.savedThumbnail ?? null,
@@ -328,7 +311,7 @@ test("deletion refreshes the grid and keeps unselected projects", async ({ page 
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		let entries = ["Keep", "Delete"].map((name) => ({
-			path: `/projects/${name}.recordly`,
+			path: `/projects/${name}.jshow`,
 			name,
 			updatedAt: Date.now(),
 			thumbnailPath: null,
@@ -364,13 +347,11 @@ test("deletion refreshes the grid and keeps unselected projects", async ({ page 
 	await expect(home.getByRole("button", { name: "Keep", exact: true })).toBeVisible();
 });
 
-test("cards rename inline, preserve folder chips and use existing share links", async ({
-	page,
-}) => {
+test("cards rename inline, preserve folder chips and show only local actions", async ({ page }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		let entry = {
-			path: "/projects/demo.recordly",
+			path: "/projects/demo.jshow",
 			name: "Demo",
 			updatedAt: Date.now(),
 			thumbnailPath: null,
@@ -378,26 +359,13 @@ test("cards rename inline, preserve folder chips and use existing share links", 
 			isInProjectsDirectory: true,
 		};
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([{ id: "folder", name: "Work", color: "#123abc", paths: [entry.path] }]),
-		);
-		localStorage.setItem(
-			"recordly.project-share-links.v1",
-			JSON.stringify({
-				[entry.path]: {
-					url: "https://example.com/shared/demo",
-					sharedAt: Date.now() + 1000,
-				},
-			}),
 		);
 		window.electronAPI.listProjectFiles = async () => ({ success: true, entries: [entry] });
 		window.electronAPI.renameLibraryProject = async (_path, name) => {
-			entry = { ...entry, path: `/projects/${name}.recordly`, name };
+			entry = { ...entry, path: `/projects/${name}.jshow`, name };
 			return { success: true, path: entry.path };
-		};
-		window.electronAPI.openExternalUrl = async (url) => {
-			document.documentElement.dataset.openedUrl = url;
-			return { success: true };
 		};
 	});
 	await page.goto("/?windowType=editor");
@@ -405,12 +373,7 @@ test("cards rename inline, preserve folder chips and use existing share links", 
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	await expect(home.getByRole("button", { name: "Remove Demo from Work" })).toContainText("Work");
 	await home.getByRole("button", { name: "Options for Demo" }).click();
-	await page.getByRole("menuitem", { name: "View link", exact: true }).click();
-	await expect(page.getByLabel("Share link", { exact: true })).toHaveValue(
-		"https://example.com/shared/demo",
-	);
-	await page.keyboard.press("Escape");
-	await home.getByRole("button", { name: "Options for Demo" }).click();
+	await expect(page.getByRole("menuitem", { name: /Share|View link/ })).toHaveCount(0);
 	await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
 	const renameInput = home.getByRole("textbox", { name: "Project name" });
 	await expect(renameInput).toBeFocused();
@@ -427,7 +390,7 @@ test("cards rename inline, preserve folder chips and use existing share links", 
 		"Work",
 	);
 	await home.getByRole("button", { name: "Options for Renamed" }).click();
-	await expect(page.getByRole("menuitem", { name: "View link", exact: true })).toBeVisible();
+	await expect(page.getByRole("menuitem", { name: /Share|View link/ })).toHaveCount(0);
 });
 
 test("dashboard supports creation sort, independent folders, shared settings and precise captions", async ({
@@ -436,9 +399,9 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([
-				{ id: "one", name: "Work", color: "#123abc", paths: ["/old.recordly"] },
+				{ id: "one", name: "Work", color: "#123abc", paths: ["/old.jshow"] },
 				{ id: "two", name: "Personal", color: "#123abc", paths: [] },
 			]),
 		);
@@ -446,7 +409,7 @@ test("dashboard supports creation sort, independent folders, shared settings and
 			success: true,
 			entries: [
 				{
-					path: "/old.recordly",
+					path: "/old.jshow",
 					name: "Old",
 					updatedAt: 300,
 					createdAt: 100,
@@ -455,7 +418,7 @@ test("dashboard supports creation sort, independent folders, shared settings and
 					isInProjectsDirectory: true,
 				},
 				{
-					path: "/new.recordly",
+					path: "/new.jshow",
 					name: "Newer",
 					updatedAt: 200,
 					createdAt: 200,
@@ -493,9 +456,9 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await expect(home.getByRole("button", { name: "Remove Old from Personal" })).toBeVisible();
 	await expect(home.locator('[aria-label="1 more folders: Personal"]')).toHaveCount(0);
 	const membership = await page.evaluate(() =>
-		window.electronAPI.getAppSetting("recordly.project-folders.v1"),
+		window.electronAPI.getAppSetting("jshow.project-folders.v1"),
 	);
-	expect(membership).toMatchObject([{ paths: ["/old.recordly"] }, { paths: ["/old.recordly"] }]);
+	expect(membership).toMatchObject([{ paths: ["/old.jshow"] }, { paths: ["/old.jshow"] }]);
 	// Local cards intentionally show project captions without account avatars.
 	await expect(
 		home.getByRole("list", { name: "Your projects" }).locator('[aria-label="Test User"]'),
@@ -506,7 +469,7 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await expect(home.getByRole("tablist", { name: "Settings sections" })).toHaveCount(1);
 	await expect(home.getByRole("switch", { name: "Connect Zooms" })).toHaveCount(0);
 	await home.getByRole("tab", { name: "General", exact: true }).click();
-	await expect(home.getByRole("switch", { name: "Experimental updates" })).toBeVisible();
+	await expect(home.getByRole("switch", { name: "Check for updates on launch" })).toBeVisible();
 
 	await home.getByRole("tab", { name: "Motion", exact: true }).click();
 	await expect(home.getByRole("switch", { name: "Connect Zooms" })).toBeVisible();
@@ -533,48 +496,6 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await page.screenshot({ path: "test-results/dashboard-settings.png", animations: "disabled" });
 });
 
-test("account menu opens the raw folder without a sidebar shortcut", async ({ page }) => {
-	test.setTimeout(120000);
-	await installDesktopBridge(page);
-	await installDesktopBridgeOverrides(page, () => {
-		window.electronAPI.openRecordingsFolder = async () => {
-			document.documentElement.dataset.rawFolderOpened = "true";
-			return { success: true };
-		};
-	});
-	await page.goto("/?windowType=editor");
-	const scene = page.getByRole("radio", { name: "Scene", exact: true });
-	const clips = page.getByRole("complementary", { name: "Clips", exact: true });
-	await expect(scene).toBeChecked({ timeout: 30000 });
-	await expect(scene.locator("svg")).toHaveAttribute("data-icon-style", "bold");
-	await page.getByRole("button", { name: "Add", exact: true }).click();
-	await page.getByRole("menuitem", { name: "Import from Clips", exact: true }).click();
-	await expect(clips).toBeVisible();
-	await expect(scene.locator("svg")).toHaveAttribute("data-icon-style", "linear");
-	await scene.click();
-	await expect(scene).toBeChecked();
-	await expect(clips).toHaveCount(0);
-	await page.getByRole("button", { name: "Home", exact: true }).click();
-	const home = page.getByRole("dialog", { name: "Projects dashboard" });
-	const sidebar = home.getByRole("complementary", { name: "Library navigation" });
-	await expect(sidebar.getByRole("button", { name: /Open raw/ })).toHaveCount(0);
-	await expect(
-		sidebar.getByRole("button", { name: "Original recordings", exact: true }),
-	).toHaveCount(0);
-	await home.getByRole("button", { name: "Recordly account", exact: true }).click();
-	const menu = page.getByRole("dialog", { name: "Account menu", exact: true });
-	await expect(menu.getByRole("button", { name: "Open raw folder", exact: true })).toBeVisible();
-	await menu.screenshot({
-		path: test.info().outputPath("raw-folder-menu.png"),
-		animations: "disabled",
-	});
-	await menu.getByRole("button", { name: "Open raw folder", exact: true }).click();
-	await expect(page.locator("html")).toHaveAttribute("data-raw-folder-opened", "true");
-	await expect(menu).not.toBeVisible();
-	await expect(home.getByRole("heading", { name: "Your projects", exact: true })).toBeVisible();
-	await expect(home.getByRole("textbox", { name: "Search original recordings" })).toHaveCount(0);
-});
-
 test("project hover plays a muted five-second preview and stops on exit", async ({ page }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
@@ -583,7 +504,7 @@ test("project hover plays a muted five-second preview and stops on exit", async 
 			projects: [],
 			entries: [
 				{
-					path: "/projects/hover.recordly",
+					path: "/projects/hover.jshow",
 					name: "Hover preview",
 					updatedAt: 1,
 					thumbnailPath: null,
@@ -667,7 +588,7 @@ test("Home opens normally without a current recording", async ({ page }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getCurrentVideoPath = async () => ({ success: false });
-		localStorage.setItem("recordly.open-dashboard", String(Date.now()));
+		localStorage.setItem("jshow.open-dashboard", String(Date.now()));
 	});
 	await page.goto("/?windowType=editor");
 	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
@@ -682,7 +603,7 @@ test("folder actions stay inside narrow project cards without clipping", async (
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		const entries = Array.from({ length: 4 }, (_, index) => ({
-			path: `/projects/card-${index}.recordly`,
+			path: `/projects/card-${index}.jshow`,
 			name: `Project ${index + 1}`,
 			updatedAt: 1,
 			thumbnailPath: null,
@@ -690,7 +611,7 @@ test("folder actions stay inside narrow project cards without clipping", async (
 			isInProjectsDirectory: true,
 		}));
 		localStorage.setItem(
-			"recordly.project-folders.v1",
+			"jshow.project-folders.v1",
 			JSON.stringify([
 				{
 					id: "one",
@@ -842,86 +763,6 @@ test("empty filtered libraries do not prompt for a first recording", async ({ pa
 	await expect(first).toHaveCount(0);
 });
 
-for (const stale of [false, true]) {
-	test(`saved project links open the finished share view${stale ? " with Regenerate for a newer project" : " without uploading again"}`, async ({
-		page,
-	}) => {
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		await installDesktopBridge(page);
-		await installDesktopBridgeOverrides(
-			page,
-			({ stale }) => {
-				const updatedAt = Date.now();
-				localStorage.setItem(
-					"recordly.project-share-links.v1",
-					JSON.stringify({
-						"/projects/shared.recordly": {
-							url: "https://example.test/s/existing",
-							revision: "saved",
-							sharedAt: updatedAt + (stale ? -1000 : 1000),
-						},
-					}),
-				);
-				window.electronAPI.listProjectFiles = async () => ({
-					success: true,
-					projects: [],
-					entries: [
-						{
-							path: "/projects/shared.recordly",
-							name: "Shared demo",
-							updatedAt,
-							thumbnailPath: null,
-							isCurrent: false,
-							isInProjectsDirectory: true,
-						},
-					],
-				});
-				window.electronAPI.onCloudShareProgress = () => () => undefined;
-				window.electronAPI.cloudShareManage = async () => ({ success: true, videos: [] });
-				window.electronAPI.writeClipboardText = async (text) => {
-					document.documentElement.dataset.copiedShare = text;
-					return { success: true };
-				};
-			},
-			{ stale },
-		);
-		await page.goto("/?windowType=editor");
-		await expect(page.locator("html")).toHaveAttribute("data-project-creates", "1", {
-			timeout: 20000,
-		});
-		await page.getByRole("button", { name: "Home", exact: true }).click();
-		const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
-		const shareBadge = home.getByRole("button", {
-			name: "View share link for Shared demo",
-			exact: true,
-		});
-		await expect(shareBadge).toHaveText(stale ? "Changes unpublished" : "Shared");
-		await home
-			.getByRole("button", { name: "View share link for Shared demo", exact: true })
-			.click();
-		await expect(page.getByLabel("Share link", { exact: true })).toHaveValue(
-			"https://example.test/s/existing",
-		);
-		await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(
-			stale ? 1 : 0,
-		);
-		await expect(
-			page.getByRole("progressbar", { name: "Create link", exact: true }),
-		).toHaveCount(0);
-		if (stale) {
-			await expect(page.getByRole("button", { name: "Copy link", exact: true })).toHaveCount(
-				0,
-			);
-			return;
-		}
-		await page.getByRole("button", { name: "Copy link", exact: true }).click();
-		await expect(page.locator("html")).toHaveAttribute(
-			"data-copied-share",
-			"https://example.test/s/existing",
-		);
-	});
-}
-
 test("projects use four columns on wide windows and adapt below 1440px", async ({ page }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
@@ -929,7 +770,7 @@ test("projects use four columns on wide windows and adapt below 1440px", async (
 			success: true,
 			projects: [],
 			entries: Array.from({ length: 8 }, (_, i) => ({
-				path: `/projects/grid-${i}.recordly`,
+				path: `/projects/grid-${i}.jshow`,
 				name: `Grid project ${i}`,
 				updatedAt: 1758000000000 + i,
 				thumbnailPath: null,

@@ -12,7 +12,7 @@ const ffmpeg = path.join(root, "node_modules", "ffmpeg-static", `ffmpeg${suffix}
 const ffprobe =
 	platform === "win32"
 		? path.join(root, "node_modules/ffprobe-static/bin/win32", arch, "ffprobe.exe")
-		: path.join(path.dirname(ffmpeg), "ffprobe-recordly");
+		: path.join(path.dirname(ffmpeg), "ffprobe-jshow");
 const locations = { ffmpeg, ffprobe };
 const sources = `${ffmpeg}.sources`;
 async function install(work) {

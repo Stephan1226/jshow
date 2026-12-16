@@ -11,7 +11,7 @@ import { verifyPackagedDistributionNotices } from "../scripts/verify-distributio
 
 const temporary = [];
 async function directory() {
-	const value = await mkdtemp(path.join(os.tmpdir(), "recordly-source-clearance-"));
+	const value = await mkdtemp(path.join(os.tmpdir(), "jshow-source-clearance-"));
 	temporary.push(value);
 	return value;
 }
@@ -149,10 +149,7 @@ describe("FFmpeg packaging source clearance", () => {
 			path.join(resources, "licenses", "manifest.json"),
 			JSON.stringify({ platform: "win32", arch: "x64", releaseProfile: "agpl" }),
 		);
-		await writeFile(
-			path.join(resources, "licenses", "LICENSE.md"),
-			await readFile(new URL("../LICENSE.md", import.meta.url)),
-		);
+		await writeFile(path.join(resources, "licenses", "LICENSE.md"), await readFile(new URL("../LICENSE.md", import.meta.url)));
 		expect(() => verifyPackagedDistributionNotices(resources, "/missing/ffmpeg.exe")).toThrow(
 			"source clearance is incomplete for win32/x64",
 		);

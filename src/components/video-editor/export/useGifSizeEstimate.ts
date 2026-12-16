@@ -29,7 +29,6 @@ export function useGifSizeEstimate(input: ExportRunnerInput) {
 		!session.isExporting &&
 		!session.exportedFilePath &&
 		!session.exportError &&
-		settings.publishDestination === "local" &&
 		settings.exportFormat === "gif" &&
 		!!input.videoPath &&
 		width > 0 &&

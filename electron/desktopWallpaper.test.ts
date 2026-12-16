@@ -9,7 +9,7 @@ const toPNG = vi.hoisted(() => vi.fn(() => Buffer.from("png bytes")));
 const nativeWallpaper = vi.hoisted(() => vi.fn());
 vi.mock("./ipc/windowsWindowGeometry", () => ({ readWindowsWindowGeometry: nativeWallpaper }));
 vi.mock("electron", () => ({ nativeImage: { createFromPath: decode } }));
-vi.mock("./ipc/ffmpeg/binary", () => ({ getFfmpegBinaryPath: () => "/recordly/ffmpeg" }));
+vi.mock("./ipc/ffmpeg/binary", () => ({ getFfmpegBinaryPath: () => "/jshow/ffmpeg" }));
 
 import {
 	importDesktopWallpaperImage,
@@ -20,7 +20,7 @@ import {
 let directory: string;
 beforeEach(async () => {
 	nativeWallpaper.mockReset().mockRejectedValue(new Error("older helper"));
-	directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-desktop-wallpaper-"));
+	directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-desktop-wallpaper-"));
 	toPNG.mockClear();
 	decode.mockReset().mockReturnValue({ isEmpty: () => false, toPNG });
 });
@@ -141,7 +141,7 @@ describe("desktop wallpaper import", () => {
 		const run = writeOutput(JPEG);
 		const result = await importDesktopWallpaperImage(source, directory, "darwin", run);
 		const [command, args, timeout] = run.mock.calls[0] as unknown as [string, string[], number];
-		expect(command).toBe("/recordly/ffmpeg");
+		expect(command).toBe("/jshow/ffmpeg");
 		expect(args).toEqual(expect.arrayContaining(["-i", source, "-frames:v", "1", "-q:v", "2"]));
 		expect(args).not.toContain("png");
 		expect(timeout).toBeGreaterThan(5000);

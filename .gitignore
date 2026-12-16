@@ -79,3 +79,7 @@ aside-react/extracted/
 # Local screenshot-generation harnesses; keep private paths out of source PRs.
 tests/ui/hero-frame.capture.spec.ts
 tests/ui/hero-capture.config.ts
+
+# Rebuild all native executables from source.
+electron/native/bin/
+electron/native/render/target/

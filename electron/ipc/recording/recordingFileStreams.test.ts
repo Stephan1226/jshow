@@ -23,7 +23,7 @@ describe("RecordingFileStreams", () => {
 	let streams: RecordingFileStreams;
 
 	beforeEach(async () => {
-		dir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-file-streams-"));
+		dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-file-streams-"));
 		streams = new RecordingFileStreams();
 	});
 

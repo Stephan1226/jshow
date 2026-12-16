@@ -10,7 +10,7 @@ describe.skipIf(process.platform !== "darwin")("recorder microphone selection", 
 	let directory: string;
 	let executable: string;
 	beforeAll(() => {
-		directory = mkdtempSync(join(tmpdir(), "recordly-microphone-"));
+		directory = mkdtempSync(join(tmpdir(), "jshow-microphone-"));
 		executable = join(directory, "matcher");
 		const source = readFileSync(
 			new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),

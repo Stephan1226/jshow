@@ -63,7 +63,8 @@ export function normalizeZoomTransitionEasing(
 	value: unknown,
 	fallback: ZoomTransitionEasing,
 ): ZoomTransitionEasing {
-	return value === "recordly" ||
+	if (value === "recordly") return "jshow";
+	return value === "jshow" ||
 		value === "glide" ||
 		value === "smooth" ||
 		value === "snappy" ||

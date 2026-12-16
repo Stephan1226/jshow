@@ -3,7 +3,7 @@ import type { ExportSettings } from "@/lib/exporter/types";
 import { buildExportRenderOptions } from "./buildExportRenderOptions";
 import type { ExportBranchContext, ExportBranchOutcome } from "./exportBranchContext";
 import { getExportFileName } from "./exportFileName";
-import { saveExportBlob, streamExportBlobToTempFile } from "./exportPersistence";
+import { saveExportBlob } from "./exportPersistence";
 import { trackOmittedExportLayers } from "./exportRunnerSupport";
 export async function runGifExport(context: ExportBranchContext): Promise<ExportBranchOutcome> {
 	const {
@@ -14,7 +14,6 @@ export async function runGifExport(context: ExportBranchContext): Promise<Export
 		effectiveShadowIntensity,
 		diagnostics,
 		recordSmokeProgress,
-		options,
 		discardCancelledTemp,
 		smokeExportStartedAt,
 		recordSuccessfulExport,
@@ -117,18 +116,6 @@ export async function runGifExport(context: ExportBranchContext): Promise<Export
 			estimatedTimeRemaining: Number.POSITIVE_INFINITY,
 			phase: "saving",
 		}));
-		if (options?.destination === "share") {
-			diagnostics.stage("prepare-share-file");
-			const tempPath = await streamExportBlobToTempFile(exportBlob, "gif", diagnostics);
-			if (!tempPath)
-				throw new Error(
-					translate(
-						"notifications.prepareGifFailed",
-						"Could not prepare the GIF for sharing.",
-					),
-				);
-			return { exit: true, path: tempPath };
-		}
 		diagnostics.record("saving");
 		diagnostics.stage("write-output-file");
 

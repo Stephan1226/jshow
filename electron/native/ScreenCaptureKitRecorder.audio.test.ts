@@ -11,7 +11,7 @@ describe.skipIf(process.platform !== "darwin")("native recording audio continuit
 	let directory: string;
 	let executable: string;
 	beforeAll(() => {
-		directory = mkdtempSync(join(tmpdir(), "recordly-native-audio-"));
+		directory = mkdtempSync(join(tmpdir(), "jshow-native-audio-"));
 		executable = join(directory, "probe");
 		const source = readFileSync(
 			new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),

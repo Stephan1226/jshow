@@ -3,7 +3,7 @@ import { toast } from "@/components/ui/toast";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 
 type Metadata = { colors: string[] };
-const KEY = "recordly.dashboard-metadata.v1";
+const KEY = "jshow.dashboard-metadata.v1";
 function load(): Metadata {
 	try {
 		const value = JSON.parse(localStorage.getItem(KEY) || "{}");

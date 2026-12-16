@@ -256,7 +256,7 @@ export function AspectRatioPicker({
 						>
 							<section
 								className="aspect-ratio-picker__platform"
-								aria-label="Recordly"
+								aria-label="jshow"
 							>
 								<div className="aspect-ratio-picker__grid">
 									{(["native", "16:10", "10:16"] as const).map((next) =>

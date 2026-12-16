@@ -1,4 +1,3 @@
-import type { User } from "@supabase/supabase-js";
 import type { CaptionRetimeSpan } from "@/components/video-editor/captionOps";
 import type {
 	AnnotationRegion,
@@ -23,7 +22,6 @@ import { type AspectRatio } from "@/utils/aspectRatioUtils";
 import type { CursorIdleHideSettings } from "../videoPlayback/cursorIdleVisibility";
 
 export interface SettingsPanelProps {
-	accountUser?: User | null;
 	onShowOnboarding?: () => void;
 	hideAppearance?: boolean;
 	advanced?: boolean;

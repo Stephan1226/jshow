@@ -4,8 +4,8 @@ use pipewire as pw;
 use pw::properties::properties;
 use pw::spa;
 use pw::spa::buffer::meta::{MetaBitmap, MetaCursor, MetaHeader};
-use recordly_portal_cursor::telemetry::{CursorSnapshot, RecordedCursor};
-use recordly_portal_cursor::{cursor_shape, geometry, telemetry};
+use jshow_portal_cursor::telemetry::{CursorSnapshot, RecordedCursor};
+use jshow_portal_cursor::{cursor_shape, geometry, telemetry};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs;
@@ -333,7 +333,7 @@ pub fn spawn(
     };
 
     let handle = std::thread::Builder::new()
-        .name("recordly-pipewire-capture".into())
+        .name("jshow-pipewire-capture".into())
         .spawn(move || {
             let result = run_capture_thread(fd, receiver, thread_context);
             let _ = finished.send(());
@@ -364,7 +364,7 @@ fn parse_keepalive_interval_ns(raw: &str) -> i64 {
 }
 
 fn configure_keepalive_interval_ns() -> i64 {
-    std::env::var("RECORDLY_PORTAL_CURSOR_KEEPALIVE_MS")
+    std::env::var("JSHOW_PORTAL_CURSOR_KEEPALIVE_MS")
         .ok()
         .as_deref()
         .map_or(FRAME_INTERVAL_NS, parse_keepalive_interval_ns)
@@ -408,7 +408,7 @@ fn run_capture_thread(
         *pw::keys::MEDIA_CATEGORY => "Capture",
         *pw::keys::MEDIA_ROLE => "Screen",
     };
-    let stream = pw::stream::StreamBox::new(&core, "recordly-portal-cursor", props)
+    let stream = pw::stream::StreamBox::new(&core, "jshow-portal-cursor", props)
         .context("failed to create PipeWire stream")?;
 
     let node_id = config.node_id;

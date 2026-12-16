@@ -13,7 +13,7 @@ let primary: string;
 let slot: string;
 
 beforeEach(() => {
-	root = mkdtempSync(path.join(os.tmpdir(), "recordly-key-"));
+	root = mkdtempSync(path.join(os.tmpdir(), "jshow-key-"));
 	primary = path.join(root, "primary");
 	slot = path.join(root, "slot-1");
 	mkdirSync(primary);

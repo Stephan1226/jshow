@@ -1,16 +1,9 @@
 import { Dropdown } from "@heroui/react";
-import { Globe } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SlidingDropdownMenu } from "@/components/ui/dropdown-menu";
 import { Check, DotsThree, FolderSimple, Plus } from "@/components/ui/icons";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
-import { CloudShareButton } from "../cloud/CloudShareButton";
-import {
-	isProjectShareStale,
-	moveProjectShareLink,
-	type ProjectShareLink,
-} from "../cloud/projectShareLinks";
 import type { ProjectLibraryEntry } from "../ProjectBrowserDialog";
 import { ProjectFolderChips } from "./ProjectFolderChips";
 import { ProjectPreviewGlass } from "./ProjectPreviewGlass";
@@ -22,29 +15,21 @@ import type { DashboardModel } from "./useDashboardModel";
 
 type Props = Pick<
 	DashboardProps & DashboardModel,
-	| "accountLabel"
 	| "busy"
 	| "selecting"
 	| "selected"
 	| "toggleSelected"
 	| "openEntry"
 	| "run"
-	| "onShareProject"
 	| "onRenameProject"
 	| "folders"
 	| "save"
 	| "assignFolder"
 > & {
 	entry: ProjectLibraryEntry;
-	share?: ProjectShareLink;
-	webUrl?: string;
-	webReady?: boolean;
 	onDelete?: () => void;
 };
 export function ProjectCard({
-	share,
-	webUrl,
-	webReady = true,
 	onDelete,
 	entry,
 	busy,
@@ -53,7 +38,6 @@ export function ProjectCard({
 	toggleSelected,
 	openEntry,
 	run,
-	onShareProject,
 	onRenameProject,
 	folders,
 	save,
@@ -68,9 +52,6 @@ export function ProjectCard({
 	const [name, setName] = useState(entry.name);
 	const assignedFolders = folders.filter((folder) => folder.paths.includes(entry.path));
 	const folder = assignedFolders[0];
-	const shareUrl = share?.url;
-	const staleShare = isProjectShareStale(share, undefined, entry.updatedAt);
-	const [showShareLink, setShowShareLink] = useState(false);
 	const rename = () => {
 		if (renaming.current) return;
 		renaming.current = true;
@@ -86,7 +67,6 @@ export function ProjectCard({
 					paths: folder.paths.map((path) => (path === entry.path ? target : path)),
 				})),
 			);
-			moveProjectShareLink(entry.path, target);
 			setEditing(false);
 		}).finally(() => {
 			renaming.current = false;
@@ -96,9 +76,9 @@ export function ProjectCard({
 		<li className="group min-w-0">
 			<Button
 				variant="ghost"
-				disabled={busy || (Boolean(webUrl) && !webReady)}
+				disabled={busy}
 				aria-label={entry.name}
-				aria-current={!webUrl && !entry.rawSource && entry.isCurrent ? "true" : undefined}
+				aria-current={!entry.rawSource && entry.isCurrent ? "true" : undefined}
 				onPointerEnter={(event) => {
 					if (event.pointerType === "mouse") setHovering(true);
 				}}
@@ -114,9 +94,9 @@ export function ProjectCard({
 			>
 				<div
 					className="w-full rounded-[inherit]"
-					draggable={!webUrl && !entry.rawSource && !busy && !selecting && !editing}
+					draggable={!entry.rawSource && !busy && !selecting && !editing}
 					onDragStart={(event) => {
-						if (webUrl || entry.rawSource || busy || selecting || editing) {
+						if (entry.rawSource || busy || selecting || editing) {
 							event.preventDefault();
 							return;
 						}
@@ -141,13 +121,8 @@ export function ProjectCard({
 							key={`${entry.thumbnailPath}-${entry.updatedAt}`}
 							revision={entry.updatedAt}
 							path={entry.thumbnailPath}
-							videoSource={
-								webUrl && webReady
-									? new URL(`/v/${entry.path}`, webUrl).href
-									: undefined
-							}
-							projectPath={webUrl ? undefined : entry.path}
-							previewActive={!webUrl && hovering && !dragging && !selecting && !busy}
+							projectPath={entry.path}
+							previewActive={hovering && !dragging && !selecting && !busy}
 						/>
 					)}
 					<ProjectPreviewGlass />
@@ -194,7 +169,7 @@ export function ProjectCard({
 					) : (
 						<button
 							type="button"
-							disabled={busy || (Boolean(webUrl) && !webReady)}
+							disabled={busy}
 							aria-label={
 								selecting
 									? uiText("ui.selectNamed", undefined, { name: entry.name })
@@ -211,7 +186,7 @@ export function ProjectCard({
 						</button>
 					)}
 					<div className="mt-1.5 flex min-h-6 min-w-0 flex-wrap items-center gap-2">
-						{!webUrl && !entry.rawSource && entry.isCurrent && (
+						{!entry.rawSource && entry.isCurrent && (
 							<span className="rounded-full bg-accent/10 px-2 py-1 text-xs text-foreground">
 								{uiText("ui.currentlyEditing")}
 							</span>
@@ -222,102 +197,63 @@ export function ProjectCard({
 								day: "numeric",
 							})}
 						</p>
-						{webUrl && (
-							<Globe
-								aria-label={uiText("ui.webProject")}
-								className="size-3.5 text-muted-foreground"
-							/>
-						)}
-						{!webUrl && shareUrl && (
-							<button
-								type="button"
-								aria-label={uiText("ui.viewShareLinkFor", undefined, {
-									name: entry.name,
-								})}
-								onClick={() => setShowShareLink(true)}
-								className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-accent ${staleShare ? "bg-warning/10 text-foreground" : "bg-default/50 text-foreground"}`}
-								title={
-									staleShare
-										? uiText("ui.theSharedLinkContainsAnOlderVersionPublish")
-										: uiText("ui.viewTheSharedVersion")
-								}
-							>
-								<Globe className="size-3.5" />
-								{staleShare ? uiText("ui.changesUnpublished") : uiText("ui.shared")}
-							</button>
-						)}
-						{!webUrl && !shareUrl && !entry.rawSource && (
+						{!entry.rawSource && (
 							<span className="rounded-full bg-default/50 px-2 py-1 text-xs text-muted-foreground">
 								{uiText("ui.localOnly")}
 							</span>
 						)}
-						{webUrl && !webReady && (
-							<span className="text-xs text-muted-foreground">
-								{uiText("ui.incompleteUpload")}
-							</span>
-						)}
-						{!webUrl && (
-							<>
-								<ProjectFolderChips
-									folders={assignedFolders}
-									name={entry.name}
-									onRemove={(id) => assignFolder(entry.path, id)}
-								/>
-								<Dropdown>
-									<Button
-										variant="ghost"
-										size="sm"
-										aria-label={uiText("ui.addFolderTo", undefined, {
-											name: entry.name,
-										})}
-										className="h-6 min-w-0 shrink-0 gap-1.5 rounded-full px-2.5 text-[11px] text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
-									>
-										<Plus className="size-3" />
-										{uiText("ui.addFolder")}
-									</Button>
-									<Dropdown.Popover>
-										<SlidingDropdownMenu
-											aria-label={uiText("ui.assignProjectFolder")}
+						<ProjectFolderChips
+							folders={assignedFolders}
+							name={entry.name}
+							onRemove={(id) => assignFolder(entry.path, id)}
+						/>
+						<Dropdown>
+							<Button
+								variant="ghost"
+								size="sm"
+								aria-label={uiText("ui.addFolderTo", undefined, {
+									name: entry.name,
+								})}
+								className="h-6 min-w-0 shrink-0 gap-1.5 rounded-full px-2.5 text-[11px] text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
+							>
+								<Plus className="size-3" />
+								{uiText("ui.addFolder")}
+							</Button>
+							<Dropdown.Popover>
+								<SlidingDropdownMenu aria-label={uiText("ui.assignProjectFolder")}>
+									{folders.map((item) => (
+										<Dropdown.Item
+											key={item.id}
+											id={item.id}
+											textValue={item.name}
+											onAction={() => assignFolder(entry.path, item.id)}
 										>
-											{folders.map((item) => (
-												<Dropdown.Item
-													key={item.id}
-													id={item.id}
-													textValue={item.name}
-													onAction={() =>
-														assignFolder(entry.path, item.id)
-													}
-												>
-													<FolderSimple
-														weight="fill"
-														style={{ color: item.color }}
-													/>
-													{item.name}
-													{item.paths.includes(entry.path) && (
-														<Check className="size-3" />
-													)}
-												</Dropdown.Item>
-											))}
-											{folder && (
-												<Dropdown.Item
-													id="remove"
-													onAction={() =>
-														assignFolder(entry.path, "none")
-													}
-												>
-													{uiText("ui.removeFromAllFolders")}
-												</Dropdown.Item>
+											<FolderSimple
+												weight="fill"
+												style={{ color: item.color }}
+											/>
+											{item.name}
+											{item.paths.includes(entry.path) && (
+												<Check className="size-3" />
 											)}
-											{!folders.length && (
-												<Dropdown.Item id="empty" isDisabled>
-													{uiText("ui.createAFolderInTheSidebar")}
-												</Dropdown.Item>
-											)}
-										</SlidingDropdownMenu>
-									</Dropdown.Popover>
-								</Dropdown>
-							</>
-						)}
+										</Dropdown.Item>
+									))}
+									{folder && (
+										<Dropdown.Item
+											id="remove"
+											onAction={() => assignFolder(entry.path, "none")}
+										>
+											{uiText("ui.removeFromAllFolders")}
+										</Dropdown.Item>
+									)}
+									{!folders.length && (
+										<Dropdown.Item id="empty" isDisabled>
+											{uiText("ui.createAFolderInTheSidebar")}
+										</Dropdown.Item>
+									)}
+								</SlidingDropdownMenu>
+							</Dropdown.Popover>
+						</Dropdown>
 					</div>
 				</div>
 				<Dropdown>
@@ -331,67 +267,39 @@ export function ProjectCard({
 					</Button>
 					<Dropdown.Popover>
 						<SlidingDropdownMenu aria-label={uiText("ui.projectOptions")}>
-							<Dropdown.Item
-								id="open"
-								isDisabled={Boolean(webUrl) && !webReady}
-								onAction={() => openEntry(entry)}
-							>
-								{webUrl
-									? uiText("ui.openLink")
-									: entry.rawSource
-										? uiText("ui.previewFile")
-										: uiText("ui.openProject")}
+							<Dropdown.Item id="open" onAction={() => openEntry(entry)}>
+								{entry.rawSource
+									? uiText("ui.previewFile")
+									: uiText("ui.openProject")}
 							</Dropdown.Item>
-							{!webUrl && (
-								<>
-									<Dropdown.Item
-										id="rename"
-										onAction={() => {
-											setName(entry.name);
-											requestAnimationFrame(() =>
-												requestAnimationFrame(() => setEditing(true)),
-											);
-										}}
-									>
-										{uiText("ui.rename")}
-									</Dropdown.Item>
-									{!entry.rawSource && (
-										<Dropdown.Item
-											id="share"
-											onAction={() =>
-												void run(async () => {
-													if (shareUrl && !staleShare)
-														setShowShareLink(true);
-													else await onShareProject(entry.path);
-												})
-											}
-										>
-											{shareUrl
-												? staleShare
-													? uiText("ui.regenerate")
-													: uiText("ui.viewLink")
-												: uiText("ui.share")}
-										</Dropdown.Item>
-									)}
-									<Dropdown.Item
-										aria-label={
-											entry.rawSource
-												? uiText("ui.showNamedInFolder", undefined, {
-														name: entry.name,
-													})
-												: undefined
-										}
-										id="reveal"
-										onAction={() =>
-											void run(async () => {
-												await window.electronAPI.revealInFolder(entry.path);
+							<Dropdown.Item
+								id="rename"
+								onAction={() => {
+									setName(entry.name);
+									requestAnimationFrame(() =>
+										requestAnimationFrame(() => setEditing(true)),
+									);
+								}}
+							>
+								{uiText("ui.rename")}
+							</Dropdown.Item>
+							<Dropdown.Item
+								aria-label={
+									entry.rawSource
+										? uiText("ui.showNamedInFolder", undefined, {
+												name: entry.name,
 											})
-										}
-									>
-										{uiText("ui.showInFolder")}
-									</Dropdown.Item>
-								</>
-							)}
+										: undefined
+								}
+								id="reveal"
+								onAction={() =>
+									void run(async () => {
+										await window.electronAPI.revealInFolder(entry.path);
+									})
+								}
+							>
+								{uiText("ui.showInFolder")}
+							</Dropdown.Item>
 							{onDelete && (
 								<Dropdown.Item
 									id="delete"
@@ -400,32 +308,15 @@ export function ProjectCard({
 									isDisabled={busy}
 									onAction={onDelete}
 								>
-									{webUrl
-										? uiText("ui.deleteRecording")
-										: entry.rawSource
-											? uiText("ui.deleteSourceFilesAction")
-											: uiText("ui.deleteProject")}
+									{entry.rawSource
+										? uiText("ui.deleteSourceFilesAction")
+										: uiText("ui.deleteProject")}
 								</Dropdown.Item>
 							)}
 						</SlidingDropdownMenu>
 					</Dropdown.Popover>
 				</Dropdown>
 			</div>
-			{showShareLink && shareUrl && (
-				<CloudShareButton
-					hideTrigger
-					projectPath={entry.path}
-					projectTitle={entry.name}
-					existingShareUrl={shareUrl}
-					linkIsStale={staleShare}
-					open={showShareLink}
-					onOpenChange={setShowShareLink}
-					onRegenerate={() => {
-						setShowShareLink(false);
-						void run(() => onShareProject(entry.path));
-					}}
-				/>
-			)}
 		</li>
 	);
 }

@@ -115,29 +115,3 @@ test("raw audio/video duration and audio-presence sorts reverse without decoding
 	await direction.click();
 	await expect(visible).toHaveText(["Silent video", "Short voice", "Long voice"]);
 });
-
-test("the production shared-links library reverses every supported criterion", async ({ page }) => {
-	await page.goto("/tests/ui/library-sort.html?shared");
-	const list = page.getByRole("list", { name: "Shared projects", exact: true });
-	const names = () =>
-		list
-			.locator(":scope > li > button")
-			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
-	const direction = page.locator("[data-sort-direction]");
-	await expect.poll(names).toEqual(["Beta", "Gamma", "Alpha"]);
-	await direction.click();
-	await expect.poll(names).toEqual(["Alpha", "Gamma", "Beta"]);
-	await chooseSort(page, "Last created");
-	await expect.poll(names).toEqual(["Beta", "Gamma", "Alpha"]);
-	await direction.click();
-	await expect.poll(names).toEqual(["Alpha", "Gamma", "Beta"]);
-	await chooseSort(page, "Name");
-	await expect.poll(names).toEqual(["Alpha", "Beta", "Gamma"]);
-	await direction.click();
-	await expect.poll(names).toEqual(["Gamma", "Beta", "Alpha"]);
-	await page.getByRole("button", { name: "Sort projects", exact: true }).click();
-	const menu = page.getByRole("menu");
-	await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
-	await expect(menu.getByText("Audio", { exact: true })).toHaveCount(0);
-	await expect(page.locator("html")).toHaveAttribute("data-probes", "0");
-});

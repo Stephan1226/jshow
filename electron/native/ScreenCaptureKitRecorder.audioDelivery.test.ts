@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 it.skipIf(process.platform !== "darwin")(
 	"reports audio delivery overload even when its stream has been replaced",
 	() => {
-		const directory = mkdtempSync(join(tmpdir(), "recordly-audio-delivery-"));
+		const directory = mkdtempSync(join(tmpdir(), "jshow-audio-delivery-"));
 		try {
 			const source = readFileSync(
 				new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),

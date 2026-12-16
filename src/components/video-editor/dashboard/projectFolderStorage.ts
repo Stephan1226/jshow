@@ -1,6 +1,6 @@
 export type ProjectFolder = { id: string; name: string; color: string; paths: string[] };
 
-const KEY = "recordly.project-folders.v1";
+const KEY = "jshow.project-folders.v1";
 
 function isProjectFolder(value: unknown): value is ProjectFolder {
 	if (!value || typeof value !== "object") return false;

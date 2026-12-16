@@ -30,7 +30,7 @@ describe("portable project media resolution (#1104)", () => {
 	beforeEach(async () => {
 		tempDir = path.join(
 			os.tmpdir(),
-			`recordly-portable-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+			`jshow-portable-${Date.now()}-${Math.random().toString(36).slice(2)}`,
 		);
 		await fs.mkdir(tempDir, { recursive: true });
 		tempDir = await fs.realpath(tempDir);
@@ -43,7 +43,7 @@ describe("portable project media resolution (#1104)", () => {
 	it("resolves video with a cross-platform POSIX path when the file is nearby", async () => {
 		const videoFile = path.join(tempDir, "clip.mp4");
 		await fs.writeFile(videoFile, "video data");
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "/Users/alice/Movies/clip.mp4",
 		};
@@ -59,7 +59,7 @@ describe("portable project media resolution (#1104)", () => {
 	it("resolves video with a cross-platform Windows path when the file is nearby", async () => {
 		const videoFile = path.join(tempDir, "clip.mp4");
 		await fs.writeFile(videoFile, "video data");
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "C:\\Users\\Bob\\Videos\\clip.mp4",
 		};
@@ -77,7 +77,7 @@ describe("portable project media resolution (#1104)", () => {
 		await fs.mkdir(recordingsDir);
 		const videoFile = path.join(recordingsDir, "clip.mp4");
 		await fs.writeFile(videoFile, "video data");
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "C:\\Original\\Machine\\Path\\clip.mp4",
 		};
@@ -95,7 +95,7 @@ describe("portable project media resolution (#1104)", () => {
 		await fs.mkdir(mediaDir);
 		const videoFile = path.join(mediaDir, "clip.mp4");
 		await fs.writeFile(videoFile, "video data");
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "/original/clip.mp4",
 		};
@@ -111,7 +111,7 @@ describe("portable project media resolution (#1104)", () => {
 	it("resolves relative video paths against project directory", async () => {
 		const videoFile = path.join(tempDir, "clip.mp4");
 		await fs.writeFile(videoFile, "video data");
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "./clip.mp4",
 		};
@@ -131,7 +131,7 @@ describe("portable project media resolution (#1104)", () => {
 		await fs.writeFile(videoPath, "video");
 		const result = await resolveProjectMediaSources(
 			{ videoPath: "assets\\takes\\clip.mp4" },
-			path.join(tempDir, "project.recordly"),
+			path.join(tempDir, "project.jshow"),
 		);
 		expect(result).toMatchObject({ success: true, videoPath });
 	});
@@ -140,7 +140,7 @@ describe("portable project media resolution (#1104)", () => {
 		await fs.mkdir(path.join(tempDir, "clip.mp4"));
 		const result = await resolveProjectMediaSources(
 			{ videoPath: "./clip.mp4" },
-			path.join(tempDir, "project.recordly"),
+			path.join(tempDir, "project.jshow"),
 		);
 		expect(result).toMatchObject({ success: false });
 	});
@@ -156,7 +156,7 @@ describe("portable project media resolution (#1104)", () => {
 		await fs.writeFile(audioFile1, "mic audio");
 		await fs.writeFile(audioFile2, "bg music");
 
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "/old/machine/clip.mp4",
 			editor: {
@@ -188,7 +188,7 @@ describe("portable project media resolution (#1104)", () => {
 	it("resolves URL-encoded file paths", async () => {
 		const videoFile = path.join(tempDir, "my space video.mp4");
 		await fs.writeFile(videoFile, "video data");
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "file:///C:/Users/Bob/my%20space%20video.mp4",
 		};
@@ -206,7 +206,7 @@ describe("portable project media resolution (#1104)", () => {
 		await fs.writeFile(videoPath, "video");
 		const result = await resolveProjectMediaSources(
 			{ videoPath: "file:///C:/Original/Recordings/d%C3%A9mo%2520take.mp4" },
-			path.join(tempDir, "project.recordly"),
+			path.join(tempDir, "project.jshow"),
 		);
 		expect(result).toMatchObject({ success: true, videoPath });
 	});
@@ -226,7 +226,7 @@ describe("portable project media resolution (#1104)", () => {
 		};
 		const media = await resolveProjectMediaSources(
 			project,
-			path.join(tempDir, "demo.recordly"),
+			path.join(tempDir, "demo.jshow"),
 		);
 		expect(media).toMatchObject({ success: true, relinkedAudio: [] });
 	});
@@ -237,7 +237,7 @@ describe("portable project media resolution (#1104)", () => {
 		await fs.writeFile(videoFile, "video");
 		await fs.writeFile(audioFile, "audio");
 
-		const projectPath = path.join(tempDir, "project.recordly");
+		const projectPath = path.join(tempDir, "project.jshow");
 		const project = {
 			videoPath: "/old/clip.mp4",
 			editor: {

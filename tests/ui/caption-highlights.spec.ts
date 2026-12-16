@@ -58,7 +58,7 @@ test("fixed-size word highlights follow speech without reviving captions after a
 				parseFloat(getComputedStyle(highlightBox).borderRadius) /
 				(Number(
 					getComputedStyle(highlightBox).getPropertyValue(
-						"--recordly-corner-radius-scale",
+						"--jshow-corner-radius-scale",
 					),
 				) || 1),
 			highlightHeight: highlightBox.getBoundingClientRect().height,

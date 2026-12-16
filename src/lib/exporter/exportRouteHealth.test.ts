@@ -107,7 +107,7 @@ describe("remembered export routes", () => {
 
 	it("ignores corrupt storage and keeps exporting without memory", () => {
 		const storage = memoryStorage();
-		storage.values.set("recordly.exportRouteHealth.v1", "{not json");
+		storage.values.set("jshow.exportRouteHealth.v1", "{not json");
 		expect(readRememberedRoutes(device, 0, storage)).toEqual([]);
 		const throwing = {
 			getItem: () => {

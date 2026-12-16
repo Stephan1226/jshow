@@ -1,7 +1,7 @@
 {
 	"app": {
-		"name": "Recordly",
-		"editorTitle": "Recordly-editor",
+		"name": "jshow",
+		"editorTitle": "jshow-editor",
 		"subtitle": "Schermopname en bewerking",
 		"language": "Taal",
 		"manageRecordings": "Opnamemap openen"
@@ -38,7 +38,7 @@
 		"send": "Feedback verzenden",
 		"allowReply": "Reageer op mijn feedback (deelt mijn e-mailadres)",
 		"sentTitle": "Ondersteuningsverzoek verzonden",
-		"sentDescription": "Je verzoek is geregistreerd bij Recordly.",
+		"sentDescription": "Je verzoek is geregistreerd bij jshow.",
 		"replyConfirmation": "Ik neem contact met je op vanaf {{senderEmail}}.",
 		"replyUnavailable": "Je e-mailadres kon niet worden gedeeld.",
 		"signInRequired": "Meld je aan om feedback te verzenden.",
@@ -79,20 +79,6 @@
 		"previous": "Vorige aankondiging",
 		"show": "Aankondiging tonen",
 		"next": "Volgende aankondiging"
-	},
-	"updates": {
-		"download": "Update downloaden",
-		"updateAndRestart": "Bijwerken en opnieuw starten",
-		"preparing": "Update voorbereiden…",
-		"actionFailed": "Bijwerken mislukt. Probeer het opnieuw.",
-		"notification": "App-update",
-		"backgroundProgress": "Recordly {{version}} op de achtergrond downloaden · {{progress}}",
-		"ready": "Recordly {{version}} is klaar om te installeren.",
-		"failed": "De update kon niet worden voltooid. Je kunt het opnieuw proberen.",
-		"available": "Recordly {{version}} is beschikbaar.",
-		"saveFirst": "Sla je werk op en start opnieuw wanneer je klaar bent.",
-		"later": "Later",
-		"downloadingButton": "Downloaden · {{progress}}"
 	},
 	"width": "Breedte",
 	"height": "Hoogte",

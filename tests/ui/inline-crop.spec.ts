@@ -171,7 +171,7 @@ test("switches visible crop presets and enters custom ratios from the size contr
 	await openCrop(page);
 	const detailsButton = page.getByRole("button", { name: /^Crop details/ });
 	await page.screenshot({
-		path: test.info().outputPath("recordly-crop-toolbar.png"),
+		path: test.info().outputPath("jshow-crop-toolbar.png"),
 		animations: "disabled",
 	});
 	const details = page.getByRole("dialog", { name: "Crop details", exact: true });
@@ -184,7 +184,7 @@ test("switches visible crop presets and enters custom ratios from the size contr
 	const square = await selection(page);
 	expect(square.width / square.height).toBeCloseTo(1, 2);
 	await page.screenshot({
-		path: test.info().outputPath("recordly-crop-square.png"),
+		path: test.info().outputPath("jshow-crop-square.png"),
 		animations: "disabled",
 	});
 	await widePreset.click();
@@ -195,7 +195,7 @@ test("switches visible crop presets and enters custom ratios from the size contr
 	await detailsButton.click();
 	await expect(details).toBeVisible();
 	await page.screenshot({
-		path: test.info().outputPath("recordly-crop-details.png"),
+		path: test.info().outputPath("jshow-crop-details.png"),
 		animations: "disabled",
 	});
 
@@ -229,7 +229,7 @@ test("switches visible crop presets and enters custom ratios from the size contr
 	await page.emulateMedia({ colorScheme: "dark" });
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 	await page.screenshot({
-		path: test.info().outputPath("recordly-crop-dark.png"),
+		path: test.info().outputPath("jshow-crop-dark.png"),
 		animations: "disabled",
 	});
 	await page.setViewportSize({ width: 800, height: 600 });
@@ -243,7 +243,7 @@ test("switches visible crop presets and enters custom ratios from the size contr
 		ratio: 1,
 	});
 	await page.screenshot({
-		path: test.info().outputPath("recordly-crop-compact.png"),
+		path: test.info().outputPath("jshow-crop-compact.png"),
 		animations: "disabled",
 	});
 });
@@ -286,6 +286,6 @@ for (const ratio of [1, 3]) {
 		expect(Math.abs(content!.height - outer!.height)).toBeLessThan(2);
 		expect(content!.y + content!.height).toBeLessThanOrEqual(stage!.y + stage!.height + 1);
 		expect(content!.x + content!.width).toBeLessThanOrEqual(stage!.x + stage!.width + 1);
-		await page.screenshot({ path: test.info().outputPath(`recordly-auto-crop-${ratio}.png`) });
+		await page.screenshot({ path: test.info().outputPath(`jshow-auto-crop-${ratio}.png`) });
 	});
 }

@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { RecordlyMark } from "@/components/ui/RecordlyMark";
+import { JshowMark } from "@/components/ui/JshowMark";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +22,7 @@ export function RecordNewButton({
 			onClick={() => void run(() => window.electronAPI.showRecordingHud())}
 			className={cn("h-10 shrink-0 gap-2 text-[13px]", className)}
 		>
-			<RecordlyMark />
+			<JshowMark />
 			{first ? uiText("ui.recordYourFirstVideo") : uiText("ui.recordNew")}
 		</Button>
 	);

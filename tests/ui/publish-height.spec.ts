@@ -1,14 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-test("Publish grows with its contents and only scrolls at the window boundary", async ({
+import { installDesktopBridge } from "./bridge";
+
+test("Export grows with its contents and only scrolls at the window boundary", async ({
 	page,
 }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto("/tests/ui/publish.html");
-	await page.getByRole("button", { name: "Publish", exact: true }).click();
-	await page.getByRole("row", { name: "Save to device", exact: true }).click();
-	const panel = page.getByRole("dialog", { name: "Publish", exact: true });
+	await installDesktopBridge(page);
+	await page.goto("/?windowType=editor");
+	await page.getByRole("button", { name: "Export", exact: true }).click();
+
+	const panel = page.getByRole("dialog", { name: "Export", exact: true });
 	const exportButton = panel.getByRole("button", { name: "Export Video", exact: true });
 	const bounds = () =>
 		panel.evaluate((dialog) => {
@@ -37,8 +40,6 @@ test("Publish grows with its contents and only scrolls at the window boundary", 
 		animations: "disabled",
 	});
 	await page.setViewportSize({ width: 1280, height: 706 });
-	const destination = panel.getByRole("row", { name: "Save to device", exact: true });
-	await expect.poll(async () => (await destination.boundingBox())?.height).toBe(96);
 	await expect(panel.locator(".card__content")).toHaveCSS("gap", "16px");
 	await page.screenshot({
 		path: test.info().outputPath("publish-spacing.png"),

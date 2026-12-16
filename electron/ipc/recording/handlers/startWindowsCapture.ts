@@ -84,7 +84,7 @@ export async function startWindowsCapture(
 		const recordingsDir = await getRecordingsDir();
 		const timestamp = Date.now();
 		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
-		tempVideoPath = path.join(app.getPath("temp"), `recordly-native-${timestamp}.mp4`);
+		tempVideoPath = path.join(app.getPath("temp"), `jshow-native-${timestamp}.mp4`);
 
 		let systemAudioPath: string | null = null;
 		let microphonePath: string | null = null;
@@ -162,7 +162,7 @@ export async function startWindowsCapture(
 			systemAudioPath = path.join(recordingsDir, `recording-${timestamp}.system.wav`);
 			tempSystemAudioPath = path.join(
 				app.getPath("temp"),
-				`recordly-native-${timestamp}.system.wav`,
+				`jshow-native-${timestamp}.system.wav`,
 			);
 			config.captureSystemAudio = true;
 			config.audioOutputPath = tempSystemAudioPath;
@@ -173,7 +173,7 @@ export async function startWindowsCapture(
 
 		if (options?.capturesMicrophone && !browserMicFallbackRequested) {
 			microphonePath = path.join(recordingsDir, `recording-${timestamp}.mic.wav`);
-			tempMicPath = path.join(app.getPath("temp"), `recordly-native-${timestamp}.mic.wav`);
+			tempMicPath = path.join(app.getPath("temp"), `jshow-native-${timestamp}.mic.wav`);
 			config.captureMic = true;
 			config.micOutputPath = tempMicPath;
 			if (options.microphoneDeviceId) {

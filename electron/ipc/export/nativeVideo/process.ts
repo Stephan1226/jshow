@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import os from "node:os";
 import { powerSaveBlocker } from "electron";
-import { progressiveShareFfmpegArgs } from "../../growingShareUpload";
 import { type NativeVideoExportFinishOptions } from "../../nativeVideoExport";
 import { createFfmpegMuxProgressHandler } from "./audioProgress";
 import { execFileAsync, getNowMs, NATIVE_EXPORT_HIGH_PRIORITY } from "./constants";
@@ -55,7 +54,7 @@ export async function runFfmpegWithMetrics(
 }> {
 	const startedAt = getNowMs();
 	return await new Promise((resolve) => {
-		const child = spawn(ffmpegPath, progressiveShareFfmpegArgs(args), {
+		const child = spawn(ffmpegPath, args, {
 			stdio: ["ignore", "ignore", "pipe"],
 		});
 		if (session) {
@@ -132,7 +131,7 @@ export async function runFfmpegAudioMux(
 		onProgress,
 	);
 	await new Promise<void>((resolve, reject) => {
-		const child = spawn(ffmpegPath, progressiveShareFfmpegArgs(args), {
+		const child = spawn(ffmpegPath, args, {
 			stdio: ["ignore", "ignore", "pipe"],
 		});
 		if (session) {

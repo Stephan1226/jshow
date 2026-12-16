@@ -22,15 +22,23 @@ const bundledDir = path.join(
 	"bin",
 	process.arch === "arm64" ? "win32-arm64" : "win32-x64",
 );
-const bundledExePath = path.join(bundledDir, "recordly-nvidia-cuda-compositor.exe");
-const helperId = "recordly-nvidia-cuda-compositor";
+const bundledExePath = path.join(bundledDir, "jshow-nvidia-cuda-compositor.exe");
+const helperId = "jshow-nvidia-cuda-compositor";
 const generatorArch = process.arch === "arm64" ? "ARM64" : "x64";
 const videoCodecSdkRoot =
-	process.env.RECORDLY_NVIDIA_VIDEO_CODEC_SDK_ROOT?.trim() ||
+	process.env.JSHOW_NVIDIA_VIDEO_CODEC_SDK_ROOT?.trim() ||
 	path.join(projectRoot, ".tmp", "video-sdk-samples");
 
 if (process.platform !== "win32") {
 	console.log("[build-nvidia-cuda-compositor] Skipping NVIDIA CUDA compositor build.");
+	process.exit(0);
+}
+
+// CUDA is optional. Regular Windows capture and export use the Windows SDK.
+if (process.env.JSHOW_BUILD_CUDA !== "1" && !process.env.JSHOW_NVIDIA_VIDEO_CODEC_SDK_ROOT) {
+	console.log(
+		"[build-nvidia-cuda-compositor] Skipping optional CUDA build. Set JSHOW_BUILD_CUDA=1 to require it.",
+	);
 	process.exit(0);
 }
 
@@ -46,7 +54,7 @@ function fallbackToBundledHelperOrExit(reason) {
 			helperId,
 			sourceDir,
 			binaryPath: bundledExePath,
-			binaryName: "recordly-nvidia-cuda-compositor.exe",
+			binaryName: "jshow-nvidia-cuda-compositor.exe",
 		});
 		if (!verification.ok) {
 			console.warn(
@@ -117,7 +125,7 @@ function findCmake() {
 
 if (!existsSync(path.join(videoCodecSdkRoot, "Samples", "NvCodec"))) {
 	fallbackToBundledHelperOrExit(
-		`NVIDIA Video Codec SDK samples not found at ${videoCodecSdkRoot}. Set RECORDLY_NVIDIA_VIDEO_CODEC_SDK_ROOT to build from source.`,
+		`NVIDIA Video Codec SDK samples not found at ${videoCodecSdkRoot}. Set JSHOW_NVIDIA_VIDEO_CODEC_SDK_ROOT to build from source.`,
 	);
 }
 
@@ -146,21 +154,21 @@ function replaceOrThrow(filePath, content, pattern, replacement, label) {
 	return updated;
 }
 
-function patchNvDecoderForRecordlyCallbacks() {
+function patchNvDecoderForJshowCallbacks() {
 	const nvDecoderDir = path.join(videoCodecSdkRoot, "Samples", "NvCodec", "NvDecoder");
 	const headerPath = path.join(nvDecoderDir, "NvDecoder.h");
 	const sourcePath = path.join(nvDecoderDir, "NvDecoder.cpp");
 
 	let header = readFileSync(headerPath, "utf8");
-	if (!header.includes("RecordlyMappedFrameHandler")) {
+	if (!header.includes("JshowMappedFrameHandler")) {
 		header = replaceOrThrow(
 			headerPath,
 			header,
 			/#include "nvcuvid\.h"\r?\n/,
 			`#include "nvcuvid.h"
 
-using RecordlyMappedFrameHandler = void (*)(CUdeviceptr, unsigned int, int, int, int, int64_t, void*);
-using RecordlyDisplayFramePolicy = bool (*)(int, void*);
+using JshowMappedFrameHandler = void (*)(CUdeviceptr, unsigned int, int, int, int, int64_t, void*);
+using JshowDisplayFramePolicy = bool (*)(int, void*);
 `,
 			"NvDecoder callback aliases",
 		);
@@ -169,8 +177,8 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
 			header,
 			/ {4}int setReconfigParams\(const Rect \* pCropRect, const Dim \* pResizeDim\);\r?\n/,
 			`    int setReconfigParams(const Rect * pCropRect, const Dim * pResizeDim);
-    void SetMappedFrameHandler(RecordlyMappedFrameHandler handler, void* userData) { m_recordlyMappedFrameHandler = handler; m_recordlyMappedFrameUserData = userData; }
-    void SetDisplayFramePolicy(RecordlyDisplayFramePolicy policy, void* userData) { m_recordlyDisplayFramePolicy = policy; m_recordlyDisplayFramePolicyUserData = userData; }
+    void SetMappedFrameHandler(JshowMappedFrameHandler handler, void* userData) { m_jshowMappedFrameHandler = handler; m_jshowMappedFrameUserData = userData; }
+    void SetDisplayFramePolicy(JshowDisplayFramePolicy policy, void* userData) { m_jshowDisplayFramePolicy = policy; m_jshowDisplayFramePolicyUserData = userData; }
     int GetDisplayFrameCount() const { return m_nDisplayFrameCount; }
 `,
 			"NvDecoder public callback methods",
@@ -181,10 +189,10 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
 			/ {4}int m_nDecodedFrame = 0, m_nDecodedFrameReturned = 0;\r?\n/,
 			`    int m_nDecodedFrame = 0, m_nDecodedFrameReturned = 0;
     int m_nDisplayFrameCount = 0;
-    RecordlyMappedFrameHandler m_recordlyMappedFrameHandler = nullptr;
-    void* m_recordlyMappedFrameUserData = nullptr;
-    RecordlyDisplayFramePolicy m_recordlyDisplayFramePolicy = nullptr;
-    void* m_recordlyDisplayFramePolicyUserData = nullptr;
+    JshowMappedFrameHandler m_jshowMappedFrameHandler = nullptr;
+    void* m_jshowMappedFrameUserData = nullptr;
+    JshowDisplayFramePolicy m_jshowDisplayFramePolicy = nullptr;
+    void* m_jshowDisplayFramePolicyUserData = nullptr;
 `,
 			"NvDecoder callback state",
 		);
@@ -192,7 +200,7 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
 	}
 
 	let source = readFileSync(sourcePath, "utf8");
-	if (!source.includes("Recordly mapped frame callback")) {
+	if (!source.includes("jshow mapped frame callback")) {
 		source = replaceOrThrow(
 			sourcePath,
 			source,
@@ -203,25 +211,25 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
     }
 
     const int displayFrameIndex = m_nDisplayFrameCount++;
-    if (m_recordlyDisplayFramePolicy &&
-        !m_recordlyDisplayFramePolicy(displayFrameIndex, m_recordlyDisplayFramePolicyUserData))
+    if (m_jshowDisplayFramePolicy &&
+        !m_jshowDisplayFramePolicy(displayFrameIndex, m_jshowDisplayFramePolicyUserData))
     {
         NVDEC_API_CALL(cuvidUnmapVideoFrame(m_hDecoder, dpSrcFrame));
         return 1;
     }
 
-    // Recordly mapped frame callback keeps the CUDA helper from making an
+    // jshow mapped frame callback keeps the CUDA helper from making an
     // extra device-to-device copy when the caller can consume mapped NV12.
-    if (m_recordlyMappedFrameHandler)
+    if (m_jshowMappedFrameHandler)
     {
-        m_recordlyMappedFrameHandler(
+        m_jshowMappedFrameHandler(
             dpSrcFrame,
             nSrcPitch,
             m_nWidth,
             m_nHeight,
             m_nSurfaceHeight,
             pDispInfo->timestamp,
-            m_recordlyMappedFrameUserData);
+            m_jshowMappedFrameUserData);
         NVDEC_API_CALL(cuvidUnmapVideoFrame(m_hDecoder, dpSrcFrame));
         return 1;
     }
@@ -235,7 +243,7 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
 }
 
 try {
-	patchNvDecoderForRecordlyCallbacks();
+	patchNvDecoderForJshowCallbacks();
 } catch (error) {
 	fallbackToBundledHelperOrExit(
 		`Failed to patch NVIDIA Video Codec SDK samples: ${error instanceof Error ? error.message : String(error)}`,
@@ -263,7 +271,7 @@ try {
 		clearCache: clearCmakeCache,
 		configure: (generator, toolset) =>
 			execSync(
-				`${cmake} .. -G "${generator}" -A ${generatorArch}${toolset ? ` -T ${toolset}` : ""} -DRECORDLY_NVIDIA_VIDEO_CODEC_SDK_ROOT="${videoCodecSdkRoot}"`,
+				`${cmake} .. -G "${generator}" -A ${generatorArch}${toolset ? ` -T ${toolset}` : ""} -DJSHOW_NVIDIA_VIDEO_CODEC_SDK_ROOT="${videoCodecSdkRoot}"`,
 				{
 					cwd: buildDir,
 					stdio: "inherit",
@@ -290,7 +298,7 @@ try {
 	);
 }
 
-const exePath = path.join(buildDir, "Release", "recordly-nvidia-cuda-compositor.exe");
+const exePath = path.join(buildDir, "Release", "jshow-nvidia-cuda-compositor.exe");
 if (!existsSync(exePath)) {
 	console.error("[build-nvidia-cuda-compositor] Expected exe not found at", exePath);
 	process.exit(1);
@@ -304,6 +312,6 @@ const manifestPath = updateNativeHelperManifest({
 	helperId,
 	sourceDir,
 	binaryPath: bundledExePath,
-	binaryName: "recordly-nvidia-cuda-compositor.exe",
+	binaryName: "jshow-nvidia-cuda-compositor.exe",
 });
 console.log(`[build-nvidia-cuda-compositor] Updated helper manifest: ${manifestPath}`);

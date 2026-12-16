@@ -21,7 +21,7 @@ vi.mock("electron", () => ({
 			mocks.handlers.set(name, handler),
 	},
 	app: {
-		getName: () => "Recordly",
+		getName: () => "jshow",
 		focus: vi.fn(),
 	},
 	BrowserWindow: { getAllWindows: () => [] },
@@ -34,7 +34,7 @@ vi.mock("../../windows", () => ({
 	setHudRecordingPreparationActive: mocks.setHudRecordingPreparationActive,
 	showOnboardingWindow: mocks.showOnboardingWindow,
 }));
-vi.mock("../constants", () => ({ ALLOW_RECORDLY_WINDOW_CAPTURE: false }));
+vi.mock("../constants", () => ({ ALLOW_JSHOW_WINDOW_CAPTURE: false }));
 vi.mock("../cursor/bounds", () => ({ stopWindowBoundsCapture: vi.fn() }));
 vi.mock("../recording/ffmpeg", () => ({}));
 vi.mock("../windowsWindowControl", () => ({}));

@@ -6,7 +6,6 @@ vi.mock("react", () => ({
 	useCallback: <T>(callback: T) => callback,
 	useRef: <T>(current: T) => ({ current }),
 }));
-vi.mock("@/components/billing/BillingProvider", () => ({ useOptionalBilling: () => null }));
 vi.mock("@/components/ui/toast", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/lib/feedback/exportDiagnostics", () => ({
 	createExportDiagnostics: () => ({
@@ -30,7 +29,9 @@ function setup(isPlaying: boolean) {
 		pause: vi.fn(),
 		regenerateFrame: vi.fn(),
 	};
+	vi.stubGlobal("window", { electronAPI: {} });
 	const exportSession = {
+		setSuggestedFileName: vi.fn(),
 		setIsExporting: vi.fn(),
 		setExportProgress: vi.fn(),
 		setExportError: vi.fn(),
@@ -53,14 +54,17 @@ function setup(isPlaying: boolean) {
 		playback,
 		videoPlaybackRef,
 		exportSession,
-		exportRecording: () => runner.handleExport({ format: "mp4" }, { destination: "share" }),
+		exportRecording: () => runner.handleExport({ format: "mp4" }),
 	};
 }
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+	vi.resetAllMocks();
+	vi.unstubAllGlobals();
+});
 
 describe("export preview recovery", () => {
-	it("keeps playback running when an export returns a share file", async () => {
+	it("keeps playback running when an export finishes with an output file", async () => {
 		vi.mocked(runMp4Export).mockResolvedValue({ exit: true, path: "/staged/export.mp4" });
 		const { exportRecording, playback, exportSession } = setup(true);
 

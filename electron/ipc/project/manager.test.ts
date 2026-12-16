@@ -13,7 +13,7 @@ describe("local media path policy", () => {
 
 	beforeEach(async () => {
 		tempRoot = await fs.realpath(
-			await fs.mkdtemp(path.join(os.tmpdir(), "recordly-media-policy-")),
+			await fs.mkdtemp(path.join(os.tmpdir(), "jshow-media-policy-")),
 		);
 		appDataPath = path.join(tempRoot, "AppData");
 		userDataPath = path.join(tempRoot, "UserData");
@@ -87,8 +87,8 @@ describe("local media path policy", () => {
 		const unavailable = path.join(tempRoot, "unavailable");
 		await fs.writeFile(unavailable, "not a directory");
 		await manager.persistRecordingsDirectorySetting(path.join(unavailable, "recordings"));
-		const recent = path.join(tempRoot, "Recent.recordly");
-		const offline = path.join(unavailable, "Offline.recordly");
+		const recent = path.join(tempRoot, "Recent.jshow");
+		const offline = path.join(unavailable, "Offline.jshow");
 		await fs.writeFile(
 			recent,
 			JSON.stringify({ version: 1, videoPath: "video.mp4", editor: {} }),
@@ -114,13 +114,13 @@ describe("local media path policy", () => {
 
 	it("treats a missing default recordings folder as an empty Library without dropping recents", async () => {
 		const manager = await import("./manager");
-		const recent = path.join(tempRoot, "Recent.recordly");
+		const recent = path.join(tempRoot, "Recent.jshow");
 		const projects = await manager.getProjectsDirPath();
 		await fs.writeFile(
 			recent,
 			JSON.stringify({ version: 1, videoPath: "video.mp4", editor: {} }),
 		);
-		const missing = path.join(projects, "Missing.recordly");
+		const missing = path.join(projects, "Missing.jshow");
 		await manager.saveRecentProjectPaths([recent, missing]);
 
 		const { entries, warning } = await manager.listProjectLibraryEntries();
@@ -139,7 +139,7 @@ describe("local media path policy", () => {
 		expect(warning).toContain("Reconnect the drive");
 		await expect(fs.stat(target)).rejects.toMatchObject({ code: "ENOENT" });
 
-		const project = path.join(projectsDir, "Returned.recordly");
+		const project = path.join(projectsDir, "Returned.jshow");
 		await fs.mkdir(projectsDir, { recursive: true });
 		await fs.writeFile(
 			project,
@@ -152,7 +152,7 @@ describe("local media path policy", () => {
 
 	it("reports an incomplete library when an enumerated project cannot be inspected", async () => {
 		const manager = await import("./manager");
-		const project = path.join(await manager.getProjectsDir(), "Unavailable.recordly");
+		const project = path.join(await manager.getProjectsDir(), "Unavailable.jshow");
 		await fs.writeFile(project, "{}");
 		await manager.saveRecentProjectPaths([project]);
 		const stat = vi
@@ -181,7 +181,7 @@ describe("local media path policy", () => {
 			new URL("../../../tests/ui/fixtures/preview.mp4", import.meta.url),
 			webcamPath,
 		);
-		const projectPath = path.join(await manager.getProjectsDir(), "Camera.recordly");
+		const projectPath = path.join(await manager.getProjectsDir(), "Camera.jshow");
 		const project = {
 			version: 2,
 			videoPath: sourcePath,
@@ -217,20 +217,20 @@ describe("local media path policy", () => {
 		const source = path.join(tempRoot, "video.mp4");
 		await fs.writeFile(source, "video");
 		const projectsDir = await manager.getProjectsDir();
-		const projectPath = path.join(projectsDir, "preview.recordly");
+		const projectPath = path.join(projectsDir, "preview.jshow");
 		await fs.writeFile(
 			projectPath,
 			JSON.stringify({ version: 1, videoPath: source, editor: {} }),
 		);
-		state.setCurrentProjectPath("active.recordly");
+		state.setCurrentProjectPath("active.jshow");
 		state.setCurrentVideoPath("active.mp4");
 		const result = await manager.readProjectPreview(projectPath);
 		expect(result.videoUrl).toContain(encodeURIComponent(source));
 		expect(result.webcamUrl).toBeNull();
-		expect(state.currentProjectPath).toBe("active.recordly");
+		expect(state.currentProjectPath).toBe("active.jshow");
 		expect(state.currentVideoPath).toBe("active.mp4");
 		await expect(
-			manager.readProjectPreview(path.join(tempRoot, "unknown.recordly")),
+			manager.readProjectPreview(path.join(tempRoot, "unknown.jshow")),
 		).rejects.toThrow("not in the library");
 	});
 
@@ -245,7 +245,7 @@ describe("local media path policy", () => {
 		const manager = await import("./manager");
 		const state = await import("../state");
 		const projectDir = path.join(tempRoot, "Moved project");
-		const projectPath = path.join(projectDir, "Demo.recordly");
+		const projectPath = path.join(projectDir, "Demo.jshow");
 		const videoPath = path.join(projectDir, "Nagranie próbne.mp4");
 		const webcamPath = path.join(projectDir, "Nagranie próbne-webcam.mp4");
 		const contents = JSON.stringify({
@@ -264,13 +264,13 @@ describe("local media path policy", () => {
 		await fs.writeFile(videoPath, "video");
 		await fs.writeFile(webcamPath, "webcam");
 		await manager.saveRecentProjectPaths([projectPath]);
-		state.setCurrentProjectPath("active.recordly");
+		state.setCurrentProjectPath("active.jshow");
 
 		const preview = await manager.readProjectPreview(projectPath);
 		expect(preview.videoUrl).toContain(encodeURIComponent(videoPath));
 		expect(preview.webcamUrl).toContain(encodeURIComponent(webcamPath));
 		expect(preview.sourcePaths).toEqual([videoPath, webcamPath]);
-		expect(state.currentProjectPath).toBe("active.recordly");
+		expect(state.currentProjectPath).toBe("active.jshow");
 		await expect(
 			manager.refreshProjectThumbnail(projectPath, await fs.stat(projectPath)),
 		).resolves.toMatchObject({ path: projectPath });
@@ -288,7 +288,7 @@ describe("local media path policy", () => {
 	it("leaves the project on the missing-recording path when its nearby match is a directory", async () => {
 		const manager = await import("./manager");
 		const missing = path.join(tempRoot, "Old folder", "recording.mp4");
-		const projectPath = path.join(tempPath, "Demo.recordly");
+		const projectPath = path.join(tempPath, "Demo.jshow");
 		await fs.mkdir(path.join(tempPath, "recording.mp4"));
 		await fs.writeFile(
 			projectPath,
@@ -303,7 +303,7 @@ describe("local media path policy", () => {
 	it("keeps a working path and reports access failures when a same-named file is nearby", async () => {
 		const { resolveProjectMediaSources } = await import("./manager");
 		const videoPath = path.join(tempRoot, "Original recording.mp4");
-		const projectPath = path.join(tempPath, "Demo.recordly");
+		const projectPath = path.join(tempPath, "Demo.jshow");
 		await fs.writeFile(videoPath, "original");
 		await fs.writeFile(path.join(tempPath, path.basename(videoPath)), "other file");
 		const project = { videoPath };
@@ -446,7 +446,7 @@ describe("local media path policy", () => {
 		vi.doMock("./firstFrameThumbnail", () => ({ createProjectFirstFrameThumbnail: generate }));
 		const manager = await import("./manager");
 		const source = path.join(tempRoot, "source.mp4");
-		const projectPath = path.join(tempRoot, "test.recordly");
+		const projectPath = path.join(tempRoot, "test.jshow");
 		await fs.writeFile(source, "video");
 		await fs.writeFile(
 			projectPath,
@@ -472,7 +472,7 @@ describe("local media path policy", () => {
 		}));
 		const manager = await import("./manager");
 		const source = path.join(tempRoot, "cached-video.mp4");
-		const projectPath = path.join(await manager.getProjectsDir(), "cached.recordly");
+		const projectPath = path.join(await manager.getProjectsDir(), "cached.jshow");
 		await fs.writeFile(source, "video");
 		const content = JSON.stringify({ version: 2, videoPath: source, editor: {} });
 		await fs.writeFile(projectPath, content);
@@ -524,7 +524,7 @@ describe("local media path policy", () => {
 		).toBeNull();
 		await expect(
 			manager.cacheProjectThumbnail(
-				path.join(tempRoot, "unknown.recordly"),
+				path.join(tempRoot, "unknown.jshow"),
 				preview.revision!,
 				dataUrl,
 			),
@@ -532,7 +532,7 @@ describe("local media path policy", () => {
 	});
 
 	it("preserves an existing project thumbnail when no replacement is provided", async () => {
-		const projectPath = path.join(tempRoot, "Projects", "demo.recordly");
+		const projectPath = path.join(tempRoot, "Projects", "demo.jshow");
 		const header = Buffer.alloc(45);
 		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(header);
 		header.write("IHDR", 12);
@@ -557,7 +557,7 @@ describe("local media path policy", () => {
 		const manager = await import("./manager");
 		const external = path.join(tempRoot, "ExternalProjects");
 		await fs.mkdir(external);
-		const projectPath = path.join(external, "only.recordly");
+		const projectPath = path.join(external, "only.jshow");
 		await fs.writeFile(
 			projectPath,
 			JSON.stringify({ version: 1, videoPath: "video.mp4", editor: {} }),
@@ -570,7 +570,7 @@ describe("local media path policy", () => {
 		const dataUrl = `data:image/png;base64,${header.toString("base64")}`;
 		const cached = await manager.saveProjectThumbnail(projectPath, dataUrl);
 		expect(cached).toContain(path.join(userDataPath, "project-thumbnails"));
-		expect(await fs.readdir(external)).toEqual(["only.recordly"]);
+		expect(await fs.readdir(external)).toEqual(["only.jshow"]);
 		expect((await manager.buildProjectLibraryEntry(projectPath, external))?.thumbnailPath).toBe(
 			cached,
 		);
@@ -590,7 +590,7 @@ describe("local media path policy", () => {
 		const manager = await import("./manager");
 		const external = path.join(tempRoot, "ExternalProjects");
 		await fs.mkdir(external);
-		const projectPath = path.join(external, "cat.recordly");
+		const projectPath = path.join(external, "cat.jshow");
 		await fs.writeFile(
 			projectPath,
 			JSON.stringify({ version: 1, videoPath: "video.mp4", editor: {} }),
@@ -623,7 +623,7 @@ describe("local media path policy", () => {
 		const manager = await import("./manager");
 		const external = path.join(tempRoot, "ExternalProjects");
 		await fs.mkdir(external);
-		const projectPath = path.join(external, "cat.recordly");
+		const projectPath = path.join(external, "cat.jshow");
 		await fs.writeFile(
 			projectPath,
 			JSON.stringify({ version: 1, videoPath: "video.mp4", editor: {} }),
@@ -638,7 +638,7 @@ describe("local media path policy", () => {
 		await manager.saveRecentProjectPaths([projectPath]);
 		expect((await manager.listProjectLibraryEntries()).entries[0]?.thumbnailPath).toBeNull();
 		await expect(manager.isAllowedLocalMediaPath(thumbnail)).resolves.toBe(false);
-		const targetProject = path.join(external, "unlisted.recordly");
+		const targetProject = path.join(external, "unlisted.jshow");
 		await manager.saveProjectThumbnail(
 			targetProject,
 			`data:image/png;base64,${header.toString("base64")}`,
@@ -660,7 +660,7 @@ describe("local media path policy", () => {
 	it("distinguishes missing recordings from denied or failed access without changing the active project", async () => {
 		const { resolveProjectMediaSources } = await import("./manager");
 		const state = await import("../state");
-		state.setCurrentProjectPath("active.recordly");
+		state.setCurrentProjectPath("active.jshow");
 		state.setCurrentVideoPath("active.mp4");
 		const access = vi.spyOn(fs, "access");
 		try {
@@ -679,7 +679,7 @@ describe("local media path policy", () => {
 					if (code !== "ENOENT") expect(result.message).not.toContain("not found");
 				}
 			}
-			expect(state.currentProjectPath).toBe("active.recordly");
+			expect(state.currentProjectPath).toBe("active.jshow");
 			expect(state.currentVideoPath).toBe("active.mp4");
 		} finally {
 			access.mockRestore();
@@ -688,7 +688,7 @@ describe("local media path policy", () => {
 
 	it("loads project files that start with a UTF-8 byte order mark", async () => {
 		const videoPath = path.join(tempPath, "recording.mp4");
-		const projectPath = path.join(tempPath, "recording.recordly");
+		const projectPath = path.join(tempPath, "recording.jshow");
 		await fs.writeFile(videoPath, "test-video");
 		await fs.writeFile(
 			projectPath,
@@ -712,7 +712,7 @@ describe("local media path policy", () => {
 		const { loadProjectFromPath } = await import("./manager");
 		const { getProjectBackupPath, writeProjectFileAtomically } = await import("./atomicSave");
 		const videoPath = path.join(tempPath, "recover-video.mp4");
-		const projectPath = path.join(tempPath, "recover.recordly");
+		const projectPath = path.join(tempPath, "recover.jshow");
 		const contents = JSON.stringify({ version: 1, videoPath, editor: { wallpaper: "red" } });
 		await fs.writeFile(videoPath, "video");
 		await writeProjectFileAtomically(projectPath, contents);
@@ -731,7 +731,7 @@ describe("local media path policy", () => {
 	it("rejects invalid project payloads before approving media paths", async () => {
 		const downloadsPath = path.join(tempRoot, "Downloads");
 		const videoPath = path.join(downloadsPath, "recording.mp4");
-		const projectPath = path.join(tempPath, "invalid.recordly");
+		const projectPath = path.join(tempPath, "invalid.jshow");
 		await fs.mkdir(downloadsPath, { recursive: true });
 		await fs.writeFile(videoPath, "test-video");
 		await fs.writeFile(
@@ -758,7 +758,7 @@ describe("local media path policy", () => {
 		const downloadsPath = path.join(tempRoot, "Downloads");
 		const videoPath = path.join(tempPath, "recording.mp4");
 		const audioPath = path.join(downloadsPath, "music.ogg");
-		const projectPath = path.join(tempPath, "recording.recordly");
+		const projectPath = path.join(tempPath, "recording.jshow");
 		await fs.mkdir(downloadsPath, { recursive: true });
 		await fs.writeFile(videoPath, "test-video");
 		await fs.writeFile(audioPath, "test-audio");
@@ -792,7 +792,7 @@ describe("local media path policy", () => {
 		vi.doMock("./firstFrameThumbnail", () => ({ createProjectFirstFrameThumbnail: generate }));
 		const manager = await import("./manager");
 		const source = path.join(tempRoot, "source.mp4");
-		const projectPath = path.join(tempRoot, "padded.recordly");
+		const projectPath = path.join(tempRoot, "padded.jshow");
 		await fs.writeFile(source, "video");
 		await fs.writeFile(
 			projectPath,
@@ -811,7 +811,7 @@ describe("local media path policy", () => {
 		}));
 		const manager = await import("./manager");
 		const source = path.join(tempRoot, "source.mp4");
-		const projectPath = path.join(tempRoot, "linked.recordly");
+		const projectPath = path.join(tempRoot, "linked.jshow");
 		const target = path.join(tempRoot, "private.txt");
 		await fs.writeFile(source, "video");
 		await fs.writeFile(
@@ -842,7 +842,7 @@ describe("local media path policy", () => {
 		vi.doMock("./firstFrameThumbnail", () => ({ createProjectFirstFrameThumbnail: generate }));
 		const manager = await import("./manager");
 		const source = path.join(tempRoot, "source.mp4");
-		const projectPath = path.join(tempRoot, "edited.recordly");
+		const projectPath = path.join(tempRoot, "edited.jshow");
 		await fs.writeFile(source, "video");
 		await fs.writeFile(
 			projectPath,
@@ -864,7 +864,7 @@ describe("local media path policy", () => {
 		await import("./manager");
 		const { getProjectBackupPath, getLegacyProjectBackupPath, writeProjectFileAtomically } =
 			await import("./atomicSave");
-		const projectPath = path.join(tempRoot, "damaged.recordly");
+		const projectPath = path.join(tempRoot, "damaged.jshow");
 		const previous = JSON.stringify({ version: 2, videoPath: "/previous.mp4", editor: {} });
 		const next = JSON.stringify({ version: 2, videoPath: "/next.mp4", editor: {} });
 		await fs.writeFile(projectPath, "{}");
@@ -887,8 +887,8 @@ describe("local media path policy", () => {
 			aliasDirectory,
 			process.platform === "win32" ? "junction" : "dir",
 		);
-		const actualProject = path.join(actualDirectory, "demo.recordly");
-		const aliasProject = path.join(aliasDirectory, "demo.recordly");
+		const actualProject = path.join(actualDirectory, "demo.jshow");
+		const aliasProject = path.join(aliasDirectory, "demo.jshow");
 		expect(await manager.getProjectThumbnailPath(aliasProject)).toBe(
 			await manager.getProjectThumbnailPath(actualProject),
 		);

@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 it("resolves and range-serves native M4A companions with audio MIME and capability protection", async () => {
-	directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-m4a-transport-"));
+	directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-m4a-transport-"));
 	vi.stubEnv("VITE_DEV_SERVER_URL", "http://localhost:5173/");
 	vi.doMock("electron", () => ({
 		app: {

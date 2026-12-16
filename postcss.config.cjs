@@ -7,7 +7,7 @@ const borderRadius = /^border(?:-[a-z]+){0,2}-radius$/;
 const cssWideKeyword = /^(inherit|initial|unset|revert|revert-layer)$/i;
 
 const squircleRadii = {
-	postcssPlugin: "recordly-squircle-radii",
+	postcssPlugin: "jshow-squircle-radii",
 	OnceExit(root, { result }) {
 		const source = result.opts.from;
 		if (!source || !path.resolve(source).startsWith(appSources)) return;
@@ -32,7 +32,7 @@ const squircleRadii = {
 						.map((radius) =>
 							radius === "0" || radius.includes("infinity")
 								? radius
-								: `calc(${radius} * var(--recordly-corner-radius-scale, 1))`,
+								: `calc(${radius} * var(--jshow-corner-radius-scale, 1))`,
 						)
 						.join(" "),
 				)

@@ -12,15 +12,15 @@ const mocks = vi.hoisted(() => ({
 	fallback: vi.fn(),
 }));
 vi.mock("electron", () => ({
-	app: { isPackaged: false, getAppPath: () => "/recordly" },
+	app: { isPackaged: false, getAppPath: () => "/jshow" },
 	ipcMain: { handle: vi.fn() },
 }));
 vi.mock("../../../rendererServer", () => ({
 	getPackagedRendererBaseUrl: () => "http://127.0.0.1:43820",
 }));
 vi.mock("../../../appPaths", () => ({
-	USER_DATA_PATH: "/recordly-user",
-	RECORDINGS_DIR: "/recordly-recordings",
+	USER_DATA_PATH: "/jshow-user",
+	RECORDINGS_DIR: "/jshow-recordings",
 }));
 vi.mock("../../project/manager", () => ({
 	normalizeVideoSourcePath: (value: string) =>
@@ -56,7 +56,7 @@ let invoke: Parameters<typeof ipcMain.handle>[1];
 
 beforeEach(async () => {
 	directory = await fs.realpath(
-		await fs.mkdtemp(path.join(os.tmpdir(), "recordly-fallback-security-")),
+		await fs.mkdtemp(path.join(os.tmpdir(), "jshow-fallback-security-")),
 	);
 	source = path.join(directory, "recording.mp4");
 	await fs.writeFile(source, "synthetic recording");

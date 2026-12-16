@@ -14,7 +14,7 @@ describe("formatRendererConsoleEntry", () => {
 		expect(
 			formatRendererConsoleEntry(
 				warning("[CursorRenderer] Failed to load cursor image for: macos/text", {
-					sourceId: "file:///Users/tester/Recordly.app/Contents/assets/index-abc.js?v=2",
+					sourceId: "file:///Users/tester/jshow.app/Contents/assets/index-abc.js?v=2",
 					lineNumber: 42,
 				}),
 				at,

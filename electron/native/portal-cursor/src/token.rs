@@ -9,7 +9,7 @@ pub fn default_path() -> PathBuf {
         .filter(|path| path.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("recordly").join("portal-screencast.token")
+    base.join("jshow").join("portal-screencast.token")
 }
 
 #[must_use]
@@ -90,7 +90,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |duration| duration.as_nanos());
         let dir =
-            std::env::temp_dir().join(format!("recordly-token-{}-{nanos}", std::process::id()));
+            std::env::temp_dir().join(format!("jshow-token-{}-{nanos}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let sibling_tmp = dir.join("portal.token.tmp");
         fs::write(&sibling_tmp, "keep-me\n").unwrap();

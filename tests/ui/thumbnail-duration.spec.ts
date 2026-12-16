@@ -9,7 +9,7 @@ test("project thumbnails show timeline and source durations in the bottom right"
 		window.electronAPI.listProjectFiles = async () => ({
 			success: true,
 			entries: ["Edited", "Long", "Legacy"].map((name) => ({
-				path: `/projects/${name}.recordly`,
+				path: `/projects/${name}.jshow`,
 				name,
 				updatedAt: 1,
 				thumbnailPath: `${location.origin}/tests/ui/fixtures/recording-thumbnail.jpg`,
@@ -78,7 +78,7 @@ test("saved local thumbnails use approved HTTP transport without losing capabili
 			blockedFiles.push(message.text());
 	});
 	await page.addInitScript(() => {
-		const path = "/Users/demo/Projects/Cat #1.recordly.preview.png";
+		const path = "/Users/demo/Projects/Cat #1.jshow.preview.png";
 		window.electronAPI.getLocalMediaUrl = async (filePath) => {
 			document.documentElement.dataset.thumbnailLocalPath = filePath;
 			return {
@@ -90,7 +90,7 @@ test("saved local thumbnails use approved HTTP transport without losing capabili
 			success: true,
 			entries: [
 				{
-					path: "/projects/Cat.recordly",
+					path: "/projects/Cat.jshow",
 					name: "Native saved thumbnail",
 					updatedAt: 123,
 					thumbnailPath: path,
@@ -115,7 +115,7 @@ test("saved local thumbnails use approved HTTP transport without losing capabili
 	expect(src.searchParams.get("v")).toBe("123");
 	await expect(page.locator("html")).toHaveAttribute(
 		"data-thumbnail-local-path",
-		"/Users/demo/Projects/Cat #1.recordly.preview.png",
+		"/Users/demo/Projects/Cat #1.jshow.preview.png",
 	);
 	expect(blockedFiles).toEqual([]);
 });
@@ -128,7 +128,7 @@ test("projects without usable thumbnails generate their opening frame without ho
 		window.electronAPI.listProjectFiles = async () => ({
 			success: true,
 			entries: ["Missing", "Broken", "Existing"].map((name) => ({
-				path: `/projects/${name}.recordly`,
+				path: `/projects/${name}.jshow`,
 				name,
 				updatedAt: 1,
 				thumbnailPath:
@@ -224,7 +224,7 @@ test("native landscape and cropped portrait thumbnails cover the card and keep t
 		window.electronAPI.listProjectFiles = async () => ({
 			success: true,
 			entries: ["Landscape full", "Portrait crop"].map((name) => ({
-				path: `/projects/${name}.recordly`,
+				path: `/projects/${name}.jshow`,
 				name,
 				updatedAt: 1,
 				thumbnailPath: null,
@@ -323,7 +323,7 @@ test("generated thumbnails survive scrolling and filtering without another rende
 		window.electronAPI.listProjectFiles = async () => ({
 			success: true,
 			entries: Array.from({ length: 32 }, (_, index) => ({
-				path: `/projects/scroll-${index}.recordly`,
+				path: `/projects/scroll-${index}.jshow`,
 				name: `Scroll project ${index}`,
 				updatedAt: 1,
 				thumbnailPath: null,
@@ -382,7 +382,7 @@ test("generated thumbnails survive scrolling and filtering without another rende
 			const writes = JSON.parse(
 				(await page.locator("html").getAttribute("data-thumbnail-writes")) ?? "{}",
 			);
-			return writes["/projects/scroll-0.recordly"];
+			return writes["/projects/scroll-0.jshow"];
 		})
 		.toBe(1);
 });
@@ -395,7 +395,7 @@ test("project posters include the recorded cursor and honor the saved visibility
 		window.electronAPI.listProjectFiles = async () => ({
 			success: true,
 			entries: ["Cursor visible", "Cursor hidden"].map((name) => ({
-				path: `/projects/${name}.recordly`,
+				path: `/projects/${name}.jshow`,
 				name,
 				updatedAt: 1,
 				thumbnailPath: null,

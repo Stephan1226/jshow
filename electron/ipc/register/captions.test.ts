@@ -38,7 +38,7 @@ vi.mock("../captions/whisper", () => ({
 }));
 vi.mock("../constants", () => ({
 	LEGACY_PROJECT_FILE_EXTENSIONS: [],
-	PROJECT_FILE_EXTENSION: "recordly",
+	PROJECT_FILE_EXTENSION: "jshow",
 }));
 vi.mock("../project/manager", () => ({
 	hasProjectFileExtension: vi.fn(),

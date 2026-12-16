@@ -56,7 +56,7 @@ const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform")!;
 const unix = it.skipIf(process.platform === "win32");
 const originalSessionType = process.env.XDG_SESSION_TYPE;
 const originalWaylandDisplay = process.env.WAYLAND_DISPLAY;
-const originalDisableFlag = process.env.RECORDLY_LINUX_PORTAL_CURSOR;
+const originalDisableFlag = process.env.JSHOW_LINUX_PORTAL_CURSOR;
 
 let tempDir: string;
 
@@ -69,7 +69,7 @@ async function writeFakeHelper(scriptBody: string) {
 
 describe("linuxPortal capture backend", () => {
 	beforeEach(async () => {
-		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-linux-portal-"));
+		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-linux-portal-"));
 		mocks.recordingsDir = path.join(tempDir, "recordings");
 		mocks.binaryPath = path.join(tempDir, "missing-helper");
 		vi.clearAllMocks();
@@ -78,7 +78,7 @@ describe("linuxPortal capture backend", () => {
 		mocks.discardRecordingFiles.mockResolvedValue(undefined);
 		Object.defineProperty(process, "platform", { value: "linux", configurable: true });
 		process.env.XDG_SESSION_TYPE = "wayland";
-		delete process.env.RECORDLY_LINUX_PORTAL_CURSOR;
+		delete process.env.JSHOW_LINUX_PORTAL_CURSOR;
 	});
 
 	afterEach(async () => {
@@ -88,8 +88,8 @@ describe("linuxPortal capture backend", () => {
 		else process.env.XDG_SESSION_TYPE = originalSessionType;
 		if (originalWaylandDisplay === undefined) delete process.env.WAYLAND_DISPLAY;
 		else process.env.WAYLAND_DISPLAY = originalWaylandDisplay;
-		if (originalDisableFlag === undefined) delete process.env.RECORDLY_LINUX_PORTAL_CURSOR;
-		else process.env.RECORDLY_LINUX_PORTAL_CURSOR = originalDisableFlag;
+		if (originalDisableFlag === undefined) delete process.env.JSHOW_LINUX_PORTAL_CURSOR;
+		else process.env.JSHOW_LINUX_PORTAL_CURSOR = originalDisableFlag;
 		await fs.rm(tempDir, { recursive: true, force: true });
 	});
 
@@ -99,7 +99,7 @@ describe("linuxPortal capture backend", () => {
 		expect(isLinuxPortalCaptureEnabled({ XDG_SESSION_TYPE: "x11" }, "linux")).toBe(false);
 		expect(
 			isLinuxPortalCaptureEnabled(
-				{ XDG_SESSION_TYPE: "wayland", RECORDLY_LINUX_PORTAL_CURSOR: "0" },
+				{ XDG_SESSION_TYPE: "wayland", JSHOW_LINUX_PORTAL_CURSOR: "0" },
 				"linux",
 			),
 		).toBe(false);

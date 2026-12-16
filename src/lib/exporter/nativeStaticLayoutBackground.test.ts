@@ -140,7 +140,7 @@ describe("native bundled background containment", () => {
 	])("rejects nested, encoded and backslash path escapes with directory probe=%s", async (probe) => {
 		vi.stubGlobal("window", {
 			electronAPI: {
-				getAssetBasePath: vi.fn(async () => "file:///Recordly/resources/"),
+				getAssetBasePath: vi.fn(async () => "file:///jshow/resources/"),
 				...(probe
 					? {
 							listAssetDirectory: vi.fn(async () => ({
@@ -178,8 +178,8 @@ describe("native bundled background containment", () => {
 	});
 
 	it.each([
-		"file:///Recordly/resources/",
-		"file:///C:/Recordly/resources/",
+		"file:///jshow/resources/",
+		"file:///C:/jshow/resources/",
 	])("preserves valid bundled filenames under %s", async (base) => {
 		vi.stubGlobal("window", {
 			electronAPI: {
@@ -192,7 +192,7 @@ describe("native bundled background containment", () => {
 		});
 		const result = await resolveBundled("/wallpapers/known%20file.jpg");
 		expect(result?.replace(/\\/g, "/")).toMatch(
-			/(?:C:)?\/Recordly\/resources\/wallpapers\/known file\.jpg$/,
+			/(?:C:)?\/jshow\/resources\/wallpapers\/known file\.jpg$/,
 		);
 	});
 });

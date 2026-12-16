@@ -15,7 +15,7 @@ test("missing startup recording can be located without autosaving an empty edit"
 		window.electronAPI.saveProjectFileNamed = failSave;
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: false,
-			path: "/projects/Keep my edits.recordly",
+			path: "/projects/Keep my edits.jshow",
 			missingRecordingPath: "/disconnected/original.mp4",
 			message: "Project video file not found: /disconnected/original.mp4",
 		});
@@ -64,17 +64,17 @@ test("missing startup recording can be located without autosaving an empty edit"
 	);
 	await expect(page.locator("html")).toHaveAttribute(
 		"data-relinked-project",
-		"/projects/Keep my edits.recordly",
+		"/projects/Keep my edits.jshow",
 	);
 	await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-save", "true");
 });
 
 test("Home can locate the unavailable recording of the startup project", async ({ page }) => {
-	await installDesktopBridge(page, undefined, { signedIn: false, onboarded: true });
+	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: false,
-			path: "/projects/Missing recording.recordly",
+			path: "/projects/Missing recording.jshow",
 			missingRecordingPath: "/disconnected/original.mp4",
 			message: "Project video file not found: /disconnected/original.mp4",
 		});
@@ -94,7 +94,7 @@ test("Home can locate the unavailable recording of the startup project", async (
 	await home.getByRole("button", { name: "Locate recording", exact: true }).click();
 	await expect(page.locator("html")).toHaveAttribute(
 		"data-relinked-project",
-		"/projects/Missing recording.recordly",
+		"/projects/Missing recording.jshow",
 	);
 	await expect(home.getByRole("button", { name: "Locate recording", exact: true })).toBeEnabled();
 });

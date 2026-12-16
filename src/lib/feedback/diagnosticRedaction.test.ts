@@ -51,7 +51,7 @@ describe("diagnostic token and email privacy", () => {
 
 	it("removes OAuth callbacks, verifiers and one-time codes while keeping API error codes", () => {
 		const output = redactDiagnostic(
-			"recordly-dev://auth/callback?code=oauth-private code_verifier=verifier-private code_challenge=challenge-private authorization_code=auth-private otp=123456 captcha=captcha-private code: flow_state_expired status: 400",
+			"jshow-dev://auth/callback?code=oauth-private code_verifier=verifier-private code_challenge=challenge-private authorization_code=auth-private otp=123456 captcha=captcha-private code: flow_state_expired status: 400",
 		);
 		for (const secret of [
 			"oauth-private",

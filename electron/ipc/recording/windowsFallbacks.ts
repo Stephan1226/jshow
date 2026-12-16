@@ -2,7 +2,7 @@ const WINDOWS_MIC_CAPTURE_UNAVAILABLE_MARKERS = [
 	"MICROPHONE_CAPTURE_UNAVAILABLE",
 	"WARNING: Failed to initialize WASAPI mic capture",
 ];
-export const WINDOWS_MIC_CAPTURE_MODE_ENV = "RECORDLY_WINDOWS_MIC_CAPTURE";
+export const WINDOWS_MIC_CAPTURE_MODE_ENV = "JSHOW_WINDOWS_MIC_CAPTURE";
 
 export function shouldStartWindowsBrowserMicrophoneFallback(
 	options?: { capturesMicrophone?: boolean },

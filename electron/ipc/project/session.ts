@@ -58,7 +58,13 @@ export async function resolveRecordingSessionManifest(
 	const manifestPath = getRecordingSessionManifestPath(normalizedVideoPath);
 
 	try {
-		const content = await fs.readFile(manifestPath, "utf-8");
+		const content = await fs.readFile(manifestPath, "utf-8").catch((error) => {
+			if (error.code !== "ENOENT") throw error;
+			const legacy =
+				manifestPath.slice(0, -RECORDING_SESSION_MANIFEST_SUFFIX.length) +
+				".recordly-session.json";
+			return fs.readFile(legacy, "utf-8");
+		});
 		const parsed = parseJsonWithByteOrderMark<Partial<RecordingSessionManifest>>(content);
 		if (parsed.version !== 1 && parsed.version !== 2) {
 			return null;
@@ -79,6 +85,8 @@ export async function resolveRecordingSessionManifest(
 			};
 		}
 
+		if (path.basename(webcamFileName) !== webcamFileName || webcamFileName === "..")
+			return null;
 		const webcamPath = path.join(path.dirname(normalizedVideoPath), webcamFileName);
 		const webcamExists = await fs
 			.access(webcamPath, fsConstants.F_OK)

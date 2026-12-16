@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function fixture(arch = "x64") {
-	const projectRoot = mkdtempSync(path.join(os.tmpdir(), "recordly-wgc-provenance-"));
+	const projectRoot = mkdtempSync(path.join(os.tmpdir(), "jshow-wgc-provenance-"));
 	directories.push(projectRoot);
 	const sourceDir = path.join(projectRoot, "electron/native/wgc-capture");
 	const binaryPath = path.join(projectRoot, `electron/native/bin/win32-${arch}/wgc-capture.exe`);

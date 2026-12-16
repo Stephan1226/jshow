@@ -337,7 +337,7 @@ pub fn detect_theme() -> String {
 }
 
 #[must_use]
-pub fn recordly_type_for_name(name: &str) -> Option<&'static str> {
+pub fn jshow_type_for_name(name: &str) -> Option<&'static str> {
     let base = name.trim_end_matches(".cur").trim_end_matches(".ani");
     Some(match base {
         "default" | "left_ptr" | "arrow" | "top_left_arrow" => "arrow",
@@ -368,7 +368,7 @@ pub fn classify(cursor: &DecodedCursor, theme: &[ThemeCursor]) -> Option<&'stati
     }
     let mut best: Option<(u64, &'static str)> = None;
     for theme_cursor in theme {
-        let Some(recordly_type) = recordly_type_for_name(&theme_cursor.name) else {
+        let Some(jshow_type) = jshow_type_for_name(&theme_cursor.name) else {
             continue;
         };
         for image in &theme_cursor.images {
@@ -381,14 +381,14 @@ pub fn classify(cursor: &DecodedCursor, theme: &[ThemeCursor]) -> Option<&'stati
             let score = alpha_difference(cursor, image);
             match best {
                 Some((best_score, _)) if best_score <= score => {}
-                _ => best = Some((score, recordly_type)),
+                _ => best = Some((score, jshow_type)),
             }
         }
     }
-    if let Some((score, recordly_type)) = best
+    if let Some((score, jshow_type)) = best
         && score <= MAX_ALPHA_SCORE
     {
-        return Some(recordly_type);
+        return Some(jshow_type);
     }
 
     classify_scaled(cursor, theme)
@@ -397,7 +397,7 @@ pub fn classify(cursor: &DecodedCursor, theme: &[ThemeCursor]) -> Option<&'stati
 fn classify_scaled(cursor: &DecodedCursor, theme: &[ThemeCursor]) -> Option<&'static str> {
     let mut best: Option<(u64, &'static str)> = None;
     for theme_cursor in theme {
-        let Some(recordly_type) = recordly_type_for_name(&theme_cursor.name) else {
+        let Some(jshow_type) = jshow_type_for_name(&theme_cursor.name) else {
             continue;
         };
         let Some(image) = closest_size_image(&theme_cursor.images, cursor) else {
@@ -406,11 +406,11 @@ fn classify_scaled(cursor: &DecodedCursor, theme: &[ThemeCursor]) -> Option<&'st
         let score = alpha_difference_scaled(cursor, image);
         match best {
             Some((best_score, _)) if best_score <= score => {}
-            _ => best = Some((score, recordly_type)),
+            _ => best = Some((score, jshow_type)),
         }
     }
-    let (score, recordly_type) = best?;
-    (score <= MAX_SCALED_ALPHA_SCORE).then_some(recordly_type)
+    let (score, jshow_type) = best?;
+    (score <= MAX_SCALED_ALPHA_SCORE).then_some(jshow_type)
 }
 
 fn closest_size_image<'a>(
@@ -710,9 +710,9 @@ mod tests {
 
     #[test]
     fn ignores_unknown_cursor_names() {
-        assert_eq!(recordly_type_for_name("wayland-cursor"), None);
-        assert_eq!(recordly_type_for_name("pointer"), Some("pointer"));
-        assert_eq!(recordly_type_for_name("not-allowed"), Some("not-allowed"));
+        assert_eq!(jshow_type_for_name("wayland-cursor"), None);
+        assert_eq!(jshow_type_for_name("pointer"), Some("pointer"));
+        assert_eq!(jshow_type_for_name("not-allowed"), Some("not-allowed"));
     }
 
     fn make_alpha_grid(w: u32, h: u32, alpha_fn: &dyn Fn(u32, u32) -> u8) -> Vec<u32> {

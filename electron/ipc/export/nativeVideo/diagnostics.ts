@@ -4,14 +4,14 @@ import { app } from "electron";
 import { type NvidiaCudaExportSummary, type WindowsGpuExportSummary } from "./types";
 
 export function shouldPersistNativeExportDiagnostics() {
-	const rawValue = process.env.RECORDLY_NATIVE_EXPORT_DIAGNOSTICS?.trim().toLowerCase();
+	const rawValue = process.env.JSHOW_NATIVE_EXPORT_DIAGNOSTICS?.trim().toLowerCase();
 	return rawValue !== "0" && rawValue !== "off" && rawValue !== "false";
 }
 
 export function shouldPersistNvidiaCudaExportDiagnostics() {
 	return (
 		shouldPersistNativeExportDiagnostics() ||
-		process.env.RECORDLY_NVIDIA_CUDA_EXPORT_DIAGNOSTICS === "1"
+		process.env.JSHOW_NVIDIA_CUDA_EXPORT_DIAGNOSTICS === "1"
 	);
 }
 

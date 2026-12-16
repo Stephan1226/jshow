@@ -4,10 +4,10 @@ import { resolveProjectThumbnailUrl } from "./projectThumbnailUrl";
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
-	"/Users/demo/Projects/Cat #1.recordly.preview.png",
-	"file:///Users/demo/Projects/Cat%20%231.recordly.preview.png",
+	"/Users/demo/Projects/Cat #1.jshow.preview.png",
+	"file:///Users/demo/Projects/Cat%20%231.jshow.preview.png",
 ])("loads a local PNG through approved media transport and preserves its capability: %s", async (source) => {
-	const path = "/Users/demo/Projects/Cat #1.recordly.preview.png";
+	const path = "/Users/demo/Projects/Cat #1.jshow.preview.png";
 	const serverUrl = new URL("http://127.0.0.1:1234/video");
 	serverUrl.searchParams.set("path", path);
 	serverUrl.searchParams.set("token", "approved-image-capability");

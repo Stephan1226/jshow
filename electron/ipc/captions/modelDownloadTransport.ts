@@ -68,7 +68,7 @@ function proxyForCaptionDownloads(): Promise<CaptionProxy> | undefined {
 }
 
 async function configureDirectDownload(): Promise<CaptionProxy> {
-	const downloadSession = session.fromPartition("recordly-caption-downloads", { cache: false });
+	const downloadSession = session.fromPartition("jshow-caption-downloads", { cache: false });
 	await downloadSession.setProxy({ mode: "direct" });
 	return { session: downloadSession };
 }
@@ -86,7 +86,7 @@ async function configureProxy(address: string, bypassRules?: string): Promise<Ca
 	if (!defaultPort || !proxy.hostname) {
 		throw new Error("The caption download proxy type is unsupported.");
 	}
-	const downloadSession = session.fromPartition("recordly-caption-downloads", { cache: false });
+	const downloadSession = session.fromPartition("jshow-caption-downloads", { cache: false });
 	await downloadSession.setProxy({
 		mode: "fixed_servers",
 		proxyRules: `${protocol}//${proxy.host}`,

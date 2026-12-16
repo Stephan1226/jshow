@@ -65,7 +65,7 @@ async function createInstalledModel() {
 
 beforeEach(async () => {
 	vi.stubEnv("https_proxy", "http://test-proxy.invalid");
-	state.userData = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-parakeet-model-test-"));
+	state.userData = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-parakeet-model-test-"));
 	state.requests = 0;
 });
 afterEach(async () => {

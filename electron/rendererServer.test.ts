@@ -10,12 +10,12 @@ describe("packaged renderer assets", () => {
 	let server: Server | undefined;
 
 	async function setupTestServer(assetFiles: Record<string, string> = {}) {
-		root = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-renderer-test-"));
+		root = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-renderer-test-"));
 		const dist = path.join(root, "dist");
 		const assets = path.join(root, "assets");
 		await fs.mkdir(dist);
 		await fs.mkdir(path.join(assets, "wallpapers"), { recursive: true });
-		await fs.writeFile(path.join(dist, "index.html"), "<html>Recordly</html>");
+		await fs.writeFile(path.join(dist, "index.html"), "<html>jshow</html>");
 		await fs.writeFile(path.join(assets, "wallpapers", "test.mp4"), "video");
 		await fs.writeFile(path.join(root, "private.txt"), "secret");
 		for (const [relativePath, contents] of Object.entries(assetFiles)) {
@@ -44,7 +44,7 @@ describe("packaged renderer assets", () => {
 
 	it("serves bundled wallpaper media over HTTP without exposing sibling resources", async () => {
 		const base = await setupTestServer();
-		const media = await fetch(`${base}/__recordly_assets/wallpapers/test.mp4`);
+		const media = await fetch(`${base}/__jshow_assets/wallpapers/test.mp4`);
 		expect(media.status).toBe(200);
 		expect(media.headers.get("content-type")).toBe("video/mp4");
 		expect(media.headers.get("x-content-type-options")).toBe("nosniff");
@@ -54,13 +54,13 @@ describe("packaged renderer assets", () => {
 		const document = await fetch(base);
 		expect(document.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
 		expect(document.headers.get("content-length")).toBe(
-			String(Buffer.byteLength("<html>Recordly</html>")),
+			String(Buffer.byteLength("<html>jshow</html>")),
 		);
-		expect(await document.text()).toContain("Recordly");
-		const escaped = await fetch(`${base}/__recordly_assets/%2e%2e%2fprivate.txt`);
+		expect(await document.text()).toContain("jshow");
+		const escaped = await fetch(`${base}/__jshow_assets/%2e%2e%2fprivate.txt`);
 		expect(await escaped.text()).not.toContain("secret");
 		expect(
-			(await fetch(`${base}/__recordly_assets/wallpapers/test.mp4`, { method: "POST" }))
+			(await fetch(`${base}/__jshow_assets/wallpapers/test.mp4`, { method: "POST" }))
 				.status,
 		).toBe(405);
 	});
@@ -71,7 +71,7 @@ describe("packaged renderer assets", () => {
 			"wallpapers/empty.mp4": "",
 		});
 
-		const head = await fetch(`${base}/__recordly_assets/wallpapers/seek.mp4`, {
+		const head = await fetch(`${base}/__jshow_assets/wallpapers/seek.mp4`, {
 			method: "HEAD",
 		});
 		expect(head.status).toBe(200);
@@ -88,7 +88,7 @@ describe("packaged renderer assets", () => {
 			{ header: "bytes=2-999", range: "bytes 2-9/10", length: "8", body: "23456789" },
 		];
 		for (const testCase of rangeCases) {
-			const res = await fetch(`${base}/__recordly_assets/wallpapers/seek.mp4`, {
+			const res = await fetch(`${base}/__jshow_assets/wallpapers/seek.mp4`, {
 				headers: { Range: testCase.header },
 			});
 			expect(res.status).toBe(206);
@@ -100,7 +100,7 @@ describe("packaged renderer assets", () => {
 		}
 
 		for (const range of ["bytes=0-3", "bytes=100-200"]) {
-			const headRange = await fetch(`${base}/__recordly_assets/wallpapers/seek.mp4`, {
+			const headRange = await fetch(`${base}/__jshow_assets/wallpapers/seek.mp4`, {
 				method: "HEAD",
 				headers: { Range: range },
 			});
@@ -112,7 +112,7 @@ describe("packaged renderer assets", () => {
 		}
 
 		for (const ignoredRange of ["items=0-3", "bytes=0-1,2-3", "bytes=0-3, 6-9"]) {
-			const ignored = await fetch(`${base}/__recordly_assets/wallpapers/seek.mp4`, {
+			const ignored = await fetch(`${base}/__jshow_assets/wallpapers/seek.mp4`, {
 				headers: { Range: ignoredRange },
 			});
 			expect(ignored.status).toBe(200);
@@ -122,25 +122,25 @@ describe("packaged renderer assets", () => {
 		}
 
 		for (const badRange of ["bytes=100-200", "bytes=-0"]) {
-			const unsatisfiable = await fetch(`${base}/__recordly_assets/wallpapers/seek.mp4`, {
+			const unsatisfiable = await fetch(`${base}/__jshow_assets/wallpapers/seek.mp4`, {
 				headers: { Range: badRange },
 			});
 			expect(unsatisfiable.status).toBe(416);
 			expect(unsatisfiable.headers.get("content-range")).toBe("bytes */10");
 		}
 
-		const emptyFull = await fetch(`${base}/__recordly_assets/wallpapers/empty.mp4`);
+		const emptyFull = await fetch(`${base}/__jshow_assets/wallpapers/empty.mp4`);
 		expect(emptyFull.status).toBe(200);
 		expect(emptyFull.headers.get("content-length")).toBe("0");
 		expect(await emptyFull.text()).toBe("");
 
-		const emptyRange = await fetch(`${base}/__recordly_assets/wallpapers/empty.mp4`, {
+		const emptyRange = await fetch(`${base}/__jshow_assets/wallpapers/empty.mp4`, {
 			headers: { Range: "bytes=0-0" },
 		});
 		expect(emptyRange.status).toBe(416);
 		expect(emptyRange.headers.get("content-range")).toBe("bytes */0");
 
-		const dirRes = await fetch(`${base}/__recordly_assets/wallpapers`);
+		const dirRes = await fetch(`${base}/__jshow_assets/wallpapers`);
 		expect(dirRes.status).toBe(404);
 	});
 });

@@ -22,7 +22,6 @@ export function useExportSettings(
 	const [includeCaptionSidecar, setIncludeCaptionSidecar] = useState(
 		preferences.includeCaptionSidecar,
 	);
-	const [publishDestination, setPublishDestination] = useState(preferences.publishDestination);
 	const [advancedExportSettings, setAdvancedExportSettings] = useState(
 		preferences.advancedExportSettings,
 	);
@@ -51,7 +50,6 @@ export function useExportSettings(
 		saveEditorPreferences({
 			advancedExportSettings,
 			customExportResolution,
-			publishDestination,
 			includeCaptionSidecar,
 			exportQuality,
 			exportEncodingMode,
@@ -66,7 +64,6 @@ export function useExportSettings(
 	}, [
 		advancedExportSettings,
 		customExportResolution,
-		publishDestination,
 		includeCaptionSidecar,
 		exportQuality,
 		exportEncodingMode,
@@ -95,8 +92,6 @@ export function useExportSettings(
 	);
 
 	return {
-		publishDestination,
-		setPublishDestination,
 		includeCaptionSidecar,
 		setIncludeCaptionSidecar,
 		exportQuality,

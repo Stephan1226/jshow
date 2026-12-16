@@ -14,7 +14,7 @@ let directory: string;
 const relays: Array<{ close: () => Promise<void> }> = [];
 
 beforeEach(async () => {
-	directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-app-links-"));
+	directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-app-links-"));
 });
 
 afterEach(async () => {
@@ -28,7 +28,7 @@ function relay(
 ) {
 	const instance = createAppLinkRelay({
 		directory,
-		protocol: "recordly",
+		protocol: "jshow",
 		pid,
 		isAlive: extra.isAlive ?? (() => true),
 		now: extra.now,
@@ -38,16 +38,15 @@ function relay(
 }
 
 it("recognises only the data-free activation routes", () => {
-	expect(isActivationLink("recordly://app/open", "recordly")).toBe(true);
-	expect(isActivationLink("recordly://billing/return", "recordly")).toBe(true);
-	expect(isActivationLink("recordly-dev://app/open", "recordly")).toBe(false);
-	expect(isActivationLink("recordly://auth/callback?code=x", "recordly")).toBe(false);
-	expect(isActivationLink("recordly://user:pw@app/open", "recordly")).toBe(false);
-	expect(isActivationLink("https://app/open", "recordly")).toBe(false);
-	expect(findActivationLink(["electron", ".", "recordly-dev://app/open"], "recordly-dev")).toBe(
-		"recordly-dev://app/open",
+	expect(isActivationLink("jshow://app/open", "jshow")).toBe(true);
+	expect(isActivationLink("jshow-dev://app/open", "jshow")).toBe(false);
+	expect(isActivationLink("jshow://auth/callback?code=x", "jshow")).toBe(false);
+	expect(isActivationLink("jshow://user:pw@app/open", "jshow")).toBe(false);
+	expect(isActivationLink("https://app/open", "jshow")).toBe(false);
+	expect(findActivationLink(["electron", ".", "jshow-dev://app/open"], "jshow-dev")).toBe(
+		"jshow-dev://app/open",
 	);
-	expect(findActivationLink(["electron", "."], "recordly")).toBeNull();
+	expect(findActivationLink(["electron", "."], "jshow")).toBeNull();
 });
 
 it("brings the most recently focused running instance forward", async () => {
@@ -84,10 +83,10 @@ it("ignores its own record and falls through unreachable instances", async () =>
 	await self.close();
 
 	await fs.writeFile(
-		path.join(directory, "recordly.302.json"),
+		path.join(directory, "jshow.302.json"),
 		JSON.stringify({
 			version: 1,
-			protocol: "recordly",
+			protocol: "jshow",
 			pid: 302,
 			port: 1,
 			token: "0".repeat(32),
@@ -119,22 +118,22 @@ it("rejects requests without the token or from a browser page", async () => {
 	const onActivate = vi.fn();
 	const running = relay(401);
 	await running.listen(onActivate);
-	const record = JSON.parse(await fs.readFile(path.join(directory, "recordly.401.json"), "utf8"));
+	const record = JSON.parse(await fs.readFile(path.join(directory, "jshow.401.json"), "utf8"));
 
 	expect(await post(record.port, {})).toBe(404);
-	expect(await post(record.port, { "X-Recordly-Token": "f".repeat(32) })).toBe(404);
+	expect(await post(record.port, { "X-jshow-Token": "f".repeat(32) })).toBe(404);
 	expect(
-		await post(record.port, { "X-Recordly-Token": record.token, Origin: "https://evil.test" }),
+		await post(record.port, { "X-jshow-Token": record.token, Origin: "https://evil.test" }),
 	).toBe(404);
 	expect(onActivate).not.toHaveBeenCalled();
-	expect(await post(record.port, { "X-Recordly-Token": record.token })).toBe(204);
+	expect(await post(record.port, { "X-jshow-Token": record.token })).toBe(204);
 	expect(onActivate).toHaveBeenCalledOnce();
 });
 
 it("removes its record on close", async () => {
 	const running = relay(501);
 	await running.listen(vi.fn());
-	expect(await fs.readdir(directory)).toEqual(["recordly.501.json"]);
+	expect(await fs.readdir(directory)).toEqual(["jshow.501.json"]);
 	await running.close();
 	expect(await fs.readdir(directory)).toEqual([]);
 });

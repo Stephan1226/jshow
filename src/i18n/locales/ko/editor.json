@@ -1,5 +1,4 @@
 {
-	"socials": "소셜 미디어",
 	"projectRecovered": "이전에 저장한 버전을 복구했습니다",
 	"aspectRatio": {
 		"native": "원본",
@@ -19,67 +18,6 @@
 		"more": "기타 비율",
 		"presets": "프리셋",
 		"standard": "표준"
-	},
-	"cloud": {
-		"uploadingVideo": "동영상 업로드 중…",
-		"signInRequired": "공유 링크를 만들기 전에 Recordly에 로그인하세요.",
-		"prepareFailed": "현재 편집본을 공유할 준비를 하지 못했습니다.",
-		"uploadFailed": "클라우드 업로드에 실패했습니다.",
-		"linkCreated": "공유 링크가 생성되었습니다",
-		"linkCopied": "링크가 복사되었습니다",
-		"copyFailed": "링크를 복사하지 못했습니다. 직접 선택하여 복사하세요.",
-		"copied": "복사됨",
-		"copy": "복사",
-		"preparing": "현재 편집본 준비 중…",
-		"createLink": "링크 만들기",
-		"heading": "클라우드에 공유",
-		"ready": "동영상을 공유할 준비가 되었습니다.",
-		"openPage": "공유 페이지 열기",
-		"notes": "메모",
-		"publish": "게시하고 링크 만들기",
-		"createLinkTitle": "공유 가능한 링크 만들기",
-		"notesPlaceholder": "시청자를 위한 설명, 안내 또는 간단한 요약을 추가하세요…",
-		"description": "현재 편집본을 Recordly 시청 및 피드백 페이지에 게시합니다. 다운로드할 필요가 없습니다.",
-		"uploading": "업로드 중 · {{progress}}%",
-		"googleUnavailable": "Google 로그인이 아직 활성화되지 않았습니다. 이메일을 사용하거나 Recordly 관리자에게 Google 연결을 요청하세요.",
-		"xUnavailable": "X 로그인이 아직 활성화되지 않았습니다. 이메일을 사용하거나 Recordly 관리자에게 X 연결을 요청하세요.",
-		"providerUnavailable": "이 로그인 방식은 아직 활성화되지 않았습니다. 이메일을 사용하세요.",
-		"enterEmail": "먼저 이메일 주소를 입력하세요.",
-		"resetSent": "비밀번호 재설정 이메일을 보냈습니다.",
-		"accountHeading": "내 Recordly 계정",
-		"signInHeading": "Recordly에 로그인",
-		"signInShareDescription": "이 동영상을 게시하고 공유 링크를 관리하려면 로그인하세요.",
-		"signInDescription": "녹화 및 공유 링크에 접근하세요.",
-		"signingOut": "로그아웃 중…",
-		"signOut": "로그아웃",
-		"signingIn": "로그인 중…",
-		"signIn": "로그인",
-		"or": "또는",
-		"email": "이메일",
-		"password": "비밀번호",
-		"forgotPassword": "비밀번호를 잊으셨나요?",
-		"unavailable": "이 버전에서는 아직 클라우드 로그인을 사용할 수 없습니다. 동영상은 계속 컴퓨터에 저장할 수 있습니다.",
-		"createShareLink": "공유 링크 만들기",
-		"done": "완료",
-		"addingVideo": "동영상 추가 중…",
-		"preparingFootage": "타임라인에 사용할 영상과 오디오를 준비하고 있습니다.",
-		"copyLink": "링크 복사",
-		"shareLink": "공유 링크",
-		"saveLinkFailed": "공유가 생성되었지만 링크를 로컬에 저장할 수 없습니다",
-		"verifyPlanFailed": "요금제를 확인할 수 없습니다.",
-		"refreshPlan": "요금제 새로 고침",
-		"share": "공유",
-		"signInToShare": "공유하려면 로그인",
-		"sharingUnavailable": "이 빌드에서는 아직 클라우드 공유를 사용할 수 없습니다.",
-		"recordingLimit": "클라우드 녹화가 5개 있습니다. 다른 녹화를 공유하려면 공유됨에서 하나를 삭제하세요.",
-		"checkStorageFailed": "클라우드 저장 공간을 확인하지 못했습니다. 다시 시도하세요.",
-		"storageFull": "클라우드 저장 공간이 가득 찼습니다. 다른 녹화본을 공유하려면 먼저 공유됨에서 녹화본을 삭제하세요.",
-		"videoPreview": "게시된 동영상 미리보기",
-		"previewUnavailable": "미리보기를 사용할 수 없습니다. 공유 링크는 아래에 있습니다.",
-		"playPreview": "동영상 미리보기 재생",
-		"title": "제목",
-		"checkSignIn": "로그인 확인",
-		"sessionRejected": "클라우드 세션을 확인하지 못했습니다. 공유하려면 다시 로그인하세요."
 	},
 	"library": {
 		"videos": "동영상"
@@ -184,15 +122,6 @@
 		"adjustStep": "2. 조정",
 		"adjustDesc": "빨간 구간의 가장자리를 드래그해 정확히 잘라낼 범위를 지정하세요."
 	},
-	"feedback": {
-		"trigger": "피드백",
-		"title": "피드백 및 문의",
-		"description": "문제가 있거나 빠진 기능이 있으면 직접 연락하거나 이슈를 등록해 주세요.",
-		"emailLabel": "이메일",
-		"xLabel": "X",
-		"reportIssue": "이슈 등록 / 피드백 보내기",
-		"openFailed": "링크를 열지 못했습니다."
-	},
 	"keyboardShortcuts": {
 		"trigger": "단축키",
 		"title": "키보드 단축키",
@@ -215,7 +144,7 @@
 		"discardChanges": "변경 사항 버리기",
 		"saveProject": "프로젝트 저장",
 		"saveTitle": "프로젝트 저장",
-		"saveDescription": "프로젝트 이름을 입력하세요. Recordly 프로젝트 폴더에 저장됩니다.",
+		"saveDescription": "프로젝트 이름을 입력하세요. jshow 프로젝트 폴더에 저장됩니다.",
 		"saveNameLabel": "프로젝트 이름",
 		"saving": "저장 중…",
 		"renameInput": "프로젝트 이름",
@@ -226,13 +155,9 @@
 		"experimentalBuilds": "팁: 설정에서 실험적 빌드 액세스를 켜 보세요",
 		"cursorAppearance": "팁: 커서 모양을 사용자 지정할 수 있습니다"
 	},
-	"account": {
-		"title": "계정",
-		"comingSoon": "계정 기능 준비 중"
-	},
 	"nativeCaptureUnavailable": {
 		"title": "문제가 생긴 것은 아니지만, 애니메이션 커서 오버레이를 렌더링할 수 없습니다.",
-		"description": "이 장치는 네이티브 캡처를 지원하지 않습니다. 아직 확인하지 못한 여러 이유가 있을 수 있습니다. Recordly는 계속 작동하지만 커서 스무딩은 사용할 수 없습니다.",
+		"description": "이 장치는 네이티브 캡처를 지원하지 않습니다. 아직 확인하지 못한 여러 이유가 있을 수 있습니다. jshow는 계속 작동하지만 커서 스무딩은 사용할 수 없습니다.",
 		"confirm": "확인"
 	},
 	"exportStatus": {
@@ -250,7 +175,7 @@
 		"savingGif": "GIF 저장 중…",
 		"encodingGif": "GIF 마무리 중…",
 		"errorCopied": "오류를 복사했습니다",
-		"nvidiaCudaFallback": "NVIDIA CUDA 내보내기에 실패했습니다. Recordly가 다른 내보내기 방식을 시도하고 있습니다.",
+		"nvidiaCudaFallback": "NVIDIA CUDA 내보내기에 실패했습니다. jshow가 다른 내보내기 방식을 시도하고 있습니다.",
 		"webcamOmitted": "웹캠 녹화를 읽을 수 없어 이번 내보내기에는 웹캠 오버레이가 포함되지 않았습니다.",
 		"cursorOmitted": "커서 이미지를 불러올 수 없어 이번 내보내기에는 커서가 표시되지 않습니다.",
 		"cursorSubstituted": "일부 커서 이미지를 불러올 수 없어 이번 내보내기의 일부 구간에 다른 커서가 표시될 수 있습니다.",
@@ -298,5 +223,9 @@
 			"saveFailed": "이 프리셋을 저장하지 못했습니다. 브라우저 저장소 설정을 확인하고 다시 시도하세요.",
 			"deleteFailed": "이 프리셋을 삭제하지 못했습니다. 브라우저 저장소 설정을 확인하고 다시 시도하세요."
 		}
+	},
+	"importing": {
+		"addingVideo": "동영상 추가 중…",
+		"preparingFootage": "타임라인에 사용할 영상과 오디오를 준비하고 있습니다."
 	}
 }

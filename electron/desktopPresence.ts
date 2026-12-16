@@ -3,8 +3,8 @@ import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createDockVisibilityController } from "./dockVisibility";
 import { nativeT } from "./nativeI18n";
 
-const SHOW_KEY = "recordly.application.showInDock";
-const HIDE_RECORDING_KEY = "recordly.application.hideWhileRecording";
+const SHOW_KEY = "jshow.application.showInDock";
+const HIDE_RECORDING_KEY = "jshow.application.hideWhileRecording";
 let recording = false;
 let stopRequested = false;
 let initialized = false;

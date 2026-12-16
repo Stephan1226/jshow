@@ -12,8 +12,8 @@ for (const colorScheme of ["light", "dark"] as const) {
 			await installDesktopBridge(page);
 			await installDesktopBridgeOverrides(page, () => {
 				window.electronAPI.getAppSetting = (key) =>
-					key === "recordly.onboarding.v1.seen" ||
-					key === "recordly.onboarding.permissionsRequested"
+					key === "jshow.onboarding.v1.seen" ||
+					key === "jshow.onboarding.permissionsRequested"
 						? true
 						: null;
 			});
@@ -24,7 +24,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 			await expect(action).toBeEnabled();
 			await expect(action).toBeInViewport({ ratio: 1 });
 			await expect(
-				dialog.getByRole("heading", { name: "Allow Recordly to record", exact: true }),
+				dialog.getByRole("heading", { name: "Allow jshow to record", exact: true }),
 			).toBeInViewport({ ratio: 1 });
 			const banner = (await dialog.locator("[data-onboarding-artwork]").boundingBox())!;
 			// Spare height belongs to the demo, keeping the permission rows near the footer.
@@ -58,8 +58,8 @@ test("permissions keep the footer reachable when the banner must shrink", async 
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getAppSetting = (key) =>
-			key === "recordly.onboarding.v1.seen" ||
-			key === "recordly.onboarding.permissionsRequested";
+			key === "jshow.onboarding.v1.seen" ||
+			key === "jshow.onboarding.permissionsRequested";
 		window.electronAPI.getScreenRecordingPermissionStatus = async () => ({
 			success: true,
 			status: "denied",

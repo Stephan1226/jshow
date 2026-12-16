@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 	args: [] as string[][],
 	approve: vi.fn(),
 }));
-vi.mock("../../appPaths", () => ({ USER_DATA_PATH: "/tmp/recordly-test-user" }));
+vi.mock("../../appPaths", () => ({ USER_DATA_PATH: "/tmp/jshow-test-user" }));
 vi.mock("node:child_process", () => ({
 	execFile: (
 		_file: string,
@@ -61,7 +61,7 @@ vi.mock("./library", () => ({ listRecordings: async () => [{ path: mocks.recordi
 import { importRecording } from "./importRecording";
 
 beforeEach(async () => {
-	mocks.directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-import-companions-"));
+	mocks.directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-import-companions-"));
 	mocks.current = path.join(mocks.directory, "recording-1.mp4");
 	mocks.recording = path.join(mocks.directory, "recording-2.mp4");
 	mocks.args.splice(0);

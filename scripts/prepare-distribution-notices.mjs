@@ -274,7 +274,7 @@ export async function prepareDistributionNotices({
 						arch,
 						"ffprobe.exe",
 					)
-				: path.join(path.dirname(ffmpeg), "ffprobe-recordly");
+				: path.join(path.dirname(ffmpeg), "ffprobe-jshow");
 		for (const extension of [".distribution.json", ".LICENSE", ".README"]) {
 			await copy(
 				`${ffprobe}${extension}`,
@@ -337,7 +337,7 @@ export default async function beforePack(context) {
 	const platform = context.electronPlatformName;
 	const ffmpegDir = path.join(projectDir, "node_modules/ffmpeg-static");
 	const foreignBinaries = [platform === "win32" ? "ffmpeg" : "ffmpeg.exe"];
-	if (platform !== "linux") foreignBinaries.push("ffprobe-recordly");
+	if (platform !== "linux") foreignBinaries.push("ffprobe-jshow");
 	for (const name of foreignBinaries) {
 		if (await exists(path.join(ffmpegDir, name))) {
 			throw new Error(
@@ -367,7 +367,7 @@ export default async function beforePack(context) {
 	const ffprobe =
 		platform === "win32"
 			? path.join(projectDir, "node_modules/ffprobe-static/bin/win32", arch, "ffprobe.exe")
-			: path.join(ffmpegDir, "ffprobe-recordly");
+			: path.join(ffmpegDir, "ffprobe-jshow");
 	assertFfmpegSourceClearance({
 		platform,
 		arch,

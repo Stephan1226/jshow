@@ -15,7 +15,7 @@ const exec = promisify(execFile);
 // NVIDIA's keep one over the whole screen, which otherwise wins every hit test.
 const WINDOWS_SCRIPT = `Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices; using System.Collections.Generic;
-public static class RecordlyPickerWindows {
+public static class JshowPickerWindows {
  const long ClickThroughStyles = 0x80000 | 0x20; // WS_EX_LAYERED | WS_EX_TRANSPARENT
  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
  [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr h);
@@ -46,7 +46,7 @@ public static class RecordlyPickerWindows {
  }
 }
 "@
-ConvertTo-Json -InputObject @([RecordlyPickerWindows]::List()) -Compress`;
+ConvertTo-Json -InputObject @([JshowPickerWindows]::List()) -Compress`;
 
 export async function listCapturePickerWindows(): Promise<CapturePickerWindow[]> {
 	if (process.platform === "darwin") {
@@ -104,7 +104,7 @@ export async function listCapturePickerWindows(): Promise<CapturePickerWindow[]>
 		if (
 			!source ||
 			// The transparent fullscreen HUD sits above other apps. Never let it
-			// (or another Recordly window) mask the windows underneath in hit tests.
+			// (or another jshow window) mask the windows underneath in hit tests.
 			entry.ownerPid === process.pid ||
 			![entry.x, entry.y, entry.width, entry.height].every(Number.isFinite) ||
 			entry.width <= 0 ||

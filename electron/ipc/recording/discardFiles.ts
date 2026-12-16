@@ -15,6 +15,7 @@ export async function discardRecordingFiles(videoPath: string) {
 		`${videoPath}.cursor.json`,
 		...[
 			".recording-diagnostics.json",
+			".jshow-session.json",
 			".recordly-session.json",
 			".system.m4a",
 			".mic.m4a",

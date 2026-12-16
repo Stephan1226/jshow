@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
 	saveDialog: vi.fn(),
 }));
 vi.mock("electron", () => ({
-	app: { isPackaged: false, getPath: () => "/recordly-user", getAppPath: () => "/recordly" },
+	app: { isPackaged: false, getPath: () => "/jshow-user", getAppPath: () => "/jshow" },
 	ipcMain: { handle: vi.fn() },
 	BrowserWindow: {},
 	dialog: { showSaveDialog: mocks.saveDialog },
@@ -78,10 +78,10 @@ vi.mock("../recording/library", () => ({
 
 import { registerProjectHandlers } from "./project";
 
-const projectAPath = path.resolve("/projects/A.recordly");
-const projectBPath = path.resolve("/projects/B.recordly");
+const projectAPath = path.resolve("/projects/A.jshow");
+const projectBPath = path.resolve("/projects/B.jshow");
 const projectsDirectory = path.resolve("/projects");
-const savedProjectPath = path.resolve("/projects/Saved.recordly");
+const savedProjectPath = path.resolve("/projects/Saved.jshow");
 
 let handlers: Map<string, Parameters<typeof ipcMain.handle>[1]>;
 const event = {} as Electron.IpcMainInvokeEvent;
@@ -101,7 +101,7 @@ beforeEach(() => {
 	mocks.rm.mockResolvedValue(undefined);
 	mocks.getProjectsDir.mockReset().mockResolvedValue(projectsDirectory);
 	mocks.write.mockReset().mockResolvedValue(undefined);
-	mocks.create.mockReset().mockResolvedValue(path.resolve("/projects/Untitled Project.recordly"));
+	mocks.create.mockReset().mockResolvedValue(path.resolve("/projects/Untitled Project.jshow"));
 	mocks.saveDialog.mockReset().mockResolvedValue({ filePath: savedProjectPath });
 	setCurrentProjectPath(projectAPath);
 	setCurrentVideoPath(project.videoPath);
@@ -244,4 +244,16 @@ it("counts a newly protected source once when another media deletion fails", asy
 		sourcesKept: ["/video/already-protected.mp4", protectedSource, failedSource],
 	});
 	expect(mocks.trashSources).toHaveBeenCalledExactlyOnceWith([failedSource]);
+});
+
+it.each([
+	"recordly",
+	"openscreen",
+])("saves a trusted existing .%s project in place", async (extension) => {
+	const legacy = path.join(projectsDirectory, "legacy." + extension);
+	setCurrentProjectPath(legacy);
+	const result = await handlers.get("save-project-file")!(event, project, "legacy", legacy);
+	expect(result).toMatchObject({ success: true, path: legacy });
+	expect(mocks.write).toHaveBeenCalledWith(legacy, expect.any(String));
+	expect(mocks.saveDialog).not.toHaveBeenCalled();
 });

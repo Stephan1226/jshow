@@ -15,7 +15,7 @@ describe("edited audio hand-off to FFmpeg", () => {
 				openExportStream: vi.fn(async () => ({
 					success: true,
 					streamId: "s",
-					tempPath: "/tmp/recordly-export-x/s.wav",
+					tempPath: "/tmp/jshow-export-x/s.wav",
 				})),
 				writeExportStreamChunk: vi.fn(
 					async (_id: string, _pos: number, chunk: Uint8Array) => {
@@ -25,21 +25,21 @@ describe("edited audio hand-off to FFmpeg", () => {
 				),
 				closeExportStream: vi.fn(async () => ({
 					success: true,
-					tempPath: "/tmp/recordly-export-x/s.wav",
+					tempPath: "/tmp/jshow-export-x/s.wav",
 				})),
 				discardExportedTemp: vi.fn(async () => ({ success: true })),
 			},
 		});
 		const audio = new AudioProcessor();
 		await expect(audio.prepareEditedAudioForMux(wav())).resolves.toEqual({
-			editedAudioPath: "/tmp/recordly-export-x/s.wav",
+			editedAudioPath: "/tmp/jshow-export-x/s.wav",
 			editedAudioMimeType: "audio/wav",
 		});
 		expect(window.electronAPI.openExportStream).toHaveBeenCalledWith({ extension: "wav" });
 		expect(chunks).toEqual([40]);
 		audio.cancel();
 		expect(window.electronAPI.discardExportedTemp).toHaveBeenCalledWith(
-			"/tmp/recordly-export-x/s.wav",
+			"/tmp/jshow-export-x/s.wav",
 		);
 	});
 
@@ -63,7 +63,7 @@ describe("edited audio hand-off to FFmpeg", () => {
 
 	it("discards the temp file if cancellation arrives while streaming", async () => {
 		const audio = new AudioProcessor();
-		const tempPath = "/tmp/recordly-export-x/s.wav";
+		const tempPath = "/tmp/jshow-export-x/s.wav";
 		const discardExportedTemp = vi.fn(async () => ({ success: true }));
 		vi.stubGlobal("window", {
 			electronAPI: {

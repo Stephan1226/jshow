@@ -9,14 +9,14 @@ function event(url = "http://localhost:5173/?windowType=onboarding") {
 		sender: { mainFrame: frame, isDestroyed: () => false },
 	} as unknown as Pick<IpcMainInvokeEvent, "sender" | "senderFrame">;
 }
-const trusted = ["http://localhost:5173/", "file:///Applications/Recordly/dist/index.html"];
+const trusted = ["http://localhost:5173/", "file:///Applications/jshow/dist/index.html"];
 
 describe("app locale IPC authorization", () => {
 	it("accepts supported locales from trusted top-level app documents", () => {
 		expect(validateAppLocaleRequest(event(), "zh-TW", trusted)).toBe(true);
 		expect(
 			validateAppLocaleRequest(
-				event("file:///Applications/Recordly/dist/index.html?windowType=hud-overlay"),
+				event("file:///Applications/jshow/dist/index.html?windowType=hud-overlay"),
 				"es",
 				trusted,
 			),

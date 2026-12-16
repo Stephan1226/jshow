@@ -65,7 +65,7 @@ const installed = new Set<string>();
 
 beforeEach(() => {
 	vi.resetModules();
-	vi.stubEnv("RECORDLY_FFMPEG_PATH", undefined);
+	vi.stubEnv("JSHOW_FFMPEG_PATH", undefined);
 	Object.defineProperty(process, "platform", { value: "linux" });
 	installed.clear();
 	mocks.existsSync.mockImplementation((filePath: string) => installed.has(filePath));
@@ -310,7 +310,7 @@ it.each([
 	installed.add(bundledFfmpeg);
 	const override = path.resolve("custom-ffmpeg");
 	installed.add(override);
-	vi.stubEnv("RECORDLY_FFMPEG_PATH", " custom-ffmpeg ");
+	vi.stubEnv("JSHOW_FFMPEG_PATH", " custom-ffmpeg ");
 	const { getFfmpegBinaryPath } = await import("./binary");
 	await expect(getFfmpegBinaryPath()).resolves.toBe(override);
 	expect(mocks.commandResult).toHaveBeenCalledExactlyOnceWith(
@@ -323,10 +323,10 @@ it.each([
 it("continues with the bundle when an override points to a directory", async () => {
 	Object.defineProperty(process, "platform", { value: "darwin" });
 	installed.add(bundledFfmpeg);
-	vi.stubEnv("RECORDLY_FFMPEG_PATH", process.cwd());
+	vi.stubEnv("JSHOW_FFMPEG_PATH", process.cwd());
 	const { getFfmpegBinaryPath } = await import("./binary");
 	await expect(getFfmpegBinaryPath()).resolves.toBe(bundledFfmpeg);
-	expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("RECORDLY_FFMPEG_PATH"));
+	expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("JSHOW_FFMPEG_PATH"));
 });
 
 it("continues with the bundle when an executable override cannot run", async () => {
@@ -334,11 +334,11 @@ it("continues with the bundle when an executable override cannot run", async () 
 	installed.add(bundledFfmpeg);
 	const override = path.resolve("broken-ffmpeg");
 	installed.add(override);
-	vi.stubEnv("RECORDLY_FFMPEG_PATH", override);
+	vi.stubEnv("JSHOW_FFMPEG_PATH", override);
 	mocks.commandResult.mockReturnValueOnce({ status: 127 });
 	const { getFfmpegBinaryPath } = await import("./binary");
 	await expect(getFfmpegBinaryPath()).resolves.toBe(bundledFfmpeg);
-	expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("RECORDLY_FFMPEG_PATH"));
+	expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("JSHOW_FFMPEG_PATH"));
 });
 
 it("falls through a broken source-built Linux FFprobe to the bundled alternative", async () => {
@@ -346,7 +346,7 @@ it("falls through a broken source-built Linux FFprobe to the bundled alternative
 		"/installed/app.asar.unpacked",
 		"node_modules",
 		"ffmpeg-static",
-		"ffprobe-recordly",
+		"ffprobe-jshow",
 	);
 	installed.add(sourceBuilt);
 	installed.add(bundledFfprobe);

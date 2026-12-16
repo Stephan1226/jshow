@@ -433,7 +433,6 @@ describe("MP4 dimension validation follows the export route", () => {
 		const supported = await dimensions.ensureSupportedMp4SourceDimensions(
 			60,
 			"custom",
-			undefined,
 			{ pipelineModel: "modern", backendPreference },
 		);
 		expect(supported).toEqual({ width: 3840, height: 2160, capped: false, encoderPath: null });
@@ -478,7 +477,7 @@ describe("MP4 dimension validation follows the export route", () => {
 		await flushProbe();
 		probes.probe.mockResolvedValue({ width: 1280, height: 720, capped: true, encoderPath });
 		await expect(
-			dimensions.ensureSupportedMp4SourceDimensions(60, "high", undefined, route),
+			dimensions.ensureSupportedMp4SourceDimensions(60, "high", route),
 		).rejects.toThrow("This system cannot export");
 		probes.probe.mockResolvedValue({
 			width: 3840,
@@ -487,21 +486,7 @@ describe("MP4 dimension validation follows the export route", () => {
 			encoderPath: null,
 		});
 		await expect(
-			dimensions.ensureSupportedMp4SourceDimensions(60, "high", undefined, route),
+			dimensions.ensureSupportedMp4SourceDimensions(60, "high", route),
 		).rejects.toThrow("Video encoding not supported");
-	});
-	it("retains the cloud cap when its native route does not support browser encoding", async () => {
-		window.electronAPI.nativeVideoExportStart = vi.fn();
-		const dimensions = hooks.render(() => useExportDimensions(sourceInput()));
-		await flushProbe();
-		probes.probe.mockClear();
-		probes.probe.mockRejectedValue(new Error("No WebCodecs encoder"));
-		await expect(
-			dimensions.ensureSupportedMp4SourceDimensions(30, "source", 720, {
-				pipelineModel: "modern",
-				backendPreference: "breeze",
-			}),
-		).resolves.toEqual({ width: 1280, height: 720, capped: false, encoderPath: null });
-		expect(probes.probe).not.toHaveBeenCalled();
 	});
 });

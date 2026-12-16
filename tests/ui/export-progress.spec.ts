@@ -86,7 +86,7 @@ for (const mode of ["modern", "legacy", "gif"]) {
 		page,
 	}) => {
 		await page.goto(`/tests/ui/export-progress.html?${mode}`);
-		const publish = page.getByRole("button", { name: "Publish", exact: true });
+		const publish = page.getByRole("button", { name: "Export", exact: true });
 		const dialog = page.getByRole("region", { name: "Export", exact: true });
 		await expect(dialog.getByRole("progressbar", { name: "Exporting" })).toHaveAttribute(
 			"aria-valuenow",
@@ -217,48 +217,8 @@ for (const [query, extension] of [
 		await dialog.hover();
 		await dialog.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
-		await page.getByRole("button", { name: "Publish", exact: true }).click();
-		const publish = page.getByRole("dialog", { name: "Publish", exact: true });
-		await expect(
-			publish.getByRole("row", { name: "Save to device", exact: true }),
-		).toHaveAttribute("aria-selected", "true");
+		await page.getByRole("button", { name: "Export", exact: true }).click();
+		const publish = page.getByRole("dialog", { name: "Export", exact: true });
+		await expect(publish.getByRole("heading", { name: "Save to device" })).toBeVisible();
 	});
 }
-
-test("link preparation shows overall share progress and remains cancellable", async ({ page }) => {
-	await page.goto("/tests/ui/export-progress.html?link");
-	const publish = page.getByRole("dialog", { name: "Publish", exact: true });
-	await publish.getByRole("button", { name: "Share", exact: true }).click();
-	const dialog = publish.getByRole("region", { name: "Create link", exact: true });
-	const bar = dialog.getByRole("progressbar", { name: "Create link", exact: true });
-	// Rendering occupies 70% of the complete share flow; 42% rendered means 29% overall.
-	await expect(bar).toHaveAttribute("aria-valuenow", "29");
-	await expect(dialog.getByText("29%", { exact: true })).toBeVisible();
-	await expect(publish.locator(".export-progress-phase")).toHaveCount(0);
-	const status = dialog.getByRole("status");
-	await expect(status).toHaveText("Preparing the current edit…");
-	await expect(status).toHaveCSS("clip-path", "inset(50%)");
-	const track = bar.locator(".progress-bar__track");
-	const fill = bar.locator(".progress-bar__fill");
-	await expect(track).toHaveCSS("height", "6px");
-	await expect(track).toHaveClass(/\brounded-full\b/);
-	await expect(fill).toHaveCSS("background-image", "none");
-	await bar.evaluate((element) => element.style.setProperty("--accent", "rgb(0 80 160)"));
-	await expect(fill).toHaveCSS("background-color", "rgb(0, 80, 160)");
-	const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
-	await expect(cancel).toBeVisible();
-	await cancel.click();
-	await expect(page.locator("html")).toHaveAttribute("data-cancelled", "true");
-	await expect(publish).toHaveCount(0);
-	await page.getByRole("button", { name: "Publish", exact: true }).click();
-	await expect(publish.getByRole("button", { name: "Share", exact: true })).toBeVisible();
-});
-
-test("signed-out link preparation requires sign-in before showing progress", async ({ page }) => {
-	await page.goto("/tests/ui/export-progress.html?link&signed-out");
-	const dialog = page.getByRole("dialog", { name: "Publish", exact: true });
-	await expect(
-		dialog.getByRole("button", { name: "Sign in to share", exact: true }),
-	).toBeVisible();
-	await expect(dialog.getByRole("progressbar")).toHaveCount(0);
-});

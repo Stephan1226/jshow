@@ -165,7 +165,7 @@ it.each([
 	"sync",
 	"rename",
 ] as const)("retains existing settings bytes and permits retry after an interrupted atomic %s", (stage) => {
-	const directory = realFs.mkdtempSync(path.join(os.tmpdir(), "recordly-settings-"));
+	const directory = realFs.mkdtempSync(path.join(os.tmpdir(), "jshow-settings-"));
 	const file = path.join(directory, "app-settings.json");
 	const old = '{"history":{"project:old":123},"theme":"light"}\n';
 	try {
@@ -205,9 +205,9 @@ it.each([
 });
 
 it("preserves recoverable corrupt bytes and refuses to reset history through an ordinary setting write", () => {
-	const directory = realFs.mkdtempSync(path.join(os.tmpdir(), "recordly-settings-"));
+	const directory = realFs.mkdtempSync(path.join(os.tmpdir(), "jshow-settings-"));
 	const file = path.join(directory, "app-settings.json");
-	const raw = '{"history":{"project:old":123},"recordly.project-share-links.v1":';
+	const raw = '{"history":{"project:old":123},"jshow.project-share-links.v1":';
 	try {
 		realFs.writeFileSync(file, raw);
 		const store = realStore(file);

@@ -1,6 +1,6 @@
 import { type AppLocale, DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./config";
 
-export const LOCALE_STORAGE_KEY = "recordly.locale";
+export const LOCALE_STORAGE_KEY = "jshow.locale";
 
 /** Return undefined for an unsupported language, so preference lists can continue. */
 export function matchLocale(value: string | null | undefined): AppLocale | undefined {

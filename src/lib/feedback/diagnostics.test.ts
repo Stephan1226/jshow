@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import packageInfo from "../../../package.json";
 import { redactDiagnostic } from "./diagnostics";
-import { validateAttachments } from "./submitFeedback";
 
 describe("feedback diagnostics", () => {
 	it("removes common secrets and personal paths from log messages", () => {
@@ -16,19 +15,9 @@ describe("feedback diagnostics", () => {
 	it("redacts absolute project paths while retaining relative app frames", () => {
 		expect(
 			redactDiagnostic(
-				'Could not open "/srv/client project/private.recordly"\nat (src/Dashboard.tsx:83:5)',
+				'Could not open "/srv/client project/private.jshow"\nat (src/Dashboard.tsx:83:5)',
 			),
 		).toBe('Could not open "[local path]"\nat (src/Dashboard.tsx:83:5)');
-	});
-	it("enforces attachment count, total size, and nonempty files", () => {
-		const file = (size: number) => ({ size }) as File;
-		expect(validateAttachments(Array.from({ length: 6 }, () => file(1)))).toBeTruthy();
-		expect(validateAttachments([file(50 * 1024 * 1024)])).toBeNull();
-		expect(
-			validateAttachments([file(25 * 1024 * 1024), file(25 * 1024 * 1024 + 1)]),
-		).toBeTruthy();
-		expect(validateAttachments([file(0)])).toBeTruthy();
-		expect(validateAttachments([file(100)])).toBeNull();
 	});
 });
 
@@ -138,7 +127,7 @@ it("keeps the crash stacks, runtime and native exit evidence alongside redacted 
 		const opening = beginAppOperation("home.open");
 		opening.step("refresh-library");
 		const crash = new TypeError(
-			'Could not read "/Users/tester/private.recordly" token=secret-value',
+			'Could not read "/Users/tester/private.jshow" token=secret-value',
 		);
 		crash.stack = `${crash.name}: ${crash.message}\n    at render (http://127.0.0.1:4910/assets/home-abc.js:43:20)\n    at callback (https://private.test/tmp/file.js?token=secret-value:8:2)`;
 		const componentStack =
@@ -150,7 +139,7 @@ it("keeps the crash stacks, runtime and native exit evidence alongside redacted 
 		const snapshot = await collectFeedbackDiagnostics();
 		for (const privateValue of [
 			"/Users",
-			"private.recordly",
+			"private.jshow",
 			"secret-value",
 			"private.test",
 			"127.0.0.1",

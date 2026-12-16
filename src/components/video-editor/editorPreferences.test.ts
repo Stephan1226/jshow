@@ -91,7 +91,7 @@ describe("editorPreferences", () => {
 	});
 
 	it("retains the saved 1.4 scene appearance and resource library while upgrading export defaults", () => {
-		const legacyKey = "recordly.editor.preferences";
+		const legacyKey = "jshow.editor.preferences";
 		const legacy = {
 			wallpaper: "/wallpapers/tahoe-light.jpg",
 			shadowIntensity: 0.67,
@@ -135,7 +135,7 @@ describe("editorPreferences", () => {
 		vi.stubGlobal(
 			"localStorage",
 			createStorageMock({
-				"recordly.editor.preferences": JSON.stringify({
+				"jshow.editor.preferences": JSON.stringify({
 					shadowIntensity: 0.67,
 					customWallpapers: ["/fixtures/background.jpg"],
 				}),
@@ -161,7 +161,7 @@ describe("editorPreferences", () => {
 	it("recovers legacy resources when neither store has a valid v2 record", () => {
 		const legacy = { customWallpapers: ["/fixtures/background.jpg"] };
 		const settings = stubElectronSettings({
-			"recordly.editor.preferences": legacy,
+			"jshow.editor.preferences": legacy,
 			[EDITOR_PREFERENCES_STORAGE_KEY]: [],
 		});
 		vi.stubGlobal(
@@ -846,28 +846,23 @@ describe("source-specific webcam metadata", () => {
 
 describe("user preferences stay independent from projects and presets", () => {
 	afterEach(() => vi.unstubAllGlobals());
-	it("defaults Publish to Link and persists Local and export settings across reloads", () => {
+	it("persists local export settings across reloads", () => {
 		vi.stubGlobal("localStorage", createStorageMock());
-		expect(loadEditorPreferences().publishDestination).toBe("link");
+		expect(loadEditorPreferences()).not.toHaveProperty("publishDestination");
 		expect(loadEditorPreferences().mp4FrameRate).toBe(30);
 		expect(normalizeEditorPreferences({ mp4FrameRate: 25 as never }).mp4FrameRate).toBe(30);
 		saveEditorPreferences({
-			publishDestination: "local",
 			exportQuality: "high",
 			mp4FrameRate: 60,
 			includeCaptionSidecar: true,
 		});
 		expect(loadEditorPreferences()).toMatchObject({
-			publishDestination: "local",
 			exportQuality: "high",
 			mp4FrameRate: 60,
 			includeCaptionSidecar: true,
 		});
 		saveEditorPreferences({ wallpaper: "#123456" });
-		expect(loadEditorPreferences().publishDestination).toBe("local");
-		expect(normalizeEditorPreferences({ publishDestination: null }).publishDestination).toBe(
-			"link",
-		);
+		expect(loadEditorPreferences().includeCaptionSidecar).toBe(true);
 	});
 	it("drops export settings and machine paths from legacy presets", () => {
 		vi.stubGlobal("localStorage", createStorageMock());

@@ -1,15 +1,15 @@
 import { Button, Card } from "@heroui/react";
 import { ArrowLeft, DotsSixVertical } from "@phosphor-icons/react";
 import { useState } from "react";
-import { RecordlyMark } from "@/components/ui/RecordlyMark";
+import { JshowMark } from "@/components/ui/JshowMark";
 
-/** The native helper only follows Settings; Recordly renders the actual UI. */
+/** The native helper only follows Settings; jshow renders the actual UI. */
 export default function PermissionAccessoryWindow() {
 	const permission =
 		new URLSearchParams(window.location.search).get("permission") === "screen"
 			? "Screen Recording"
 			: "Accessibility";
-	const applicationLabel = `Recordly ${permission}`;
+	const applicationLabel = `jshow ${permission}`;
 	const [error, setError] = useState(false);
 	return (
 		<div className="h-screen w-screen p-2">
@@ -25,7 +25,7 @@ export default function PermissionAccessoryWindow() {
 					>
 						<ArrowLeft size={16} aria-hidden="true" /> Back
 					</Button>
-					<RecordlyMark className="size-6 text-accent" />
+					<JshowMark className="size-6 text-accent" />
 				</div>
 				<h1 className="text-base font-semibold tracking-tight">Drag to System Settings</h1>
 				<div

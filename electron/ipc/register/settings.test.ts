@@ -151,7 +151,7 @@ describe("app setting read status", () => {
 
 describe("recording microphone profile configuration", () => {
 	beforeEach(() => {
-		vi.stubEnv("RECORDLY_BROWSER_MIC_PROFILE", undefined);
+		vi.stubEnv("JSHOW_BROWSER_MIC_PROFILE", undefined);
 		mocks.handlers.clear();
 		registerSettingsHandlers();
 	});
@@ -170,12 +170,12 @@ describe("recording microphone profile configuration", () => {
 	});
 
 	it.each(["", "unknown"])("uses the safe default for %j configuration", (value) => {
-		vi.stubEnv("RECORDLY_BROWSER_MIC_PROFILE", value);
+		vi.stubEnv("JSHOW_BROWSER_MIC_PROFILE", value);
 		expect(getProfile()).toMatchObject({ browserMicrophoneProfile: "no-agc" });
 	});
 
 	it("preserves an explicitly requested processed microphone profile", () => {
-		vi.stubEnv("RECORDLY_BROWSER_MIC_PROFILE", " Processed ");
+		vi.stubEnv("JSHOW_BROWSER_MIC_PROFILE", " Processed ");
 		expect(getProfile()).toEqual({
 			browserMicrophoneProfile: "processed",
 			requestedBrowserMicrophoneProfile: "Processed",

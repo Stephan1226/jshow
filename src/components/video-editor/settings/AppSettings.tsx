@@ -1,5 +1,4 @@
-import { Button, Select as HeroSelect, Label, ListBox } from "@heroui/react";
-import { AccountSettings } from "@/components/auth/AccountSettings";
+import { Select as HeroSelect, Label, ListBox } from "@heroui/react";
 import { ApplicationSettings } from "@/components/auth/ApplicationSettings";
 import { RecordingPermissionsSettings } from "@/components/auth/RecordingPermissionsSettings";
 import { ChoiceGroup, ChoiceItem } from "@/components/ui/choice-group";
@@ -14,7 +13,6 @@ import { SUPPORTED_LOCALES } from "@/i18n/config";
 
 import { DeveloperMotionSettings, developerMotionSettingsKeys } from "./DeveloperMotionSettings";
 import { MotionPresetCards } from "./MotionPresetCards";
-import { SectionLabel } from "./SettingsSectionLabel";
 import { ShortcutsSettingsSection } from "./ShortcutsSettingsSection";
 import type { ResolvedSettingsPanelProps } from "./settingsPanelDefaults";
 import { pickSettingsProps } from "./settingsPanelDefaults";
@@ -38,7 +36,6 @@ const APP_LANGUAGE_LABELS: Record<AppLocale, string> = {
 };
 
 export const appSettingsKeys = [
-	"accountUser",
 	"onShowOnboarding",
 	"hideAppearance",
 	"advanced",
@@ -53,7 +50,6 @@ type Props = Pick<ResolvedSettingsPanelProps, (typeof appSettingsKeys)[number]> 
 	};
 export function AppSettings(props: Props) {
 	const {
-		accountUser,
 		onShowOnboarding,
 		hideAppearance,
 		advanced,
@@ -63,21 +59,10 @@ export function AppSettings(props: Props) {
 		onAutoApplyFreshRecordingAutoZoomsChange,
 	} = props;
 	const { tSettings, t } = useSettingsTranslations();
-	const {
-		experimentalUpdatesEnabled,
-		updateChannelLoadFailed,
-		loadExperimentalUpdatesPreference,
-		savingExperimentalUpdates,
-		updateExperimentalUpdatesPreference,
-		activeMotionPresetId,
-		applyMotionPreset,
-		themePreference,
-		setThemePreference,
-	} = props.app;
+	const { activeMotionPresetId, applyMotionPreset, themePreference, setThemePreference } =
+		props.app;
 	const { locale, setLocale } = useI18n();
 	const showDevMotionControls = import.meta.env.DEV;
-	const showUpdateChannel =
-		typeof experimentalUpdatesEnabled === "boolean" || updateChannelLoadFailed;
 	return (
 		<SettingsSections
 			categories={
@@ -85,18 +70,13 @@ export function AppSettings(props: Props) {
 					? [
 							"general",
 							"shortcuts",
-							"account",
 							"permissions",
 							"motion",
-							...(showUpdateChannel ? ["updates" as const] : []),
 							...(showDevMotionControls ? ["developer" as const] : []),
 						]
-					: ["general", "shortcuts", "account", "permissions", "motion"]
+					: ["general", "shortcuts", "permissions", "motion"]
 			}
 		>
-			<SettingsCategory category="account">
-				<AccountSettings key={accountUser?.id ?? "signed-out"} user={accountUser} />
-			</SettingsCategory>
 			<SettingsCategory category={["permissions", "recording"]}>
 				<RecordingPermissionsSettings
 					onReview={onShowOnboarding ? () => onShowOnboarding() : undefined}
@@ -144,7 +124,7 @@ export function AppSettings(props: Props) {
 						descriptionInline
 						description={t(
 							"settings.appPreferences.languageDescription",
-							"Choose the language used throughout Recordly.",
+							"Choose the language used throughout jshow.",
 						)}
 					>
 						<HeroSelect.Trigger className="settings-language-trigger h-9 w-full text-sm">
@@ -174,45 +154,6 @@ export function AppSettings(props: Props) {
 					</HeroSelect.Popover>
 				</HeroSelect>
 				<ApplicationSettings />
-			</SettingsCategory>
-			<SettingsCategory category="updates">
-				{advanced && showUpdateChannel && (
-					<section className="flex flex-col gap-4">
-						<SectionLabel>{tSettings("updates.title", "Updates")}</SectionLabel>
-						<SettingsRow
-							title={tSettings("updates.experimental", "Experimental updates")}
-							description={tSettings(
-								"updates.experimentalDescription",
-								"This is the front line of user testing - highly experimental so expect bugs",
-							)}
-						>
-							{updateChannelLoadFailed ? (
-								<Button
-									size="sm"
-									variant="secondary"
-									onPress={() => void loadExperimentalUpdatesPreference()}
-								>
-									{tSettings(
-										"updates.loadFailed",
-										"Could not load the update channel. Try again.",
-									)}
-								</Button>
-							) : (
-								<Switch
-									checked={experimentalUpdatesEnabled === true}
-									disabled={savingExperimentalUpdates}
-									onCheckedChange={(enabled) =>
-										void updateExperimentalUpdatesPreference(enabled)
-									}
-									aria-label={tSettings(
-										"updates.experimental",
-										"Experimental updates",
-									)}
-								/>
-							)}
-						</SettingsRow>
-					</section>
-				)}
 			</SettingsCategory>
 			<SettingsCategory category="motion">
 				<section className="flex flex-col gap-6">

@@ -17,7 +17,7 @@ export const BUILT_IN_WALLPAPERS: BuiltInWallpaper[] = [
 	createWallpaperEntry("tahoe-dark.jpg", "Tahoe Dark"),
 	createWallpaperEntry("macos-hello-black.jpg", "macOS Hello Black"),
 	createWallpaperEntry("ipad-17-dark.jpg", "iPad 17 Dark"),
-	createWallpaperEntry("recordly-hero.png", "RecordlyBlue"),
+	createWallpaperEntry("jshow-hero.png", "JshowBlue"),
 	createWallpaperEntry("sequoia-blue.jpg", "Sequoia Blue"),
 	createWallpaperEntry("sequoia-blue-orange.jpg", "Sequoia Blue Orange"),
 	createWallpaperEntry("ventura.jpg", "Ventura"),

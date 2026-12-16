@@ -54,7 +54,7 @@ for (const width of [1440, 800]) {
 			await expectDraggableGap(
 				editor,
 				renameProject,
-				editor.getByRole("button", { name: /^Upgrade(?:,|$)/ }),
+				editor.locator(".editor-header-end button").first(),
 			);
 		}
 		await renameProject.click();
@@ -71,7 +71,7 @@ for (const width of [1440, 800]) {
 		await expectDraggableGap(
 			header,
 			header.getByText("Library", { exact: true }),
-			header.getByRole("button", { name: /^Upgrade(?:,|$)/ }),
+			header.getByRole("button", { name: /^Resume / }),
 		);
 	});
 }

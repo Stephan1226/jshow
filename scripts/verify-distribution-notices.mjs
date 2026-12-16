@@ -24,7 +24,7 @@ export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 					arch,
 					"ffprobe.exe",
 				)
-			: path.join(path.dirname(binaryPath), "ffprobe-recordly");
+			: path.join(path.dirname(binaryPath), "ffprobe-jshow");
 	assertFfmpegSourceClearance({
 		platform,
 		arch,

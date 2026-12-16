@@ -95,7 +95,7 @@ describe("Mach-O content hash", () => {
 
 describe.skipIf(process.platform !== "darwin")("real macOS code signing", () => {
 	it("preserves the digest through ad-hoc signing/re-signing while detecting code and dylib changes", async () => {
-		const directory = await mkdtemp(path.join(os.tmpdir(), "recordly-macho-"));
+		const directory = await mkdtemp(path.join(os.tmpdir(), "jshow-macho-"));
 		directories.push(directory);
 		const source = path.join(directory, "fixture.c");
 		const executable = path.join(directory, "fixture");
@@ -105,7 +105,7 @@ describe.skipIf(process.platform !== "darwin")("real macOS code signing", () => 
 		const original = machoContentHash(unsigned);
 		execFileSync(
 			"codesign",
-			["--force", "--sign", "-", "--identifier", "recordly.fixture", executable],
+			["--force", "--sign", "-", "--identifier", "jshow.fixture", executable],
 			{ stdio: "pipe" },
 		);
 		execFileSync("codesign", ["--verify", "--strict", executable], { stdio: "pipe" });
@@ -119,7 +119,7 @@ describe.skipIf(process.platform !== "darwin")("real macOS code signing", () => 
 				"--sign",
 				"-",
 				"--identifier",
-				"recordly.fixture.a.longer.identifier.to.resize.signature",
+				"jshow.fixture.a.longer.identifier.to.resize.signature",
 				executable,
 			],
 			{ stdio: "pipe" },

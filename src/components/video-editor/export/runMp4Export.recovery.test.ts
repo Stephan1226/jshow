@@ -69,7 +69,7 @@ vi.mock("./exportRunnerSupport", async (importOriginal) => ({
 
 import { toast } from "@/components/ui/toast";
 
-function context(destination: "download" | "share" = "download") {
+function context() {
 	let cancelled = false;
 	const input = {
 		projectName: "Product Walkthrough",
@@ -107,8 +107,6 @@ function context(destination: "download" | "share" = "download") {
 	const value = {
 		input,
 		settings: { format: "mp4", quality: "medium", encodingMode: "balanced", mp4FrameRate: 30 },
-		options: { destination },
-		billingRef: { current: null },
 		exportWasCancelled: () => cancelled,
 		diagnostics: {
 			record: vi.fn(),
@@ -151,7 +149,6 @@ beforeEach(() => {
 		saveResult: { success: true, path: "/saved/export.mp4" },
 		pendingSave: { fileName: "export.mp4" },
 	});
-	mocks.streamBlob.mockResolvedValue("/tmp/share.mp4");
 	mocks.gifExport.mockResolvedValue({ success: true, blob: new Blob(["gif"]) });
 });
 
@@ -181,7 +178,7 @@ it("shows one NVIDIA fallback warning and saves when the fallback succeeds", asy
 	});
 	await runMp4Export(value);
 	expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
-		"NVIDIA CUDA export failed. Recordly is trying another export path.",
+		"NVIDIA CUDA export failed. jshow is trying another export path.",
 	);
 	expect(input.exportSession.setExportedFilePath).toHaveBeenCalledWith("/saved/export.mp4");
 });
@@ -412,11 +409,8 @@ describe("MP4 recovery has one persistence boundary", () => {
 		await runMp4Export(value);
 		expect(progress).toMatchObject({ percentage: 42, phase: "preparing" });
 	});
-	it.each([
-		"download",
-		"share",
-	] as const)("preserves %s bitrate through compatibility recovery", async (destination) => {
-		const { value, input } = context(destination);
+	it("preserves local bitrate through compatibility recovery", async () => {
+		const { value, input } = context();
 		input.ensureSupportedMp4SourceDimensions.mockResolvedValue({
 			width: 1920,
 			height: 1080,
@@ -425,7 +419,7 @@ describe("MP4 recovery has one persistence boundary", () => {
 		await runMp4Export(value);
 		expect(mocks.legacyConstruct).toHaveBeenCalledWith(
 			expect.objectContaining({
-				bitrate: destination === "share" ? 4_000_000 : 6_400_000,
+				bitrate: 6_400_000,
 			}),
 		);
 	});
@@ -443,14 +437,6 @@ describe("MP4 recovery has one persistence boundary", () => {
 			success: true,
 		});
 	});
-	it("prepares one share output from the successful recovery without saving the failed attempt", async () => {
-		const { value } = context("share");
-		await expect(runMp4Export(value)).resolves.toEqual({ exit: true, path: "/tmp/share.mp4" });
-		expect(mocks.streamBlob).toHaveBeenCalledOnce();
-		expect(mocks.saveBlob).not.toHaveBeenCalled();
-		expect(mocks.modernExport).toHaveBeenCalledOnce();
-		expect(mocks.legacyExport).toHaveBeenCalledOnce();
-	});
 	it("does not create another exporter or save when cancellation arrives at the recovery handoff", async () => {
 		const { value, input, cancel } = context();
 		input.exportSession.setExportProgress.mockImplementation(cancel);
@@ -465,58 +451,14 @@ describe("MP4 recovery has one persistence boundary", () => {
 
 describe("local caption-file exports", () => {
 	const sidecar = { format: "both" as const, cues: [{ startMs: 0, endMs: 1000, text: "Hello" }] };
-	function withCaptionFiles(
-		state: "active" | "free" | "loading" | "signed-out" | "expired" | "needs-sign-in",
-	) {
+	function withCaptionFiles() {
 		const { value } = context();
 		value.settings.includeCaptionSidecar = true;
 		value.input.captionSidecarPayload = sidecar;
-		value.billingRef.current = {
-			user: state === "signed-out" ? null : { id: "caption-user" },
-			loading: state === "loading",
-			needsSignIn: state === "needs-sign-in",
-			status: {
-				billing: {
-					plan: state === "free" ? "free" : "pro",
-					subscriptionStatus: state === "expired" ? "canceled" : "active",
-				},
-			},
-		} as NonNullable<ExportBranchContext["billingRef"]["current"]>;
 		return value;
 	}
-	it.each([
-		"free",
-		"loading",
-		"signed-out",
-		"expired",
-		"needs-sign-in",
-	] as const)("saves both caption files for %s accounts with a saved opt-in", async (state) => {
-		await runMp4Export(withCaptionFiles(state));
-		expect(mocks.saveBlob).toHaveBeenCalledWith(
-			expect.any(Blob),
-			expect.any(String),
-			null,
-			sidecar,
-			expect.any(Object),
-		);
-	});
-	it("passes both caption formats to the save for an active Plus account", async () => {
-		await runMp4Export(withCaptionFiles("active"));
-		expect(mocks.saveBlob).toHaveBeenCalledWith(
-			expect.any(Blob),
-			expect.any(String),
-			null,
-			sidecar,
-			expect.any(Object),
-		);
-	});
-	it("keeps captions when the account changes during rendering", async () => {
-		const value = withCaptionFiles("active");
-		mocks.legacyExport.mockImplementationOnce(async () => {
-			value.billingRef.current = null;
-			return { success: true, blob: new Blob(["mp4"]) };
-		});
-		await runMp4Export(value);
+	it("saves both caption files with a saved opt-in", async () => {
+		await runMp4Export(withCaptionFiles());
 		expect(mocks.saveBlob).toHaveBeenCalledWith(
 			expect.any(Blob),
 			expect.any(String),
@@ -577,26 +519,12 @@ describe("caption-file partial success feedback", () => {
 	});
 });
 
-it("applies the new compression profile exclusively to cloud shares", async () => {
-	const download = context("download");
+it("never applies a cloud preset to a local export", async () => {
+	const download = context();
 	await runMp4Export(download.value);
 	expect(mocks.modernConstruct).toHaveBeenLastCalledWith(
 		expect.not.objectContaining({ deliveryProfile: "cloud" }),
 	);
-	vi.clearAllMocks();
-	const share = context("share");
-	await runMp4Export(share.value);
-	expect(mocks.modernConstruct).toHaveBeenCalledWith(
-		expect.objectContaining({
-			deliveryProfile: "cloud",
-			encodingMode: "balanced",
-			backendPreference: "breeze",
-		}),
-	);
-	expect(share.input.ensureSupportedMp4SourceDimensions).toHaveBeenCalledWith(30, "source", 720, {
-		pipelineModel: "modern",
-		backendPreference: "breeze",
-	});
 });
 
 it.each([
@@ -636,43 +564,26 @@ it.each([
 		new Error("dimension validation"),
 	);
 	await expect(runMp4Export(value)).rejects.toThrow("dimension validation");
-	expect(input.ensureSupportedMp4SourceDimensions).toHaveBeenCalledWith(
-		30,
-		"medium",
-		undefined,
-		expected,
-	);
+	expect(input.ensureSupportedMp4SourceDimensions).toHaveBeenCalledWith(30, "medium", expected);
 });
-describe("local exports without a Plus subscription", () => {
+describe("local exports", () => {
 	it.each([
 		"high",
 		"source",
 		"custom",
-	] as const)("exports %s at 4K while signed out, on Free, or while billing is loading", async (quality) => {
-		for (const state of ["signed-out", "free", "loading"] as const) {
-			vi.clearAllMocks();
-			const { value, input } = context();
-			const openPricing = vi.fn();
-			value.settings.quality = quality;
-			value.billingRef.current =
-				state === "signed-out"
-					? null
-					: ({
-							loading: state === "loading",
-							status: { billing: { plan: "free" } },
-							openPricing,
-						} as unknown as NonNullable<ExportBranchContext["billingRef"]["current"]>);
-			input.ensureSupportedMp4SourceDimensions.mockResolvedValue({
-				width: 3840,
-				height: 2160,
-				encoderPath: null,
-			});
-			await expect(runMp4Export(value)).resolves.toEqual({ exit: false });
-			expect(mocks.modernConstruct).toHaveBeenCalledWith(
-				expect.objectContaining({ width: 3840, height: 2160 }),
-			);
-			expect(mocks.saveBlob).toHaveBeenCalledOnce();
-			expect(openPricing).not.toHaveBeenCalled();
-		}
+	] as const)("exports %s at 4K without account state", async (quality) => {
+		vi.clearAllMocks();
+		const { value, input } = context();
+		value.settings.quality = quality;
+		input.ensureSupportedMp4SourceDimensions.mockResolvedValue({
+			width: 3840,
+			height: 2160,
+			encoderPath: null,
+		});
+		await expect(runMp4Export(value)).resolves.toEqual({ exit: false });
+		expect(mocks.modernConstruct).toHaveBeenCalledWith(
+			expect.objectContaining({ width: 3840, height: 2160 }),
+		);
+		expect(mocks.saveBlob).toHaveBeenCalledOnce();
 	});
 });

@@ -68,7 +68,7 @@ describe("ThemeContext persistence", () => {
 	});
 
 	it("loads the persisted theme preference from Electron app settings", () => {
-		stubElectronSettings({ "recordly.theme": "dark" });
+		stubElectronSettings({ "jshow.theme": "dark" });
 
 		expect(loadThemePreference()).toBe("dark");
 	});
@@ -78,17 +78,17 @@ describe("ThemeContext persistence", () => {
 
 		persistThemePreference("dark");
 
-		expect(settingsStore.get("recordly.theme")).toBe("dark");
+		expect(settingsStore.get("jshow.theme")).toBe("dark");
 	});
 
 	it("falls back to localStorage when Electron settings are unavailable", () => {
-		vi.stubGlobal("localStorage", createStorageMock({ "recordly.theme": "light" }));
+		vi.stubGlobal("localStorage", createStorageMock({ "jshow.theme": "light" }));
 
 		expect(loadThemePreference()).toBe("light");
 	});
 
 	it("synchronizes a system theme change that arrives before the listener is installed", () => {
-		stubElectronSettings({ "recordly.theme": "system" });
+		stubElectronSettings({ "jshow.theme": "system" });
 		const query = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
 		vi.stubGlobal("matchMedia", () => query);
 		vi.stubGlobal("document", {

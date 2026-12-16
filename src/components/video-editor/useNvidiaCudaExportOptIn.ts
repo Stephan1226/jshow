@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { loadAppSetting, saveAppSetting } from "@/lib/appSettings";
 
-export const NVIDIA_CUDA_EXPORT_OPT_IN_SETTING_KEY = "recordly.export.experimentalNvidiaCuda";
+export const NVIDIA_CUDA_EXPORT_OPT_IN_SETTING_KEY = "jshow.export.experimentalNvidiaCuda";
 
 type NativeExportCapabilitiesResult = {
 	capabilities?: {

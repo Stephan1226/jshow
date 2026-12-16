@@ -39,8 +39,8 @@ export async function getProjectBackupPath(projectPath: string): Promise<string>
 function managedBackupPath(key: string): string {
 	const digest = createHash("sha256").update(key).digest("hex");
 	return path.join(
-		recoveryDirectory ?? path.join(path.dirname(key), ".recordly-recovery"),
-		`${digest}.recordly`,
+		recoveryDirectory ?? path.join(path.dirname(key), ".jshow-recovery"),
+		`${digest}.jshow`,
 	);
 }
 
@@ -194,7 +194,7 @@ async function isCaseInsensitiveDirectory(directory: string): Promise<boolean> {
 }
 
 function createTemporaryPath(parentDir: string, label: string): string {
-	return path.join(parentDir, `.recordly-${label}-${process.pid}-${randomUUID()}.tmp`);
+	return path.join(parentDir, `.jshow-${label}-${process.pid}-${randomUUID()}.tmp`);
 }
 
 async function getExistingFileMode(filePath: string): Promise<number | undefined> {

@@ -18,8 +18,8 @@ vi.mock("electron", () => ({
 	},
 }));
 vi.mock("../../appPaths", () => ({
-	USER_DATA_PATH: "/tmp/recordly-test",
-	RECORDINGS_DIR: "/tmp/recordly-test",
+	USER_DATA_PATH: "/tmp/jshow-test",
+	RECORDINGS_DIR: "/tmp/jshow-test",
 }));
 vi.mock("../utils", () => ({
 	getRecordingsDir: async () => state.root,
@@ -63,7 +63,7 @@ const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
 const run = promisify(execFile);
 beforeEach(async () => {
-	state.root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "recordly-library-")));
+	state.root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "jshow-library-")));
 	state.approved.clear();
 });
 afterEach(async () => {
@@ -95,7 +95,7 @@ it("lists recordings, moves recordings and their companions to Trash with revers
 	await expect(fs.access(first)).rejects.toThrow();
 	await expect(fs.access(path.join(state.root, "recording-new.mic.wav"))).rejects.toThrow();
 	expect(
-		(await fs.readdir(state.root)).filter((name) => name.startsWith(".recordly-trash-")),
+		(await fs.readdir(state.root)).filter((name) => name.startsWith(".jshow-trash-")),
 	).toHaveLength(1);
 	await setRecordingsRemoved([first, second], false);
 	expect(await listRecordings()).toHaveLength(2);
@@ -112,8 +112,8 @@ it("trashes selected raw tracks without removing companions or projects", async 
 		"screen.webcam.mp4",
 		"screen.mic.wav",
 		"screen.system.wav",
-		"screen.recordly-session.json",
-		"edit.recordly",
+		"screen.jshow-session.json",
+		"edit.jshow",
 	];
 	for (const name of names) await fs.writeFile(path.join(state.root, name), "fixture");
 	const selected = ["screen.webcam.mp4", "screen.mic.wav"].map((name) =>
@@ -127,8 +127,8 @@ it("trashes selected raw tracks without removing companions or projects", async 
 	for (const name of [
 		"screen.mp4",
 		"screen.system.wav",
-		"screen.recordly-session.json",
-		"edit.recordly",
+		"screen.jshow-session.json",
+		"edit.jshow",
 	])
 		expect(await fs.readFile(path.join(state.root, name), "utf8")).toBe("fixture");
 	expect((await listRecordings(true)).map((entry) => entry.name).sort()).toEqual([
@@ -140,7 +140,7 @@ it("trashes selected raw tracks without removing companions or projects", async 
 it("validates the entire source selection before trashing and rejects links, directories and non-media", async () => {
 	const valid = path.join(state.root, "screen.mp4");
 	await fs.writeFile(valid, "fixture");
-	await fs.writeFile(path.join(state.root, "edit.recordly"), "fixture");
+	await fs.writeFile(path.join(state.root, "edit.jshow"), "fixture");
 	await fs.mkdir(path.join(state.root, "folder.mp4"));
 	await fs.symlink(valid, path.join(state.root, "link.mp4"));
 	for (const invalid of [
@@ -148,7 +148,7 @@ it("validates the entire source selection before trashing and rejects links, dir
 		[valid, "/tmp/outside.mp4"],
 		[valid, path.join(state.root, "link.mp4")],
 		[valid, path.join(state.root, "folder.mp4")],
-		[valid, path.join(state.root, "edit.recordly")],
+		[valid, path.join(state.root, "edit.jshow")],
 		[valid, path.join(state.root, "missing.mp4")],
 		[1],
 		Array(501).fill(valid),
@@ -221,7 +221,7 @@ it("imports different-sized recordings with playable video, separate audio, stab
 		webcam,
 	]);
 	await fs.writeFile(
-		added.replace(".mp4", ".recordly-session.json"),
+		added.replace(".mp4", ".jshow-session.json"),
 		JSON.stringify({ version: 2, webcamFileName: path.basename(webcam), timeOffsetMs: 200 }),
 	);
 	await fs.writeFile(
@@ -344,7 +344,7 @@ it("imports different-sized recordings with playable video, separate audio, stab
 	await expect(fs.access(result.path.replace(/\.mp4$/, ".mic.wav"))).rejects.toThrow();
 	await expect(fs.access(result.path.replace(/\.mp4$/, "-webcam.mp4"))).rejects.toThrow();
 	await expect(
-		fs.access(result.path.replace(/\.mp4$/, ".recordly-session.json")),
+		fs.access(result.path.replace(/\.mp4$/, ".jshow-session.json")),
 	).rejects.toThrow();
 	await expect(fs.access(`${result.path}.webcam-ranges.json`)).rejects.toThrow();
 	await expect(fs.access(`${result.path}.cursor.json`)).rejects.toThrow();
@@ -475,12 +475,12 @@ it("cancels an active import and removes partial outputs without changing origin
 	const importing = importRecording(base, added, undefined, controller.signal);
 	const rejected = expect(importing).rejects.toMatchObject({ name: "AbortError" });
 	await vi.waitFor(async () => {
-		const files = await fs.readdir(path.join(state.root, ".recordly-media"));
+		const files = await fs.readdir(path.join(state.root, ".jshow-media"));
 		expect(files.some((name) => name.startsWith("import-"))).toBe(true);
 	});
 	controller.abort();
 	await rejected;
-	expect(await fs.readdir(path.join(state.root, ".recordly-media"))).toEqual([]);
+	expect(await fs.readdir(path.join(state.root, ".jshow-media"))).toEqual([]);
 	expect(await fs.readFile(base)).toEqual(original);
 	expect(await fs.readFile(added)).toEqual(original);
 });

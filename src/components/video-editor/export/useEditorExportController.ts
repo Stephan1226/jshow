@@ -1,12 +1,10 @@
 import { type RefObject, useEffect } from "react";
-import { useOptionalBilling } from "@/components/billing/BillingProvider";
 import type { useI18n } from "@/contexts/I18nContext";
 import {
 	estimateMp4FileBytes,
 	getEditedExportDurationSeconds,
 } from "@/lib/exporter/exportSizeEstimate";
 import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
-import { getShareResolution } from "../cloud/shareResolution";
 import type { getSmokeExportConfig } from "../smokeExportConfig";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
@@ -50,10 +48,7 @@ type Input = {
 };
 
 export function useEditorExportController(input: Input) {
-	const billing = useOptionalBilling();
-	const sharing = input.settings.publishDestination === "link";
-	const dimensions =
-		input.dimensions.mp4OutputDimensions[sharing ? "source" : input.settings.exportQuality];
+	const dimensions = input.dimensions.mp4OutputDimensions[input.settings.exportQuality];
 	const durationSeconds = getEditedExportDurationSeconds({
 		durationSeconds: input.duration,
 		clipRegions: input.timeline.clipRegions,
@@ -64,11 +59,6 @@ export function useEditorExportController(input: Input) {
 		dimensions && durationSeconds !== null
 			? estimateMp4FileBytes({
 					...dimensions,
-					cloudResolution: sharing
-						? getShareResolution(
-								billing?.loading ? undefined : billing?.status?.billing.plan,
-							)
-						: undefined,
 					durationSeconds,
 					quality: input.settings.exportQuality,
 					frameRate: input.settings.mp4FrameRate,

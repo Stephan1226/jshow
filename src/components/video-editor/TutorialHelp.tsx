@@ -1,9 +1,4 @@
 import { useEffect, useState } from "react";
-import {
-	DiscordIcon,
-	openExternalLink,
-	RECORDLY_DISCORD_URL,
-} from "@/components/feedback/FeedbackLinks";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -25,7 +20,6 @@ import { useShortcuts } from "@/contexts/ShortcutsContext";
 import { formatBinding, SHORTCUT_ACTIONS, SHORTCUT_LABELS } from "@/lib/shortcuts";
 import { formatShortcut } from "@/utils/platformUtils";
 
-export { openExternalLink, RECORDLY_ISSUES_URL } from "@/components/feedback/FeedbackLinks";
 export const APP_HEADER_ACTION_BUTTON_CLASS =
 	"h-7 px-2 text-xs text-muted-foreground hover:bg-foreground/10 hover:text-foreground transition-all gap-1.5";
 export const APP_HEADER_ICON_BUTTON_CLASS =
@@ -35,33 +29,6 @@ interface KeyboardShortcutsDialogProps {
 	triggerLabel?: string;
 	triggerClassName?: string;
 }
-
-export function DiscordLinkButton({ className }: { className?: string }) {
-	const t = useScopedT("editor");
-	const tEditing = useScopedT("editing");
-
-	return (
-		<Button
-			type="button"
-			variant="ghost"
-			size="sm"
-			isIconOnly
-			onClick={() =>
-				void openExternalLink(
-					RECORDLY_DISCORD_URL,
-					t("feedback.openFailed", "Failed to open link."),
-				)
-			}
-			className={className ?? APP_HEADER_ICON_BUTTON_CLASS}
-			title={tEditing("joinDiscord", "Join Discord")}
-			aria-label={tEditing("joinDiscord", "Join Discord")}
-		>
-			<DiscordIcon className="size-4 shrink-0" />
-		</Button>
-	);
-}
-
-export { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 
 export function KeyboardShortcutsDialog({
 	triggerLabel,

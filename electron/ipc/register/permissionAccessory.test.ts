@@ -25,7 +25,7 @@ const mocks = await vi.hoisted(async () => {
 				startDrag: vi.fn(),
 			}),
 		}),
-		icon: { isEmpty: () => false, resize: vi.fn(() => "recordly-drag-icon") },
+		icon: { isEmpty: () => false, resize: vi.fn(() => "jshow-drag-icon") },
 		owner: Object.assign(new EventEmitter(), {
 			isDestroyed: vi.fn(),
 			show: vi.fn(),
@@ -43,7 +43,7 @@ vi.mock("../../rendererServer", () => ({
 	getPackagedRendererBaseUrl: () => "http://127.0.0.1:5173/",
 }));
 vi.mock("electron", () => ({
-	app: Object.assign(mocks.app, { getAppPath: () => "/workspace/recordly" }),
+	app: Object.assign(mocks.app, { getAppPath: () => "/workspace/jshow" }),
 	BrowserWindow: Object.assign(
 		vi.fn(function () {
 			return mocks.window;
@@ -81,11 +81,11 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	Object.defineProperty(process, "platform", { value: "darwin" });
 	mocks.app.isPackaged = true;
-	mocks.app.getPath.mockReturnValue("/Applications/Recordly.app/Contents/MacOS/Recordly");
+	mocks.app.getPath.mockReturnValue("/Applications/jshow.app/Contents/MacOS/jshow");
 	mocks.owner.isDestroyed.mockReturnValue(false);
 	mocks.screen.mockReturnValue("denied");
 	mocks.accessibility.mockReturnValue(false);
-	mocks.binary.mockResolvedValue("/bundled/recordly-permission-drag-helper");
+	mocks.binary.mockResolvedValue("/bundled/jshow-permission-drag-helper");
 	child = Object.assign(new EventEmitter(), {
 		stdin: new PassThrough(),
 		stdout: new PassThrough(),
@@ -140,12 +140,12 @@ it("keeps a preloaded panel through iframe navigation and releases it on a new m
 });
 
 it("only derives a top-level app from its Contents/MacOS executable", () => {
-	expect(runningApplicationBundle("/Applications/My Recorder.app/Contents/MacOS/Recordly")).toBe(
+	expect(runningApplicationBundle("/Applications/My Recorder.app/Contents/MacOS/jshow")).toBe(
 		"/Applications/My Recorder.app",
 	);
-	expect(runningApplicationBundle("/tmp/Recordly")).toBeUndefined();
+	expect(runningApplicationBundle("/tmp/jshow")).toBeUndefined();
 	expect(
-		runningApplicationBundle("/Applications/Recordly.app/elsewhere/Recordly"),
+		runningApplicationBundle("/Applications/jshow.app/elsewhere/jshow"),
 	).toBeUndefined();
 });
 
@@ -162,14 +162,14 @@ it("does not show a helper for other platforms or already granted access", async
 it("drags the running Electron app when permissions are requested in development", async () => {
 	mocks.app.isPackaged = false;
 	mocks.app.getPath.mockReturnValue(
-		"/workspace/recordly/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron",
+		"/workspace/jshow/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron",
 	);
 	await launch();
 	expect(mocks.spawn).toHaveBeenCalledWith(
-		"/bundled/recordly-permission-drag-helper",
+		"/bundled/jshow-permission-drag-helper",
 		[
 			"--app-bundle",
-			"/workspace/recordly/node_modules/electron/dist/Electron.app",
+			"/workspace/jshow/node_modules/electron/dist/Electron.app",
 			"--permission",
 			"accessibility",
 			"--parent-pid",
@@ -182,10 +182,10 @@ it("drags the running Electron app when permissions are requested in development
 it("drags the main-process bundle, and a successful drop alone never completes permission setup", async () => {
 	await launch();
 	expect(mocks.spawn).toHaveBeenCalledWith(
-		"/bundled/recordly-permission-drag-helper",
+		"/bundled/jshow-permission-drag-helper",
 		[
 			"--app-bundle",
-			"/Applications/Recordly.app",
+			"/Applications/jshow.app",
 			"--permission",
 			"accessibility",
 			"--parent-pid",
@@ -284,7 +284,7 @@ it("shows the HeroUI window only after it paints and follows validated Settings 
 		expect.objectContaining({
 			focusable: false,
 			webPreferences: {
-				preload: "/workspace/recordly/dist-electron/preload.js",
+				preload: "/workspace/jshow/dist-electron/preload.js",
 				contextIsolation: true,
 				nodeIntegration: false,
 			},
@@ -334,15 +334,15 @@ it("keeps the open panel instead of rebuilding it when the same permission is re
 	expect(mocks.window.destroy).not.toHaveBeenCalled();
 });
 
-it("only drags the running app from the accessory, using Recordly artwork", async () => {
+it("only drags the running app from the accessory, using jshow artwork", async () => {
 	await launch();
 	expect(startPermissionAccessoryDrag(sender)).toEqual({ success: false });
 	expect(
 		startPermissionAccessoryDrag(mocks.window.webContents as unknown as WebContents),
 	).toEqual({ success: true });
 	expect(mocks.window.webContents.startDrag).toHaveBeenCalledWith({
-		file: "/Applications/Recordly.app",
-		icon: "recordly-drag-icon",
+		file: "/Applications/jshow.app",
+		icon: "jshow-drag-icon",
 	});
 	expect(dismissPermissionAccessory(sender)).toEqual({ success: false });
 	expect(dismissPermissionAccessory(mocks.window.webContents as unknown as WebContents)).toEqual({

@@ -32,7 +32,7 @@ const event = {} as Electron.IpcMainInvokeEvent;
 beforeEach(async () => {
 	vi.clearAllMocks();
 	encode.mockReset();
-	directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-microphone-sidecar-"));
+	directory = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-microphone-sidecar-"));
 	videoPath = path.join(directory, "recording.mp4");
 	sidecarPath = path.join(directory, "recording.mic.wav");
 	registerMicrophoneSidecar();

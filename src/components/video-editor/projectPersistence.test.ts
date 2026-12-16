@@ -516,3 +516,12 @@ describe("legacy motion preset compatibility", () => {
 		});
 	});
 });
+
+it("retains easing and the bundled wallpaper of a Recordly 2 project", () => {
+	const editor = normalizeProjectEditor({
+		connectedZoomEasing: "recordly" as never,
+		wallpaper: "/wallpapers/recordly-hero.png",
+	});
+	expect(editor.connectedZoomEasing).toBe("jshow");
+	expect(editor.wallpaper).toBe("/wallpapers/jshow-hero.png");
+});

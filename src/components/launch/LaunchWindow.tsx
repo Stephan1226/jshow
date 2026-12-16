@@ -361,7 +361,7 @@ function LaunchWindowContent() {
 	}, [cancelRecordingStart]);
 	const openHome = async () => {
 		if (!(await cancelPendingStart())) return;
-		localStorage.setItem("recordly.open-dashboard", String(Date.now()));
+		localStorage.setItem("jshow.open-dashboard", String(Date.now()));
 		void window.electronAPI.showProjectDashboard();
 	};
 	const homeButton = (

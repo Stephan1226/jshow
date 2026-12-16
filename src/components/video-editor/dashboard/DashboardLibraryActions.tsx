@@ -63,7 +63,7 @@ export function DashboardLibraryActions({
 										? t("ui.confirmDeleteSourceFiles")
 										: t(
 												"ui.cleanup.deleteMediaHelp",
-												"Selected projects and unused managed source recordings move to Trash. Associated cloud videos are deleted permanently unless another saved project uses the same link.",
+												"Selected projects and unused managed source recordings move to Trash.",
 											)}
 								</p>
 								{!isRaw && (

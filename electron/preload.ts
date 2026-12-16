@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { CaptionModelDownloadProgress, CaptionModelId } from "../src/shared/captionModels";
-import type { CloudBillingInput } from "../src/types/cloudBilling";
 import type { HudOverlayRegion } from "./hudOverlayBounds";
 import type { RecordingSessionData } from "./ipc/types";
 import { invokeWithDiagnostics, sendOperationDiagnostic } from "./preloadDiagnostics";
@@ -196,13 +195,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	cancelGifOptimization: (requestId: string) =>
 		ipcRenderer.invoke("cancel-gif-optimization", requestId),
 	writeClipboardText: (text: string) => ipcRenderer.invoke("clipboard:writeText", text),
-	authStorageAvailable: () => ipcRenderer.invoke("auth-storage:available"),
-	authStorageMigrate: (items: Record<string, string>) =>
-		ipcRenderer.invoke("auth-storage:migrate", items),
-	authStorageGetItem: (key: string) => ipcRenderer.invoke("auth-storage:get", key),
-	authStorageSetItem: (key: string, value: string) =>
-		ipcRenderer.invoke("auth-storage:set", key, value),
-	authStorageRemoveItem: (key: string) => ipcRenderer.invoke("auth-storage:remove", key),
 	hudOverlaySetIgnoreMouse: (ignore: boolean) => {
 		ipcRenderer.send("hud-overlay-set-ignore-mouse", ignore);
 	},
@@ -1079,102 +1071,18 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	openProjectsDirectory: () => {
 		return ipcRenderer.invoke("open-projects-directory");
 	},
-	installDownloadedUpdate: () => {
-		return invokeWithDiagnostics("install-downloaded-update");
-	},
-	downloadAvailableUpdate: (installAfterDownload?: boolean) => {
-		return invokeWithDiagnostics("download-available-update", installAfterDownload);
-	},
-	deferDownloadedUpdate: (delayMs?: number) => {
-		return ipcRenderer.invoke("defer-downloaded-update", delayMs);
-	},
-	dismissUpdateToast: () => {
-		return ipcRenderer.invoke("dismiss-update-toast");
-	},
-	skipUpdateVersion: () => {
-		return ipcRenderer.invoke("skip-update-version");
-	},
-	getCurrentUpdateToastPayload: () => {
-		return ipcRenderer.invoke("get-current-update-toast-payload");
-	},
-	listReleaseVersions: () => ipcRenderer.invoke("list-release-versions"),
-	downloadReleaseVersion: (tag: string) => invokeWithDiagnostics("download-release-version", tag),
-	getUpdateStatusSummary: () => {
-		return ipcRenderer.invoke("get-update-status-summary");
-	},
-	isOfficialRelease: () => ipcRenderer.invoke("is-official-release"),
-	getExperimentalUpdatesEnabled: () => {
-		return ipcRenderer.invoke("get-experimental-updates-enabled");
-	},
-	getAutomaticUpdateDownloadsEnabled: () =>
-		ipcRenderer.invoke("get-automatic-update-downloads-enabled"),
-	setAutomaticUpdateDownloadsEnabled: (enabled: boolean) =>
-		ipcRenderer.invoke("set-automatic-update-downloads-enabled", enabled),
+	checkForAppUpdates: () => ipcRenderer.invoke("check-for-app-updates"),
 	getApplicationPreferences: () => ipcRenderer.invoke("get-application-preferences"),
 	setApplicationPreferences: (patch: {
 		showInDock?: boolean;
 		hideWhileRecording?: boolean;
 		launchAtLogin?: boolean;
 	}) => invokeWithDiagnostics("set-application-preferences", patch),
-	setExperimentalUpdatesEnabled: (enabled: boolean) => {
-		return ipcRenderer.invoke("set-experimental-updates-enabled", enabled);
-	},
-	previewUpdateToast: () => {
-		return ipcRenderer.invoke("preview-update-toast");
-	},
-	checkForAppUpdates: () => {
-		return invokeWithDiagnostics("check-for-app-updates");
-	},
-	onUpdateToastStateChanged: (
-		callback: (
-			payload: {
-				version: string;
-				detail: string;
-				phase: "available" | "downloading" | "ready" | "error";
-				delayMs: number;
-				isPreview?: boolean;
-				progressPercent?: number;
-				transferredBytes?: number;
-				totalBytes?: number;
-				remainingBytes?: number;
-				bytesPerSecond?: number;
-				primaryAction?: "install-and-restart" | "retry-check";
-			} | null,
-		) => void,
-	) => {
-		const listener = (
-			_event: Electron.IpcRendererEvent,
-			payload: {
-				version: string;
-				detail: string;
-				phase: "available" | "downloading" | "ready" | "error";
-				delayMs: number;
-				isPreview?: boolean;
-				progressPercent?: number;
-				transferredBytes?: number;
-				totalBytes?: number;
-				remainingBytes?: number;
-				bytesPerSecond?: number;
-				primaryAction?: "install-and-restart" | "retry-check";
-			} | null,
-		) => callback(payload);
-		ipcRenderer.on("update-toast-state", listener);
-		return () => ipcRenderer.removeListener("update-toast-state", listener);
-	},
-	onUpdateReadyToast: (
-		callback: (payload: {
-			version: string;
-			detail: string;
-			delayMs: number;
-			isPreview?: boolean;
-		}) => void,
-	) => {
-		const listener = (
-			_event: Electron.IpcRendererEvent,
-			payload: { version: string; detail: string; delayMs: number; isPreview?: boolean },
-		) => callback(payload);
-		ipcRenderer.on("update-ready-toast", listener);
-		return () => ipcRenderer.removeListener("update-ready-toast", listener);
+	takeProjectDocument: () => ipcRenderer.invoke("take-project-document"),
+	onProjectDocumentReady: (callback: () => void) => {
+		const listener = () => callback();
+		ipcRenderer.on("project-document-ready", listener);
+		return () => ipcRenderer.removeListener("project-document-ready", listener);
 	},
 	onMenuLoadProject: (callback: () => void) => {
 		const listener = () => callback();
@@ -1227,55 +1135,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	getLinuxWindowSystem: () => {
 		return ipcRenderer.invoke("get-linux-window-system");
 	},
-	ackAuthCallbackUrl: (url: string) => ipcRenderer.invoke("auth:ack-callback", url),
-	getPendingAuthCallbackUrl: () => ipcRenderer.invoke("auth:get-pending-callback"),
-	onAuthCallbackUrl: (callback: (url: string) => void) => {
-		const listener = (_event: Electron.IpcRendererEvent, url: string) => callback(url);
-		ipcRenderer.on("auth:callback", listener);
-		return () => ipcRenderer.removeListener("auth:callback", listener);
-	},
 	revealInFolder: (filePath: string) => {
 		return ipcRenderer.invoke("reveal-in-folder", filePath);
-	},
-	cloudShareBeginExport: (input: {
-		endpoint: string;
-		token: string;
-		title: string;
-		uploadId: string;
-	}) => invokeWithDiagnostics("cloud-share-begin-export", input),
-	cloudShareUpload: (input: {
-		filePath: string;
-		endpoint: string;
-		token?: string;
-		title?: string;
-		notes?: string;
-		uploadId?: string;
-	}) => invokeWithDiagnostics("cloud-share-upload", input),
-	cloudShareManage: (input: {
-		endpoint: string;
-		token: string;
-		action: "list" | "delete";
-		shareCode?: string;
-		cursor?: string;
-	}) => invokeWithDiagnostics("cloud-share-manage", input),
-	cloudBilling: (input: CloudBillingInput) => invokeWithDiagnostics("cloud-billing", input),
-	cloudBillingCancel: () => ipcRenderer.invoke("cloud-billing-cancel"),
-	cloudShareUpdateToken: (input: { uploadId: string; token: string }) =>
-		ipcRenderer.invoke("cloud-share-update-token", input),
-	cloudShareCancel: (uploadId: string) => invokeWithDiagnostics("cloud-share-cancel", uploadId),
-	onCloudShareProgress: (
-		callback: (progress: {
-			uploadId: string;
-			uploadedBytes: number;
-			totalBytes: number;
-		}) => void,
-	) => {
-		const listener = (
-			_event: Electron.IpcRendererEvent,
-			progress: { uploadId: string; uploadedBytes: number; totalBytes: number },
-		) => callback(progress);
-		ipcRenderer.on("cloud-share-progress", listener);
-		return () => ipcRenderer.removeListener("cloud-share-progress", listener);
 	},
 	openRecordingsFolder: () => {
 		return ipcRenderer.invoke("open-recordings-folder");
@@ -1352,7 +1213,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	getSupportDeviceInfo: () => ipcRenderer.invoke("app-diagnostics:device"),
 	getExportRuntimeInfo: () => ipcRenderer.invoke("export-diagnostics:runtime"),
 	getAppVersion: () => ipcRenderer.invoke("app:getVersion"),
-	getAnnouncements: () => ipcRenderer.invoke("announcements:get"),
 	getRecordingPreferences: () => ipcRenderer.invoke("get-recording-preferences"),
 	getRecordingAudioLabConfig: () => ipcRenderer.invoke("get-recording-audio-lab-config"),
 	setRecordingPreferences: (prefs: {

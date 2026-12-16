@@ -18,8 +18,8 @@ vi.mock("electron", () => ({
 	app: {
 		requestSingleInstanceLock: mocks.acquire,
 		releaseSingleInstanceLock: mocks.release,
-		getPath: () => "/recordly-test",
-		getAppPath: () => "/recordly-test",
+		getPath: () => "/jshow-test",
+		getAppPath: () => "/jshow-test",
 	},
 	ipcMain: {
 		handle: (channel: string, handler: (...args: unknown[]) => unknown) => {

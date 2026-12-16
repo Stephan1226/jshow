@@ -763,6 +763,10 @@ html[data-theme="dark"] .dashboard-settings {
 	border-bottom: 1px solid var(--settings-separator);
 	background: var(--settings-pane);
 }
+/* The Home pane has 4px of top padding instead of the modal's 28px. */
+.dashboard-settings-page .settings-shortcuts-actions {
+	top: -4px;
+}
 .dashboard-settings .settings-shortcuts-title {
 	margin: 0 0 8px;
 	padding-inline: var(--settings-text-inset);

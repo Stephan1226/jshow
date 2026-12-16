@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 it.skipIf(process.platform !== "darwin")(
 	"native capture budgets retain Retina detail at 60 FPS",
 	() => {
-		const directory = mkdtempSync(join(tmpdir(), "recordly-capture-quality-"));
+		const directory = mkdtempSync(join(tmpdir(), "jshow-capture-quality-"));
 		try {
 			const source = readFileSync(
 				new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),

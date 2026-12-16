@@ -8,7 +8,7 @@ import { I18nProvider } from "@/contexts/I18nContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import "@/index.css";
 
-const desktop = `/recordly/desktop-wallpapers/${"a".repeat(64)}.png`;
+const desktop = `/jshow/desktop-wallpapers/${"a".repeat(64)}.png`;
 let finish: (value: { success: boolean; path?: string }) => void;
 const result = new Promise<{ success: boolean; path?: string }>((resolve) => {
 	finish = resolve;

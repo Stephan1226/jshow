@@ -9,9 +9,9 @@ pub enum PositionSpaceArg {
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "recordly-portal-cursor",
+    name = "jshow-portal-cursor",
     version,
-    about = "Wayland ScreenCast portal cursor-metadata helper for Recordly"
+    about = "Wayland ScreenCast portal cursor-metadata helper for jshow"
 )]
 #[expect(
     clippy::struct_excessive_bools,
@@ -27,7 +27,7 @@ pub struct Cli {
     #[arg(
         long,
         value_name = "PATH",
-        help = "Write cursor telemetry to PATH in Recordly's .cursor.json format"
+        help = "Write cursor telemetry to PATH in jshow's .cursor.json format"
     )]
     pub output: Option<PathBuf>,
 

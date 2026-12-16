@@ -128,25 +128,7 @@ it("estimates regular 1080p/60 Balanced delivery using the smaller real export b
 	expect(bytes).toBeLessThan(84_000_000 / 2);
 });
 
-it("uses the actual cloud resolution and bitrate budget instead of local quality", () => {
-	const source = {
-		...settings,
-		width: 3840,
-		height: 2160,
-		frameRate: 60 as const,
-		durationSeconds: 30,
-	};
-	expect(estimateMp4FileBytes({ ...source, cloudResolution: 720 })).toBe(11_250_000);
-	expect(estimateMp4FileBytes({ ...source, cloudResolution: 1080 })).toBe(22_500_000);
-	expect(
-		estimateMp4FileBytes({ ...source, cloudResolution: 1080, encodingMode: "quality" }),
-	).toBe(22_500_000);
-	expect(estimateMp4FileBytes({ ...source, cloudResolution: 1080, includeAudio: true })).toBe(
-		22_980_000,
-	);
-});
-
-it("does not predict an upscale for smaller cloud sources or change regular estimates", () => {
+it("uses the local bitrate for a smaller source", () => {
 	const source = {
 		...settings,
 		width: 640,
@@ -154,6 +136,5 @@ it("does not predict an upscale for smaller cloud sources or change regular esti
 		frameRate: 30 as const,
 		durationSeconds: 30,
 	};
-	expect(estimateMp4FileBytes({ ...source, cloudResolution: 1080 })).toBe(3_750_000);
 	expect(estimateMp4FileBytes(source)).toBe((getMp4ExportBitrate(source) * 30) / 8);
 });

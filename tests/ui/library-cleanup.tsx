@@ -18,7 +18,7 @@ const entries: ProjectLibraryEntry[] = [
 	{ name: "Recent take", age: 2, source: "recent" },
 	{ name: "Open project", age: 60, source: "current" },
 ].map(({ name, age, source }) => ({
-	path: `/projects/${source === "same" ? name : source}.recordly`,
+	path: `/projects/${source === "same" ? name : source}.jshow`,
 	name,
 	updatedAt: now - age * day,
 	createdAt: now - 100 * day,
@@ -49,7 +49,7 @@ Object.assign(window, {
 				return { success: false };
 			const source = path.includes("copy")
 				? "same"
-				: path.split("/").pop()!.replace(".recordly", "");
+				: path.split("/").pop()!.replace(".jshow", "");
 			return {
 				success: true,
 				value: {

@@ -10,7 +10,7 @@ import {
 
 export type { ProjectFolder } from "./projectFolderStorage";
 export const FOLDER_COLORS = ["#929292", "#de85ac", "#d6ad58", "#70ad8a", "#759bd2", "#a68ccc"];
-const FOLDERS_CHANGED = "recordly-folders-changed";
+const FOLDERS_CHANGED = "jshow-folders-changed";
 
 export function moveProjectFolderReferences(previous: string, next: string) {
 	const updated = updateProjectFolders((folders) =>

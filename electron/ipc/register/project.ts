@@ -600,8 +600,12 @@ export function registerProjectHandlers() {
 				const preparedProject = ensureProjectDataHasProjectId(projectData);
 				const trustedExistingProjectPath =
 					existingProjectPath &&
-					path.extname(existingProjectPath).toLowerCase() ===
-						`.${PROJECT_FILE_EXTENSION}` &&
+					(path.extname(existingProjectPath).toLowerCase() ===
+						`.${PROJECT_FILE_EXTENSION}` ||
+						(isTrustedProjectPath(existingProjectPath) &&
+							LEGACY_PROJECT_FILE_EXTENSIONS.includes(
+								path.extname(existingProjectPath).slice(1).toLowerCase(),
+							))) &&
 					(isTrustedProjectPath(existingProjectPath) ||
 						isPathInsideDirectory(existingProjectPath, projectsDir))
 						? path.resolve(existingProjectPath)
@@ -636,10 +640,10 @@ export function registerProjectHandlers() {
 				const defaultName = `${safeName}.${PROJECT_FILE_EXTENSION}`;
 
 				const result = await dialog.showSaveDialog({
-					title: nativeT("saveRecordlyProject"),
+					title: nativeT("saveJshowProject"),
 					defaultPath: path.join(projectsDir, defaultName),
 					filters: [
-						{ name: nativeT("recordlyProject"), extensions: [PROJECT_FILE_EXTENSION] },
+						{ name: nativeT("jshowProject"), extensions: [PROJECT_FILE_EXTENSION] },
 						{ name: "JSON", extensions: ["json"] },
 					],
 					properties: ["createDirectory", "showOverwriteConfirmation"],
@@ -803,11 +807,11 @@ export function registerProjectHandlers() {
 	handle("load-project-file", async () => {
 		try {
 			const result = await dialog.showOpenDialog({
-				title: nativeT("openRecordlyProject"),
+				title: nativeT("openJshowProject"),
 				defaultPath: await getDirectoryForDialog(await getProjectsDirPath()),
 				filters: [
 					{
-						name: nativeT("recordlyProject"),
+						name: nativeT("jshowProject"),
 						extensions: [PROJECT_FILE_EXTENSION, ...LEGACY_PROJECT_FILE_EXTENSIONS],
 					},
 					{ name: "JSON", extensions: ["json"] },

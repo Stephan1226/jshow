@@ -27,7 +27,7 @@ for (const { name, sourceStartMs, speed, sourceMaxMs, trimmedEnd, fullEnd } of [
 			({ sourceStartMs, speed, sourceMaxMs, trimmedEnd }) => {
 				window.electronAPI.loadCurrentProjectFile = async () => ({
 					success: true,
-					path: "/projects/edge-scroll.recordly",
+					path: "/projects/edge-scroll.jshow",
 					project: {
 						version: 2,
 						videoPath: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,

@@ -1,6 +1,6 @@
 import { fromFileUrl } from "../projectMediaPaths";
 
-const KEY = "recordly.library-export-history.v1";
+const KEY = "jshow.library-export-history.v1";
 export type LibraryExportIdentity = {
 	projectId?: string;
 	projectPath?: string;

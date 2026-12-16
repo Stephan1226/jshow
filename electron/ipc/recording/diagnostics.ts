@@ -318,7 +318,7 @@ function truncateDiagnosticsText(value: string | undefined, maxLength = 12000) {
 		return value;
 	}
 
-	return `${value.slice(-maxLength)}\n[recordly: truncated to last ${maxLength} chars]`;
+	return `${value.slice(-maxLength)}\n[jshow: truncated to last ${maxLength} chars]`;
 }
 
 async function describeMediaFile(filePath: string | null | undefined) {

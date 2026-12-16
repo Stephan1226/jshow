@@ -1,8 +1,3 @@
-import { getCloudShareBitrate } from "@/components/video-editor/cloud/shareBitrate";
-import {
-	capShareDimensions,
-	type ShareResolution,
-} from "@/components/video-editor/cloud/shareResolution";
 import {
 	type ClipRegion,
 	getTimelineDurationMs,
@@ -23,8 +18,6 @@ export function estimateMp4FileBytes(options: {
 	encodingMode: ExportEncodingMode;
 	durationSeconds: number;
 	includeAudio?: boolean;
-	/** Cloud estimates use source dimensions plus the plan cap, ignoring local quality. */
-	cloudResolution?: ShareResolution;
 }): number | null {
 	if (
 		![options.width, options.height, options.frameRate, options.durationSeconds].every(
@@ -33,12 +26,7 @@ export function estimateMp4FileBytes(options: {
 	) {
 		return null;
 	}
-	const videoBitrate = options.cloudResolution
-		? getCloudShareBitrate({
-				...capShareDimensions(options, options.cloudResolution),
-				frameRate: options.frameRate,
-			})
-		: getMp4ExportBitrate(options);
+	const videoBitrate = getMp4ExportBitrate(options);
 	// Re-encoded audio uses the same AAC target as both export audio processors.
 	const audioBitrate = options.includeAudio ? AUDIO_BITRATE : 0;
 	const bytes = Math.round(((videoBitrate + audioBitrate) * options.durationSeconds) / 8);

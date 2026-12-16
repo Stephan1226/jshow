@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 it.skipIf(process.platform !== "darwin")(
 	"preserves audio over static screens and keeps pause/resume timestamps aligned with host clock",
 	() => {
-		const directory = mkdtempSync(join(tmpdir(), "recordly-resume-timing-"));
+		const directory = mkdtempSync(join(tmpdir(), "jshow-resume-timing-"));
 		try {
 			const source = readFileSync(
 				new URL("./ScreenCaptureKitRecorder.swift", import.meta.url),

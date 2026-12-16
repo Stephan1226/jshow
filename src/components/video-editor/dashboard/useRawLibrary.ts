@@ -3,7 +3,7 @@ import { toast } from "@/components/ui/toast";
 import { useI18n } from "@/contexts/I18nContext";
 import type { ProjectLibraryEntry } from "../ProjectBrowserDialog";
 
-const HIDDEN_KEY = "recordly.raw-hidden.v1";
+const HIDDEN_KEY = "jshow.raw-hidden.v1";
 function loadHidden(): string[] {
 	try {
 		const value = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]");
@@ -14,7 +14,7 @@ function loadHidden(): string[] {
 		return [];
 	}
 }
-const NAMES_KEY = "recordly.raw-names.v1";
+const NAMES_KEY = "jshow.raw-names.v1";
 function loadNames(): Record<string, string> {
 	try {
 		const value = JSON.parse(localStorage.getItem(NAMES_KEY) || "{}");
