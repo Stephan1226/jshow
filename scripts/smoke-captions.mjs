@@ -52,6 +52,18 @@ try {
 			"6000",
 			{ timeout: 15000 },
 		);
+		await expect
+			.poll(
+				() =>
+					page
+						.locator("video")
+						.evaluateAll((videos) =>
+							videos.some((v) => v.readyState >= 2 && v.duration === 6),
+						),
+				{ timeout: 10000 },
+			)
+			.toBe(true);
+		await expect(page.getByLabel("Loading preview")).toHaveCount(0);
 	};
 	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
 	await open(project);
@@ -71,13 +83,15 @@ try {
 	await editor.getByRole("textbox", { name: "Shift all (ms)", exact: true }).fill("150");
 	await button("Apply").click();
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(2);
-	await app.evaluate(({ BrowserWindow }) => {
-		const window = BrowserWindow.getAllWindows().find((w) =>
-			w.webContents.getURL().includes("windowType=editor"),
-		);
-		if (!window) throw new Error("Editor window missing");
-		window.webContents.send("menu-save-project");
-	});
+	const saveCurrent = () =>
+		app.evaluate(({ BrowserWindow }) => {
+			const window = BrowserWindow.getAllWindows().find((w) =>
+				w.webContents.getURL().includes("windowType=editor"),
+			);
+			if (!window) throw new Error("Editor window missing");
+			window.webContents.send("menu-save-project");
+		});
+	await saveCurrent();
 	const saved = async () => JSON.parse(await readFile(project, "utf8")).editor;
 	await expect.poll(async () => (await saved()).autoCaptions?.length, { timeout: 15000 }).toBe(2);
 	const data = await saved();
@@ -91,6 +105,9 @@ try {
 	);
 	await open(intro);
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(0);
+	// Save the legacy project for the first time and deliver a Finder
+	// event immediately, while its permanent project id is being assigned.
+	await saveCurrent();
 	await open(project);
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(2);
 	await tools();
@@ -118,6 +135,10 @@ try {
 	}
 	throw error;
 } finally {
+	if (page && !page.isClosed())
+		await page
+			.evaluate(() => window.electronAPI.setHasUnsavedChanges(false))
+			.catch(() => undefined);
 	await app?.close();
 	await rm(profile, { recursive: true, force: true, maxRetries: 3 });
 }

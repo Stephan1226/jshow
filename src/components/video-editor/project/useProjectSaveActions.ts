@@ -123,7 +123,7 @@ export function useProjectSaveActions({
 				const remount = options?.remountPreviewAfterSave ?? true;
 				const operation = beginAppOperation("project.save", options?.parentOperationId);
 				try {
-					const projectData =
+					const snapshot =
 						currentProjectSnapshot?.videoPath === currentSourcePath
 							? currentProjectSnapshot
 							: createProjectData(
@@ -131,6 +131,12 @@ export function useProjectSaveActions({
 									currentPersistedEditorState,
 									lastSavedSnapshot?.projectId ?? null,
 								);
+					// A previous queued save can assign a stable id to this very
+					// document. Preserve the newest edit, including its own history.
+					const projectData =
+						!snapshot.projectId && activeProjectIdRef.current
+							? { ...snapshot, projectId: activeProjectIdRef.current }
+							: snapshot;
 					const fileNameBase =
 						currentSourcePath
 							.split(/[\\/]/)
@@ -189,8 +195,15 @@ export function useProjectSaveActions({
 					toast.dismiss("project-save-error");
 					const savedProjectId = result.projectId ?? projectData.projectId ?? null;
 					if (activeProjectIdRef.current !== savedProjectId) {
+						// Assigning the first id during a normal save is not a
+						// project switch. Save As, a different id, or a changed
+						// target must still invalidate queued snapshots.
+						if (
+							activeProjectIdRef.current !== null ||
+							(targetPath && result.path && targetPath !== result.path)
+						)
+							sessionVersion = ++sessionVersionRef.current;
 						activeProjectIdRef.current = savedProjectId;
-						sessionVersion = ++sessionVersionRef.current;
 					}
 					if (result.path) {
 						activePathRef.current = result.path;
