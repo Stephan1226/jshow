@@ -24,44 +24,38 @@ export function findLatestSample(samples: CursorTelemetryPoint[], timeMs: number
 	return samples[lo]?.timeMs <= timeMs ? samples[lo] : null;
 }
 
+// Legacy recordings can contain many motion samples without a shape. Index
+// stable changes once per immutable timeline to avoid scanning backwards
+// through the whole recording for each output frame.
+const stableTypes = new WeakMap<
+	CursorTelemetryPoint[],
+	{ length: number; points: CursorTelemetryPoint[] }
+>();
+
 export function findLatestStableCursorType(samples: CursorTelemetryPoint[], timeMs: number) {
-	// Binary search to find position at timeMs, then scan backwards
-	let lo = 0;
-	let hi = samples.length - 1;
-	while (lo < hi) {
-		const mid = Math.ceil((lo + hi) / 2);
-		if (samples[mid].timeMs <= timeMs) {
-			lo = mid;
-		} else {
-			hi = mid - 1;
+	let index = stableTypes.get(samples);
+	if (!index || index.length !== samples.length) {
+		const points: CursorTelemetryPoint[] = [];
+		for (const sample of samples) {
+			if (
+				!sample.cursorType ||
+				sample.cursorType === points[points.length - 1]?.cursorType ||
+				sample.interactionType === "click" ||
+				sample.interactionType === "double-click" ||
+				sample.interactionType === "right-click" ||
+				sample.interactionType === "middle-click"
+			)
+				continue;
+			points.push(sample);
 		}
+		index = { length: samples.length, points };
+		stableTypes.set(samples, index);
 	}
-
-	// Scan backwards from the position to find a sample with cursorType
-	// Skip click events only (not mouseup) to avoid transient re-type during clicks
-	for (let index = lo; index >= 0; index -= 1) {
-		const sample = samples[index];
-		if (sample.timeMs > timeMs) {
-			continue;
-		}
-
-		if (!sample.cursorType) {
-			continue;
-		}
-
-		if (
-			sample.interactionType === "click" ||
-			sample.interactionType === "double-click" ||
-			sample.interactionType === "right-click" ||
-			sample.interactionType === "middle-click"
-		) {
-			continue;
-		}
-
-		return sample.cursorType;
-	}
-
-	return findLatestSample(samples, timeMs)?.cursorType ?? "arrow";
+	return (
+		findLatestSample(index.points, timeMs)?.cursorType ??
+		findLatestSample(samples, timeMs)?.cursorType ??
+		"arrow"
+	);
 }
 
 export function getCursorVisualState(

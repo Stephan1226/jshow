@@ -271,6 +271,12 @@ export class MotionBlurFilter extends Filter {
 		this.syncUniforms();
 	}
 
+	/** Pixel-space parameters used by the native sampler, before camera scaling. */
+	samplingParameters() {
+		const { uDelta, uShift, uPairCount } = this.uniforms;
+		return [uDelta.x, uDelta.y, uShift.x, uShift.y, uPairCount] as const;
+	}
+
 	private syncUniforms() {
 		const speed = Math.hypot(this._velocity.x, this._velocity.y);
 		if (speed < MIN_SPEED || this._kernelSize <= 0) {

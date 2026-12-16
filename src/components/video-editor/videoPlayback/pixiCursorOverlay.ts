@@ -28,6 +28,7 @@ import {
 import { interpolateCursorPosition } from "./cursorPosition";
 import {
 	CURSOR_DIRECTIONAL_BLUR_STRENGTH,
+	CURSOR_SHADOW_BLUR,
 	CURSOR_SHADOW_OFFSET_X,
 	CURSOR_SHADOW_OFFSET_Y,
 	CURSOR_TIME_DISCONTINUITY_MS,
@@ -39,6 +40,7 @@ import {
 	hasBakedCursorShadow,
 	isSingleCursorStyle,
 	isStatefulCursorStyle,
+	SUPPORTED_CURSOR_KEYS,
 } from "./cursorRenderConfig";
 import {
 	getCursorViewportScale,
@@ -67,6 +69,7 @@ export class PixiCursorOverlay {
 	private lastRenderedPoint: { px: number; py: number } | null = null;
 	private lastRenderedTimeMs: number | null = null;
 	private cursorVisible = false;
+	private activeKey: CursorAssetKey = "arrow";
 	private swayRotation = 0;
 	private swaySpring = createSpringState(0);
 	private cameraScale = 1;
@@ -246,6 +249,9 @@ export class PixiCursorOverlay {
 		freeze = false,
 		previousFrameTimeMs?: number | null,
 	): void {
+		// A nominal 100 ms step at 3x / 30 fps must never alternate between
+		// smooth movement and seek snaps due to floating-point drift.
+		timeMs = Math.round(timeMs * 1000) / 1000;
 		if (samples.length === 0 || viewport.width <= 0 || viewport.height <= 0) {
 			this.visuals.container.visible = false;
 			this.cursorVisible = false;
@@ -363,7 +369,8 @@ export class PixiCursorOverlay {
 				Math.abs(this.lastRenderedTimeMs - timeMs) < 0.0001;
 			const hasTimeDiscontinuity =
 				this.lastRenderedTimeMs !== null &&
-				Math.abs(timeMs - this.lastRenderedTimeMs) > CURSOR_TIME_DISCONTINUITY_MS;
+				Math.abs(Math.round(timeMs * 1000) - Math.round(this.lastRenderedTimeMs * 1000)) >
+					CURSOR_TIME_DISCONTINUITY_MS * 1000;
 			shouldFreezeCursorMotion = freeze || hasTimeDiscontinuity;
 
 			if (shouldFreezeCursorMotion) {
@@ -428,6 +435,7 @@ export class PixiCursorOverlay {
 		const spriteKey = (
 			cursorType in this.visuals.cursorSprites ? cursorType : "arrow"
 		) as CursorAssetKey;
+		this.activeKey = spriteKey;
 
 		if (shouldShowCursorSprite && isStatefulCursorStyle(this.config.style)) {
 			this.visuals.customCursorShadowSprite.visible = false;
@@ -519,6 +527,37 @@ export class PixiCursorOverlay {
 		}
 		this.lastRenderedPoint = shouldShowCursorSprite ? { px, py } : null;
 		this.lastRenderedTimeMs = timeMs;
+	}
+
+	/** Snapshot the actual preview pose without rendering a full-size canvas.
+	 * Screen-space dimensions include camera compensation and press animation. */
+	exportPose() {
+		if (!this.cursorVisible || !this.container.visible || this.container.alpha <= 0)
+			return null;
+		const key = this.activeKey;
+		const stateful = isStatefulCursorStyle(this.config.style);
+		const sprite = stateful ? this.visuals.cursorSprites[key] : this.visuals.customCursorSprite;
+		const shadow = stateful
+			? this.visuals.cursorShadowSprites[key]
+			: this.visuals.customCursorShadowSprite;
+		if (!sprite?.visible) return null;
+		const scale = this.cameraScale;
+		const [dx, dy, sx, sy, pairs] = this.visuals.cursorMotionBlurFilter.samplingParameters();
+		return {
+			x: sprite.x,
+			y: sprite.y,
+			cursorTypeIndex: Math.max(0, SUPPORTED_CURSOR_KEYS.indexOf(key)),
+			pose: {
+				height: sprite.height * scale,
+				rotation: sprite.rotation,
+				alpha: sprite.alpha * this.container.alpha,
+				shadowAlpha: shadow?.visible ? shadow.alpha * this.container.alpha : 0,
+				shadowY: shadow?.visible ? (shadow.y - sprite.y) * scale : 0,
+				// Pixi applies shadow blur to a screen-sized render target, after the camera transform.
+				shadowBlur: CURSOR_SHADOW_BLUR,
+				blur: [dx, dy, sx, sy, pairs],
+			},
+		};
 	}
 
 	private syncCursorMotionBlurFilter(

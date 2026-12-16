@@ -1157,3 +1157,26 @@ it("clears finalization timing if a complete Metal render fails MP4 validation",
 		warn.mockRestore();
 	}
 });
+
+it("keeps hidden telemetry out of legacy trim eligibility and preserves pixel art via fallback", () => {
+	function decide(showCursor: boolean) {
+		const { session, operations } = exporterInternals(
+			createExporter({
+				showCursor,
+				cursorStyle: "pixel-hand",
+				cursorTelemetry: [{ timeMs: 0, cx: 0.5, cy: 0.5 }],
+				trimRegions: [{ id: "cut", startMs: 0, endMs: 2000 }],
+			}),
+		);
+		window.electronAPI.rustMetalAvailable = true;
+		return getNativeStaticLayoutSkipReasons(
+			session,
+			operations,
+			{ audioMode: "none" },
+			videoInfo,
+			58,
+		);
+	}
+	expect(decide(false)).toEqual([]);
+	expect(decide(true)).toContain("pointer-nearest-sampling");
+});
