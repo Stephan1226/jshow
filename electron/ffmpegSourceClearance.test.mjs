@@ -147,7 +147,11 @@ describe("FFmpeg packaging source clearance", () => {
 		await mkdir(path.join(resources, "licenses"));
 		await writeFile(
 			path.join(resources, "licenses", "manifest.json"),
-			JSON.stringify({ platform: "win32", arch: "x64" }),
+			JSON.stringify({ platform: "win32", arch: "x64", releaseProfile: "agpl" }),
+		);
+		await writeFile(
+			path.join(resources, "licenses", "LICENSE.md"),
+			await readFile(new URL("../LICENSE.md", import.meta.url)),
 		);
 		expect(() => verifyPackagedDistributionNotices(resources, "/missing/ffmpeg.exe")).toThrow(
 			"source clearance is incomplete for win32/x64",

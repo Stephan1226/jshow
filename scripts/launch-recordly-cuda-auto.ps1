@@ -11,14 +11,14 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 
 if (-not $AppPath) {
-	$packagedAppPath = Join-Path $repoRoot "release\win-unpacked\Recordly.exe"
-	$installedAppPath = Join-Path $env:LOCALAPPDATA "Programs\recordly\Recordly.exe"
+	$packagedAppPath = Join-Path $repoRoot "release\win-unpacked\jshow.exe"
+	$installedAppPath = Join-Path $env:LOCALAPPDATA "Programs\jshow\jshow.exe"
 	if (Test-Path $packagedAppPath) {
 		$AppPath = $packagedAppPath
 	} elseif (Test-Path $installedAppPath) {
 		$AppPath = $installedAppPath
 	} else {
-		throw "Recordly.exe was not found. Build the Windows package first or pass -AppPath."
+		throw "jshow.exe was not found. Build the Windows package first or pass -AppPath."
 	}
 }
 

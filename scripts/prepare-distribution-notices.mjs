@@ -301,7 +301,7 @@ export async function prepareDistributionNotices({
 		/* Source archives can be built without Git metadata. */
 	}
 	const sourceNotice = `jshow ${metadata.version} (just showing) — modified 2026-12-16
-Independent fork of Recordly by webadderallorg and contributors.
+Independent fork of Recordly by Young Yu Chen and contributors.
 AGPL-3.0. No warranty. See LICENSE.md and THIRD_PARTY_NOTICES.md.
 Source: https://github.com/Stephan1226/jshow/tree/${revision === "unavailable" ? `v${metadata.version}` : revision}
 Source archives and build inputs: https://github.com/Stephan1226/jshow/releases/tag/v${metadata.version}

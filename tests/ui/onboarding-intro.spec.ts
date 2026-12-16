@@ -4,13 +4,15 @@ test.use({
 	launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
 });
 
-test("Windows and Linux OS icons use a solid rounded plate like macOS", async ({ page }) => {
+test("Windows and Linux OS icons use the jshow teal gradient and transparent margins", async ({
+	page,
+}) => {
 	await page.goto("/?windowType=onboarding-intro");
 	for (const url of [
 		"/icons/icons/png/512x512.png",
 		"/icons/icons/png/16x16.png",
-		"/app-icons/recordly-512.png",
-		"/app-icons/recordly-16.png",
+		"/app-icons/jshow-512.png",
+		"/app-icons/jshow-16.png",
 	]) {
 		const plate = await page.evaluate(async (url) => {
 			const image = new Image();
@@ -25,12 +27,11 @@ test("Windows and Linux OS icons use a solid rounded plate like macOS", async ({
 			const corner = [...context.getImageData(0, 0, 1, 1).data];
 			return { top: sample(0.15), bottom: sample(0.85), corner };
 		}, url);
-		// Solid fill, not a gradient; allow resampling noise at 16px.
-		for (const [i, channel] of plate.top.entries()) {
-			expect(Math.abs(channel - plate.bottom[i]), url).toBeLessThanOrEqual(4);
-		}
 		expect(plate.corner[3], url).toBe(0);
-		expect(plate.top[2], url).toBeGreaterThan(plate.top[0] + 200);
+		expect(plate.top[3], url).toBeGreaterThan(220);
+		expect(plate.bottom[3], url).toBeGreaterThan(220);
+		expect(plate.top[1], url).toBeGreaterThan(plate.bottom[1] + 25);
+		expect(plate.top[2], url).toBeGreaterThan(plate.top[0] + 40);
 	}
 });
 
@@ -74,7 +75,7 @@ for (const mode of ["glass", "fallback", "reduced motion"] as const) {
 		await expect(logo).toHaveAttribute("data-mode", expectedMode);
 		await expect(intro).toHaveText("");
 		if (mode === "fallback") {
-			await expect(logo.locator("img")).toHaveAttribute("src", /recordlymac-512\.png$/);
+			await expect(logo.locator("img")).toHaveAttribute("src", /jshow-512\.png$/);
 		}
 		const logoCenter = () =>
 			logo.evaluate((el) => {
@@ -85,43 +86,45 @@ for (const mode of ["glass", "fallback", "reduced motion"] as const) {
 		expect(await logoCenter()).toBeCloseTo(screenCenter, 0);
 		await expect(html).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 		await expect(page.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-		await expect(logo).toHaveAttribute("data-phase", "holding");
+		const brand = page.locator(".onboarding-intro-brand");
+		await expect(brand).toHaveAttribute("data-releasing", "false");
 		await expect(intro).toHaveText("");
 		await expect(logo).toHaveCSS("opacity", "1");
 		expect(await logoCenter()).toBeCloseTo(screenCenter, 0);
 		if (expectedMode === "glass") {
-			const showsDesktopIcon = await logo
-				.locator("canvas")
-				.evaluate((canvas: HTMLCanvasElement) => {
-					const gl = canvas.getContext("webgl2");
-					if (!gl) return false;
-					const sample = (x: number) => {
-						const color = new Uint8Array(4);
-						gl.readPixels(
-							Math.floor(canvas.width * x),
-							Math.floor(canvas.height / 2),
-							1,
-							1,
-							gl.RGBA,
-							gl.UNSIGNED_BYTE,
-							color,
+			await expect
+				.poll(() =>
+					logo.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+						const gl = canvas.getContext("webgl2");
+						if (!gl) return false;
+						const sample = (x: number) => {
+							const color = new Uint8Array(4);
+							gl.readPixels(
+								Math.floor(canvas.width * x),
+								Math.floor(canvas.height / 2),
+								1,
+								1,
+								gl.RGBA,
+								gl.UNSIGNED_BYTE,
+								color,
+							);
+							return color;
+						};
+						const [markRed, markGreen, markBlue, markAlpha] = sample(0.52);
+						const [plateRed, , plateBlue, plateAlpha] = sample(0.61);
+						return (
+							markAlpha > 240 &&
+							Math.min(markRed, markGreen, markBlue) > 190 &&
+							plateAlpha > 240 &&
+							plateBlue > plateRed + 30 &&
+							sample(0.69)[3] < 10
 						);
-						return color;
-					};
-					const [markRed, markGreen, markBlue, markAlpha] = sample(0.5);
-					const [plateRed, , plateBlue, plateAlpha] = sample(0.61);
-					return (
-						markAlpha > 240 &&
-						Math.min(markRed, markGreen, markBlue) > 190 &&
-						plateAlpha > 240 &&
-						plateBlue > plateRed + 80 &&
-						sample(0.69)[3] < 10
-					);
-				});
-			expect(showsDesktopIcon).toBe(true);
+					}),
+				)
+				.toBe(true);
 		}
-		await expect(logo).toHaveAttribute("data-phase", "releasing");
+		await expect(brand).toHaveAttribute("data-releasing", "true");
 		await expect(html).toHaveAttribute("data-intro-stages", "ready,finished");
-		await expect(logo).toHaveCSS("opacity", "0");
+		await expect(brand).toHaveCSS("opacity", "0");
 	});
 }

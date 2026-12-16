@@ -8,8 +8,8 @@ export interface ReleaseVersion {
 }
 
 const RELEASE_PAGE_SIZE = 100;
-const RELEASES_API = `https://api.github.com/repos/webadderallorg/Recordly/releases?per_page=${RELEASE_PAGE_SIZE}`;
-const DOWNLOAD_BASE = "https://github.com/webadderallorg/Recordly/releases/download/";
+const RELEASES_API = `https://api.github.com/repos/Stephan1226/jshow/releases?per_page=${RELEASE_PAGE_SIZE}`;
+const DOWNLOAD_BASE = "https://github.com/Stephan1226/jshow/releases/download/";
 const TAG = /^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/;
 
 type ReleaseAsset = { name?: unknown; browser_download_url?: unknown };

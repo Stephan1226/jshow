@@ -8,6 +8,6 @@
 
 ## 출처와 라이선스
 
-jshow는 [Recordly](https://github.com/webadderallorg/Recordly)의 독립 포크입니다. 원 개발사의 공식 배포판과 별도로 유지됩니다. 원본은 [OpenScreen](https://github.com/siddharthvaddem/openscreen)에서 시작했습니다.
+jshow는 [Recordly](https://github.com/webadderallorg/Recordly)의 독립 포크입니다. 원본 Recordly의 제작자는 Young Yu Chen입니다. 원 개발사의 공식 배포판과 별도로 유지됩니다. 원본은 [OpenScreen](https://github.com/siddharthvaddem/openscreen)에서 시작했습니다.
 
 Modified by the jshow contributors on 2026-12-16. Copyright remains with the respective authors, including the Recordly and OpenScreen contributors. You may use, modify and redistribute jshow under the [GNU Affero General Public License version 3](LICENSE.md). This software comes without warranty. See the [upstream trademark policy](TRADEMARKS.md) and [third-party notices](THIRD_PARTY_NOTICES.md). Each release will identify its corresponding source and build inputs.

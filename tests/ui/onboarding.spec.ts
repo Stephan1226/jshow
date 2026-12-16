@@ -807,7 +807,7 @@ test("welcome mark and video blend into floating blue blobs regardless of reduce
 		};
 	});
 	expect(styles.color).not.toBe("rgba(0, 0, 0, 0)");
-	expect(styles.mask).toContain("recordly-mark.svg");
+	expect(styles.mask).toContain("jshow-mark.svg");
 	expect(styles.pulse).toBe("onboarding-blob-one");
 	expect(styles.duration).toBe("12s");
 	expect(styles.fade).toContain("rgba(0, 0, 0, 0) 100%");

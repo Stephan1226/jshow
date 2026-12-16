@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 // The signed NSIS installer advertises this protocol in its PE version resources.
 const stagingProtocol = Buffer.from(
-	"RecordlyStagedUpdate-3a187918d4f640939a87aa5bf14fe2da",
+	"JshowStagedUpdate-3a187918d4f640939a87aa5bf14fe2da",
 	"utf16le",
 );
 
@@ -35,15 +35,15 @@ export async function prepareWindowsUpdate(
 	signal: AbortSignal,
 ): Promise<PreparedWindowsUpdate> {
 	const nonce = randomBytes(16).toString("hex");
-	const signalPath = path.join(path.dirname(installerPath), "recordly-update-" + nonce);
-	const readyPath = path.join(installDirectory + ".recordly-next-" + nonce, ".recordly-ready");
+	const signalPath = path.join(path.dirname(installerPath), "jshow-update-" + nonce);
+	const readyPath = path.join(installDirectory + ".jshow-next-" + nonce, ".jshow-ready");
 	const child = spawn(
 		installerPath,
 		[
 			"/S",
-			"--recordly-stage=" + nonce,
-			"--recordly-parent=" + process.pid,
-			"--recordly-install-dir=" + installDirectory,
+			"--jshow-stage=" + nonce,
+			"--jshow-parent=" + process.pid,
+			"--jshow-install-dir=" + installDirectory,
 		],
 		{ detached: true, stdio: "ignore", windowsHide: true },
 	);

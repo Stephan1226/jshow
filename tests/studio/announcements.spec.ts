@@ -58,8 +58,8 @@ test("image uploads render in dashboard and export a public path, not temporary 
 	await page.getByLabel("Placement", { exact: true }).selectOption("dashboard-banner");
 	await page
 		.getByLabel("Choose local media (up to 50 MB)", { exact: true })
-		.setInputFiles("public/app-icons/recordly-128.png");
-	const image = frame.getByRole("img", { name: "recordly-128.png", exact: true });
+		.setInputFiles("public/app-icons/jshow-128.png");
+	const image = frame.getByRole("img", { name: "jshow-128.png", exact: true });
 	await expect(image).toBeVisible();
 	await expect
 		.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth))
@@ -70,7 +70,7 @@ test("image uploads render in dashboard and export a public path, not temporary 
 	expect(response.status()).toBe(206);
 	expect((await response.body()).length).toBe(16);
 	const output = JSON.parse(await page.locator("pre code").innerText());
-	expect(output.banners[0].src).toBe("/recordly-128.png");
+	expect(output.banners[0].src).toBe("/jshow-128.png");
 	expect(errors).toEqual([]);
 });
 test("full-size window receives draft and live changes", async ({ page }) => {

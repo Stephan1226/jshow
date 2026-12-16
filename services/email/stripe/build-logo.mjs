@@ -6,7 +6,7 @@ import { chromium } from "@playwright/test";
 // medium weight, -0.04em tracking. Rasterise at 2x so Stripe needs no web font.
 const root = new URL("../../../", import.meta.url);
 const mark = (
-	await readFile(new URL("public/app-icons/recordly-mark.svg", root), "utf8")
+	await readFile(new URL("public/app-icons/jshow-mark.svg", root), "utf8")
 ).replaceAll("#FFFFFF", "#006fee");
 const font = await readFile(new URL("src/assets/fonts/dm-sans/DMSans-Variable.ttf", root));
 const browser = await chromium.launch({ headless: true });

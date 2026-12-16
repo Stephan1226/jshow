@@ -17,6 +17,7 @@
     "electron/native/bin/**"
   ],
   "productName": "jshow",
+  "protocols": [{ "name": "Legacy authentication", "schemes": ["recordly"] }],
   "npmRebuild": true,
   "buildDependenciesFromSource": true,
   "compression": "normal",
@@ -36,7 +37,7 @@
     // Speech model weights belong in userData after an explicit model download.
     "!**/ggml-*.bin",
     "!**/*.onnx",
-    "!**/jshow-model.json",
+    "!**/recordly-model.json",
     "!node_modules/ffmpeg-static/ffmpeg.sources/**",
     "!node_modules/ffmpeg-static/ffmpeg.exe.sources/**",
     "!windows-ffmpeg/**",
@@ -81,28 +82,7 @@
       "NSAudioCaptureUsageDescription": "jshow needs audio capture permission to record system audio.",
       "NSCameraUsageDescription": "jshow needs camera access to record webcam video.",
       "NSMicrophoneUsageDescription": "jshow needs microphone access to record voice audio.",
-      "NSCameraUseContinuityCameraDeviceType": true,
-      "CFBundleDocumentTypes": [
-        {
-          "CFBundleTypeName": "jshow Project",
-          "CFBundleTypeRole": "Editor",
-          "CFBundleTypeExtensions": ["jshow"],
-          "CFBundleTypeIconFile": "icon.icns",
-          "LSHandlerRank": "Owner",
-          "LSItemContentTypes": ["com.stephan1226.jshow.project"]
-        }
-      ],
-      "UTExportedTypeDeclarations": [
-        {
-          "UTTypeIdentifier": "com.stephan1226.jshow.project",
-          "UTTypeDescription": "jshow Project",
-          "UTTypeConformsTo": ["public.json"],
-          "UTTypeTagSpecification": {
-            "public.filename-extension": ["jshow"],
-            "public.mime-type": "application/x-jshow-project"
-          }
-        }
-      ]
+      "NSCameraUseContinuityCameraDeviceType": true
     }
   },
   "linux": {
