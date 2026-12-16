@@ -70,9 +70,17 @@ test("MP4 burn warning stays visible, clean MP4 forces sidecars and GIF warns ag
 	await expect(files).toBeEnabled();
 	await expect(warning).toBeVisible();
 });
-test("standalone text saves keep the projected caption times", async ({ page }) => {
+test("standalone SRT and VTT saves follow the edited clip at 2×", async ({ page }) => {
 	await setup(page);
 	await importCue(page);
+	const clip = page.locator('[data-variant="clip"]');
+	await clip.click({ position: { x: 80, y: 20 } });
+	const speed = page.getByRole("slider", { name: "Speed", exact: true });
+	await speed.focus();
+	for (let i = 0; i < 25 && Number(await speed.inputValue()) < 2; i++)
+		await speed.press("ArrowRight");
+	await expect(speed).toHaveValue("2");
+	await expect(clip).toHaveAttribute("data-end-ms", "3000");
 	await openExport(page);
 	for (const format of ["srt", "vtt"]) {
 		await page.getByRole("button", { name: format.toUpperCase(), exact: true }).click();
@@ -85,7 +93,7 @@ test("standalone text saves keep the projected caption times", async ({ page }) 
 			)
 			.toEqual({
 				format,
-				cues: [{ text: "질문 & 답변", startMs: 250, endMs: 2000 }],
+				cues: [{ text: "질문 & 답변", startMs: 125, endMs: 1000 }],
 			});
 	}
 	await expect(page.getByText("Export complete")).toHaveCount(0);
