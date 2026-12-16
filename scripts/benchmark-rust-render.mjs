@@ -15,6 +15,8 @@ assert(Number.isInteger(runs) && runs > 0 && runs <= 30);
 const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-benchmark-"));
 const profile = path.join(dir, "profile");
 const app = process.env.JSHOW_BENCH_APP || electron;
+const motion = process.env.JSHOW_BENCH_MOTION === "1";
+const project = path.join(profile, "Camera.jshow");
 const source = path.join(profile, "recordings", "source.mp4");
 const convert = (...args) =>
 	execFileSync(ffmpeg, ["-v", "error", ...args], { timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
@@ -56,19 +58,43 @@ function checkPulses(file) {
 		assert(peak(1800) > 1500 && peak(4800) < 200, "Unexpected tone position, second " + second);
 	}
 }
-function compare(a, b) {
+async function compare(a, b, control = false) {
 	const r = spawnSync(
 		ffmpeg,
-		["-hide_banner", "-nostats", "-i", a, "-i", b, "-lavfi", "ssim", "-f", "null", "-"],
-		{ encoding: "utf8", timeout: 60000 },
+		[
+			"-hide_banner",
+			"-nostats",
+			"-i",
+			a,
+			"-i",
+			b,
+			"-lavfi",
+			"ssim=stats_file=frames.log",
+			"-f",
+			"null",
+			"-",
+		],
+		{ cwd: dir, encoding: "utf8", timeout: 60000 },
 	);
 	assert.equal(r.status, 0, r.stderr);
 	const score = Number(r.stderr.match(/All:([0-9.]+)/)?.[1]);
+	const perFrame = (await readFile(path.join(dir, "frames.log"), "utf8"))
+		.trim()
+		.split("\n")
+		.map((line) => Number(line.match(/All:([0-9.]+)/)?.[1]));
+	assert.equal(perFrame.length, 240);
+	const lowest = Math.min(...perFrame);
+	console.log({ score, lowest, worstFrame: perFrame.indexOf(lowest) });
+	if (control) {
+		assert(lowest < 0.95, "Expected the unblurred control to differ on moving frames");
+		return score;
+	}
+	assert(lowest > 0.96, "Unexpected individual frame divergence, SSIM " + lowest);
 	assert(score > 0.98, "Unexpected frame divergence, SSIM " + score);
 	return score;
 }
 
-async function run(mode, index) {
+async function run(mode, index, control = false) {
 	const output = path.join(dir, mode + "-" + index + ".mp4");
 	const start = performance.now();
 	const cleanEnv = Object.fromEntries(
@@ -84,6 +110,7 @@ async function run(mode, index) {
 				...cleanEnv,
 				JSHOW_SMOKE_EXPORT: "1",
 				JSHOW_SMOKE_EXPORT_INPUT: source,
+				...(motion ? { JSHOW_SMOKE_EXPORT_PROJECT: project } : {}),
 				JSHOW_SMOKE_EXPORT_OUTPUT: output,
 				JSHOW_SMOKE_EXPORT_USE_NATIVE: "1",
 				JSHOW_SMOKE_EXPORT_QUALITY: "good",
@@ -119,8 +146,8 @@ async function run(mode, index) {
 	checkPulses(output);
 	if (mode === "metal") assert.equal(hash(source), hash(output), "Source AAC changed");
 	const measured = { elapsedMs: report.elapsedMs, wallMs, mbps: Number(video.bit_rate) / 1e6 };
-	samples[mode].push(measured);
-	console.log(mode, index + 1, measured);
+	if (!control) samples[mode].push(measured);
+	console.log(control ? "motion off" : mode, index + 1, measured);
 	return output;
 }
 try {
@@ -158,12 +185,62 @@ try {
 	);
 	assert.equal(probe(source)[0].color_transfer, "iec61966-2-1");
 	checkPulses(source);
+	if (motion) {
+		await writeFile(
+			source + ".cursor.json",
+			JSON.stringify({
+				version: 1,
+				samples: Array.from({ length: 401 }, (_, i) => ({
+					timeMs: i * 20,
+					cx: 0.5 + 0.32 * Math.sin(i / 35),
+					cy: 0.5 + 0.32 * Math.cos(i / 29),
+					cursorType: "arrow",
+					interactionType: "move",
+				})),
+			}),
+		);
+		await writeFile(
+			project,
+			JSON.stringify({
+				version: 2,
+				videoPath: source,
+				editor: {
+					padding: 14,
+					backgroundBlur: 0,
+					borderRadius: 6,
+					wallpaper: "#164e52",
+					showCursor: true,
+					cursorZoomScaling: 0,
+					zoomMotionBlur: 0.35,
+					zoomRegions: [
+						{
+							id: "follow",
+							startMs: 1600,
+							endMs: 5400,
+							depth: 3,
+							mode: "auto",
+							focus: { cx: 0.5, cy: 0.5 },
+						},
+					],
+				},
+			}),
+		);
+	}
 	const scores = [];
 	for (let i = 0; i < runs; ++i) {
 		const modes = i % 2 ? ["metal", "stream"] : ["stream", "metal"];
 		const first = await run(modes[0], i);
 		const second = await run(modes[1], i);
-		scores.push(compare(first, second));
+		scores.push(await compare(first, second));
+	}
+	// A similar overall score on a mostly still clip can hide missing blur.
+	// Require visible motion on these frames and exclude the control from timing.
+	if (motion) {
+		const sharp = JSON.parse(await readFile(project, "utf8"));
+		sharp.editor.zoomMotionBlur = 0;
+		await writeFile(project, JSON.stringify(sharp));
+		const control = await run("metal", runs, true);
+		await compare(path.join(dir, "metal-0.mp4"), control, true);
 	}
 	const time = (mode, key) => median(samples[mode].map((r) => r[key]));
 	console.log(
@@ -171,6 +248,7 @@ try {
 			{
 				runs,
 				chip: os.cpus()[0].model,
+				motion,
 				medianMs: {
 					stream: time("stream", "elapsedMs"),
 					metal: time("metal", "elapsedMs"),

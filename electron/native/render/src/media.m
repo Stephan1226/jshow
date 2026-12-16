@@ -436,7 +436,7 @@ void *js_submit(void *context, void *pixel, const float *params) {
         }
         [encoder setTexture:m->background atIndex:2];
         [encoder setTexture:m->atlas atIndex:3];
-        [encoder setBytes:params length:32 * sizeof(float) atIndex:0];
+        [encoder setBytes:params length:40 * sizeof(float) atIndex:0];
         [encoder setBytes:&matrix601 length:sizeof(matrix601) atIndex:1];
         uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];
         [encoder setBytes:&use709 length:sizeof(use709) atIndex:2];

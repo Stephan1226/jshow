@@ -2,6 +2,8 @@
 using namespace metal;
 
 struct Frame {
+    float4 camera;
+    float4 pan;
     float4 rect;
     float4 crop;
     float4 effects;
@@ -116,6 +118,57 @@ float4 movingPointer(texture2d<float, access::sample> atlas, constant Frame &f, 
     return sum/weights;
 }
 
+// Return premultiplied video and rounded-mask coverage. Background,
+// shadows and the separately animated cursor stay outside camera blur.
+float4 sampleClip(texture2d<float, access::sample> luma, texture2d<float, access::sample> chroma,
+                  constant Frame &f, float2 point, uint matrix601) {
+    float2 halfSize = f.rect.zw*0.5;
+    float2 local = point - f.rect.xy;
+    float coverage = saturate(0.5-distance_to_mask(local-halfSize,halfSize,f.effects.x));
+    if (coverage == 0.0) return float4(0);
+    float2 uv = f.crop.xy + f.crop.zw * saturate(local / f.rect.zw);
+    float2 ySize(luma.get_width(),luma.get_height());
+    float2 uvSize(chroma.get_width(),chroma.get_height());
+    float y = (luma.sample(bilinear,cropped(uv,f.crop,ySize)).r*255.0-16.0)/219.0;
+    float2 cbcr = (chroma.sample(bilinear,cropped(uv,f.crop,uvSize)).rg*255.0-128.0)/224.0;
+    float3 yuv = float3(y,cbcr);
+    if (matrix601) {
+        float3 rgb = y+float3(1.402*cbcr.y,-0.344136*cbcr.x-0.714136*cbcr.y,1.772*cbcr.x);
+        yuv=rgb_to_yuv(saturate(rgb));
+    }
+    return float4(yuv*coverage,coverage);
+}
+
+// Same shutter positions and weights as ZoomBlurFilter and MotionBlurFilter.
+// Zoom and pan are mutually exclusive for a given frame.
+float4 cameraLayer(texture2d<float, access::sample> luma, texture2d<float, access::sample> chroma,
+                   constant Frame &f, float2 p, uint matrix601) {
+    float4 sum=0;
+    float total=0;
+    if (f.camera.z>0.0001) {
+        float2 delta=(f.camera.xy-p)*f.camera.z;
+        for (int k=0;k<32;k++) {
+            float t=(float(k)+0.5)/32.0;
+            float weight=1.0/(1.0+3.0*(t-0.5)*(t-0.5));
+            sum+=sampleClip(luma,chroma,f,p+delta*(1.0-t),matrix601)*weight;
+            total+=weight;
+        }
+    } else if (f.camera.w>0.0) {
+        float2 shifted=p+f.pan.zw;
+        for (int k=0;k<int(f.camera.w);k++) {
+            float u=(float(k)+0.5)*2.5/f.camera.w;
+            float weight=exp(-0.5*u*u);
+            float2 step=f.pan.xy*u;
+            sum+=(sampleClip(luma,chroma,f,shifted+step,matrix601)+
+                  sampleClip(luma,chroma,f,shifted-step,matrix601))*weight;
+            total+=2.0*weight;
+        }
+    } else {
+        return sampleClip(luma,chroma,f,p,matrix601);
+    }
+    return sum/total;
+}
+
 // One invocation writes a complete 2x2 NV12 macro-pixel, including the
 // averaged chroma. No RGB frame or raw-video pipe crosses a process boundary.
 kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
@@ -128,35 +181,23 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                       constant uint &matrix601 [[buffer(1)]],
                       constant uint &use709 [[buffer(2)]],
                       uint2 block [[thread_position_in_grid]]) {
-    float2 ySize(luma.get_width(),luma.get_height());
     float2 uvSize(chroma.get_width(),chroma.get_height());
     float2 halfSize = f.rect.zw * 0.5;
     float2 center = f.rect.xy + halfSize;
     // Do not upsample and then downsample 4:2:0 chroma on a clean video
     // block. That would blur fine colored text even at original resolution.
-    bool clean = !matrix601;
+    bool clean = !matrix601 && f.camera.z<=0.0001 && f.camera.w==0;
     float2 uvSum = 0;
     for (uint i = 0; i < 4; ++i) {
         uint2 gid = block * 2 + uint2(i & 1, i >> 1);
         float2 p = float2(gid) + 0.5;
         float2 d = p - center;
-        float coverage = saturate(0.5 - distance_to_mask(d,halfSize,f.effects.x));
-        float3 yuv = 0;
-        if (coverage > 0.0) {
-            float2 pos = saturate((p-f.rect.xy) / f.rect.zw);
-            float2 uv = f.crop.xy + f.crop.zw * pos;
-            float y = (luma.sample(bilinear,cropped(uv,f.crop,ySize)).r * 255.0 - 16.0) / 219.0;
-            float2 cbcr = (chroma.sample(bilinear,cropped(uv,f.crop,uvSize)).rg * 255.0 - 128.0) / 224.0;
-            yuv = float3(y,cbcr);
-            if (matrix601) {
-                float3 rgb = y + float3(1.402*cbcr.y, -0.344136*cbcr.x-0.714136*cbcr.y, 1.772*cbcr.x);
-                yuv = rgb_to_yuv(saturate(rgb));
-            }
-        }
-        if (coverage < 1.0) {
+        float4 clip=cameraLayer(luma,chroma,f,p,matrix601);
+        float3 yuv=clip.xyz;
+        if (clip.a < 1.0) {
             clean = false;
             float shade = shadow(d,halfSize,f.effects.x,f.effects.y,f.effects.z);
-            yuv = mix(rgb_to_yuv(background.read(gid).rgb * shade),yuv,coverage);
+            yuv += rgb_to_yuv(background.read(gid).rgb * shade)*(1.0-clip.a);
         }
         if (f.pointer.z > 0.0) {
             float4 cursor = movingPointer(atlas,f,p);

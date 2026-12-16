@@ -1180,3 +1180,48 @@ it("keeps hidden telemetry out of legacy trim eligibility and preserves pixel ar
 	expect(decide(false)).toEqual([]);
 	expect(decide(true)).toContain("pointer-nearest-sampling");
 });
+
+it("combines automatic zoom and panning on Metal with the same shutter settings as preview", () => {
+	const camera = (amount: number) => {
+		const exporter = createExporter({
+			zoomMotionBlur: amount,
+			cursorTelemetry: Array.from({ length: 401 }, (_, i) => ({
+				timeMs: i * 20,
+				cx: 0.5 + 0.32 * Math.sin(i / 35),
+				cy: 0.5 + 0.32 * Math.cos(i / 29),
+			})),
+			zoomRegions: [
+				{
+					id: "follow",
+					startMs: 1600,
+					endMs: 5400,
+					depth: 3,
+					mode: "auto",
+					focus: { cx: 0.5, cy: 0.5 },
+				},
+			],
+		});
+		window.electronAPI.rustMetalAvailable = true;
+		const { operations, session } = exporterInternals(exporter);
+		const reasons = (duration: number) =>
+			getNativeStaticLayoutSkipReasons(
+				session,
+				operations,
+				{ audioMode: "none" },
+				videoInfo,
+				duration,
+			);
+		expect(reasons(8)).toEqual([]);
+		expect(reasons(8100)).toContain("camera-plan-too-large");
+		return operations.getNativeStaticLayoutZoomTelemetry(telemetryLayout, 240)!;
+	};
+	const frames = camera(0.35);
+	expect(frames[0].pan).toBeUndefined();
+	expect(frames[0].radial).toBeUndefined();
+	expect(frames.some((frame) => frame.pan?.[4] === 7)).toBe(true);
+	expect(frames.some((frame) => (frame.radial?.[2] ?? 0) > 0.001)).toBe(true);
+	expect(frames.some((frame) => frame.radial && frame.pan)).toBe(false);
+	const sharp = camera(0);
+	expect(sharp.some((frame) => frame.radial || frame.pan)).toBe(false);
+	expect(sharp).toEqual(frames.map(({ radial: _r, pan: _p, ...pose }) => pose));
+});

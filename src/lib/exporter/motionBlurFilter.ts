@@ -171,6 +171,24 @@ export interface MotionBlurOptions {
 	offset?: number;
 }
 
+/** Shared sampling in display pixels, before applying the filter's input size. */
+export function directionalSamples(
+	velocity: { x: number; y: number },
+	kernelSize: number,
+	offset: number,
+): [number, number, number, number, number] {
+	const speed = Math.hypot(velocity.x, velocity.y);
+	if (speed < MIN_SPEED || kernelSize <= 0) return [0, 0, 0, 0, 0];
+	const shift = -offset / speed;
+	return [
+		velocity.x * SPREAD_SCALE,
+		velocity.y * SPREAD_SCALE,
+		velocity.x * shift,
+		velocity.y * shift,
+		Math.min(Math.max(Math.ceil(kernelSize * 0.5), 3), MAX_PAIRS),
+	];
+}
+
 export class MotionBlurFilter extends Filter {
 	private declare uniforms: {
 		uDelta: { x: number; y: number };
@@ -278,28 +296,17 @@ export class MotionBlurFilter extends Filter {
 	}
 
 	private syncUniforms() {
-		const speed = Math.hypot(this._velocity.x, this._velocity.y);
-		if (speed < MIN_SPEED || this._kernelSize <= 0) {
-			this.uniforms.uDelta.x = 0;
-			this.uniforms.uDelta.y = 0;
-			this.uniforms.uShift.x = 0;
-			this.uniforms.uShift.y = 0;
-			this.uniforms.uPairCount = 0;
-			this.padding = 0;
-			this.enabled = false;
-			return;
-		}
-
-		this.uniforms.uDelta.x = this._velocity.x * SPREAD_SCALE;
-		this.uniforms.uDelta.y = this._velocity.y * SPREAD_SCALE;
-		const shiftFactor = -this._offset / speed;
-		this.uniforms.uShift.x = this._velocity.x * shiftFactor;
-		this.uniforms.uShift.y = this._velocity.y * shiftFactor;
-		this.uniforms.uPairCount = Math.min(
-			Math.max(Math.ceil(this._kernelSize * 0.5), 3),
-			MAX_PAIRS,
+		const [dx, dy, sx, sy, pairs] = directionalSamples(
+			this._velocity,
+			this._kernelSize,
+			this._offset,
 		);
-		this.padding = Math.ceil(speed * SPREAD_SCALE * 3) + 4;
-		this.enabled = true;
+		this.uniforms.uDelta.x = dx;
+		this.uniforms.uDelta.y = dy;
+		this.uniforms.uShift.x = sx;
+		this.uniforms.uShift.y = sy;
+		this.uniforms.uPairCount = pairs;
+		this.padding = pairs ? Math.ceil(Math.hypot(dx, dy) * 3) + 4 : 0;
+		this.enabled = pairs > 0;
 	}
 }

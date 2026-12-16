@@ -1,5 +1,14 @@
 import type { CursorTelemetryPoint } from "@/components/video-editor/types";
-import { DEFAULT_WEBCAM_ROUNDNESS, DEFAULT_WEBCAM_SIZE } from "@/components/video-editor/types";
+import {
+	DEFAULT_WEBCAM_ROUNDNESS,
+	DEFAULT_WEBCAM_SIZE,
+	DEFAULT_ZOOM_MOTION_BLUR_TUNING,
+} from "@/components/video-editor/types";
+import {
+	analyzeCameraStep,
+	computeTransformQuad,
+	DIRECTIONAL_BLUR_KERNEL_SIZE,
+} from "@/components/video-editor/videoPlayback/cameraMotionBlur";
 import { computeCameraTransform } from "@/components/video-editor/videoPlayback/cameraTransform";
 import { createCursorFollowCameraState } from "@/components/video-editor/videoPlayback/cursorFollowCamera";
 import { getCursorViewportScale } from "@/components/video-editor/videoPlayback/cursorScale";
@@ -13,6 +22,7 @@ import {
 	getWebcamOverlaySizePx,
 } from "@/components/video-editor/webcamOverlay";
 import type { VideoExporterConfig } from "./modernVideoExporterConfig";
+import { directionalSamples } from "./motionBlurFilter";
 import { buildNativeStaticLayoutCursorTelemetry } from "./nativeStaticLayoutTelemetry";
 import { getWebcamShadowStrength } from "./shadowProfile";
 
@@ -28,6 +38,8 @@ export type NativeStaticLayoutWebcamOverlay = {
 };
 
 export type NativeStaticLayoutZoomSample = {
+	pan?: ReturnType<typeof directionalSamples>;
+	radial?: [number, number, number];
 	timeMs: number;
 	scale: number;
 	x: number;
@@ -127,6 +139,7 @@ export function getNativeStaticLayoutZoomTelemetry(
 	layout: ReturnType<typeof computePaddedLayout>,
 	totalFrames: number,
 	sourceTime?: (timeMs: number) => number,
+	metalBlur = false,
 ): NativeStaticLayoutZoomSample[] | undefined {
 	const zoomRegions = config.zoomRegions ?? [];
 	if (zoomRegions.length === 0 || totalFrames <= 0) {
@@ -185,10 +198,42 @@ export function getNativeStaticLayoutZoomTelemetry(
 			},
 		});
 
-		samples.push({
-			timeMs,
-			...transform,
-		});
+		const sample: NativeStaticLayoutZoomSample = { timeMs, ...transform };
+		if (
+			metalBlur &&
+			frameIndex > 0 &&
+			(config.zoomMotionBlur ?? 0) > 0 &&
+			deltaMs > 0 &&
+			deltaMs <= 100
+		) {
+			const previous = samples[frameIndex - 1];
+			const analysis = analyzeCameraStep({
+				previousQuad: computeTransformQuad(baseMask, previous),
+				currentQuad: computeTransformQuad(baseMask, transform),
+				stageSize,
+				motionBlurAmount: config.zoomMotionBlur ?? 0,
+				motionBlurTuning: {
+					...DEFAULT_ZOOM_MOTION_BLUR_TUNING,
+					...config.zoomMotionBlurTuning,
+				},
+				deltaSeconds: deltaMs / 1000,
+			});
+			if (analysis.mode === "move") {
+				const pan = directionalSamples(
+					analysis.moveBlurVelocity,
+					DIRECTIONAL_BLUR_KERNEL_SIZE,
+					analysis.moveBlurOffset,
+				);
+				if (pan[4] > 0) sample.pan = pan;
+			} else if (analysis.zoomStrength > 0.0001) {
+				sample.radial = [
+					analysis.zoomCenter.x,
+					analysis.zoomCenter.y,
+					Math.min(1, analysis.zoomStrength),
+				];
+			}
+		}
+		samples.push(sample);
 	}
 
 	return samples;
