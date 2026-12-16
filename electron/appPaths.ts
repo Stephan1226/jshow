@@ -48,7 +48,8 @@ export function initializeInstanceSession() {
 	instanceSession = reservation;
 	isPrimarySession = reservation.sessionPath === primarySessionPath;
 	const release = () => reservation.release();
-	app.once("will-quit", release);
+	// will-quit may be deferred or followed by another activation.
+	app.once("quit", release);
 	process.once("exit", release);
 }
 

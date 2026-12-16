@@ -122,6 +122,11 @@ export function setDesktopPresenceRecording(active: boolean) {
 	applyPresence();
 }
 
+export function setDesktopPresenceQuitting(value: boolean) {
+	quitting = value;
+	if (!value && initialized) applyPresence();
+}
+
 export function initializeDesktopPresence(options: {
 	refreshEntryPoints: () => void;
 	stopRecording: () => void;
@@ -136,10 +141,7 @@ export function initializeDesktopPresence(options: {
 	onRecordingOwnerLost = options.onRecordingOwnerLost;
 	stopIcon = options.stopIcon;
 	refreshDockIcon = options.refreshDockIcon;
-	app.once("before-quit", () => {
-		quitting = true;
-		dockVisibility?.dispose();
-	});
+	app.once("quit", () => dockVisibility?.dispose());
 	ipcMain.handle("get-application-preferences", () => preferences());
 	ipcMain.handle("set-application-preferences", (_event, patch: unknown) => {
 		if (!patch || typeof patch !== "object" || Array.isArray(patch)) {

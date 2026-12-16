@@ -72,6 +72,7 @@ Run the general checks and test the extracted app with the following commands.
 ```sh
 npm test -- --maxWorkers=3 --testTimeout=30000
 npm run smoke:recording
+npm run smoke:reopen
 npm run smoke:captions
 npm run smoke:metal-app
 npm run smoke:metal-pointer

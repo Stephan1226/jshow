@@ -24,6 +24,7 @@ import {
 	desktopPresenceNeedsTray,
 	initializeDesktopPresence,
 	refreshDesktopPresenceLocale,
+	setDesktopPresenceQuitting,
 	setDesktopPresenceRecording,
 	stopRecordingFromDesktopIcon,
 } from "./desktopPresence";
@@ -94,6 +95,18 @@ if (process.argv.some((arg) => arg.startsWith("--user-data-dir="))) {
 }
 const IS_SMOKE_EXPORT = process.env.JSHOW_SMOKE_EXPORT === "1";
 let startupWindowsReady = false;
+let quitCleanupState: "idle" | "waiting" | "ready" = "idle";
+// Desktop launchers still target this instance until the real quit event.
+// Coalesce duplicate launch and Dock events. A specific document has
+// priority over a general request to bring the application forward.
+let reopenAfterCleanup = false;
+let pendingMenuAction: ProjectMenuAction | undefined;
+function deferWhileClosing() {
+	if (quitCleanupState !== "waiting") return false;
+	reopenAfterCleanup = true;
+	return true;
+}
+
 // Launch Services may deliver the document before app.whenReady or before React mounts.
 // Keep the path in the main process until the editor asks for it after loading.
 let pendingDocument: string | null = null;
@@ -101,6 +114,7 @@ function showPendingDocument() {
 	if (
 		!startupWindowsReady ||
 		!pendingDocument ||
+		quitCleanupState === "waiting" ||
 		desktopRecordingActive ||
 		exportingRenderers.size
 	)
@@ -114,7 +128,7 @@ app.on("open-file", (event, filePath) => {
 	if (!path.isAbsolute(filePath) || path.extname(filePath).toLowerCase() !== ".jshow") return;
 	event.preventDefault();
 	pendingDocument = filePath;
-	showPendingDocument();
+	if (!deferWhileClosing()) showPendingDocument();
 });
 
 ipcMain.handle("take-project-document", (event) => {
@@ -323,7 +337,7 @@ const appLinks = createAppLinkRelay({
 });
 
 function bringAppForward() {
-	if (isAppQuitting) return;
+	if (deferWhileClosing() || isAppQuitting) return;
 	focusOrCreateMainWindow();
 	// Windows refuses focus() from a background process (the browser owns the
 	// foreground), so the window would only flash in the taskbar. Briefly making
@@ -551,7 +565,7 @@ function createRecordingControls() {
 }
 
 function focusOrCreateMainWindow() {
-	if (!startupWindowsReady) return;
+	if (deferWhileClosing() || !startupWindowsReady) return;
 	const onboarding = getOnboardingWindow();
 	if (onboarding) {
 		focusOnboardingWindow();
@@ -626,6 +640,10 @@ function isOwnedEditorWindow(window: BrowserWindow): boolean {
 
 function sendEditorMenuAction(channel: ProjectMenuAction, capturedTarget?: BrowserWindow) {
 	if (!startupWindowsReady) return;
+	if (deferWhileClosing()) {
+		if (!capturedTarget) pendingMenuAction = channel;
+		return;
+	}
 	if (getOnboardingWindow()) {
 		focusOnboardingWindow();
 		return;
@@ -747,6 +765,7 @@ function isPrimaryTrayClick(event: unknown) {
 }
 
 function activateDesktopEntryPoint() {
+	if (deferWhileClosing()) return;
 	activateFromDesktopIcon({
 		stopRecording: stopRecordingFromDesktopIcon,
 		getPriorityWindow: () => {
@@ -997,7 +1016,10 @@ function createEditorWindowWrapper() {
 		},
 		close: closeAfterSave,
 		cancel: () => {
-			isAppQuitting = false;
+			if (isAppQuitting) {
+				isAppQuitting = false;
+				setDesktopPresenceQuitting(false);
+			}
 		},
 	});
 	editorWindow.once("closed", closeSave.dispose);
@@ -1034,6 +1056,7 @@ function createSourceSelectorWindowWrapper() {
 app.on("before-quit", () => {
 	recordingFocus.stop();
 	isAppQuitting = true;
+	setDesktopPresenceQuitting(true);
 	void clearRecordingTrashUndo().catch((error) =>
 		console.warn("Could not clear recording undo cache", error),
 	);
@@ -1049,7 +1072,6 @@ app.on("quit", () => {
 	void appLinks.close();
 });
 
-let quitCleanupState: "idle" | "waiting" | "ready" = "idle";
 app.on("will-quit", (event) => {
 	setRecordingZoomShortcutActive(false);
 	if (quitCleanupState === "ready") return;
@@ -1072,6 +1094,19 @@ app.on("will-quit", (event) => {
 	const otherCleanup = Promise.race([Promise.allSettled([cleanup, diagnosticWrites]), deadline]);
 	void Promise.allSettled([otherCleanup, captions]).finally(() => {
 		clearTimeout(timeout);
+		if (reopenAfterCleanup) {
+			const menu = pendingMenuAction;
+			reopenAfterCleanup = false;
+			pendingMenuAction = undefined;
+			quitCleanupState = "idle";
+			isAppQuitting = false;
+			captionJob.resume();
+			setDesktopPresenceQuitting(false);
+			if (pendingDocument) showPendingDocument();
+			else if (menu) sendEditorMenuAction(menu);
+			else bringAppForward();
+			return;
+		}
 		quitCleanupState = "ready";
 		app.quit();
 	});

@@ -24,6 +24,13 @@ export class CaptionJob {
 		}
 	}
 
+	// An activation can supersede a pending quit after the final
+	// native callback and file cleanup, never during a running job.
+	resume() {
+		if (this.active) throw new Error("Wait for caption cleanup before reopening");
+		this.closing = false;
+	}
+
 	// Called only at will-quit, after any unsaved-document prompt.
 	shutdown() {
 		this.closing = true;
