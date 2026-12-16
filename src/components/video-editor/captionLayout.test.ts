@@ -481,3 +481,48 @@ it("honors short silences in imported subtitles without changing speech model ga
 	expect(sample(850)?.cue.text).toBe("First");
 	expect(sample(1250)?.cue.text).toBe("Second");
 });
+
+it("preserves overlap priority, nested cue tails and exact gaps through backward seeks", () => {
+	const cues = [
+		{ id: "long", text: "오래 표시", startMs: 100, endMs: 1500, exactTiming: true },
+		{ id: "inside", text: "inside", startMs: 200, endMs: 300, exactTiming: true },
+		{ id: "tail", text: "after", startMs: 1200, endMs: 1900, exactTiming: true },
+		{ id: "next", text: "next", startMs: 2100, endMs: 2500, exactTiming: true },
+	];
+	const sample = prepareCaptionLayout({
+		cues,
+		settings: { ...LEGACY_CAPTION_SETTINGS, animationStyle: "none" },
+		maxWidthPx: 1600,
+		measureText: (text) => text.length * 18,
+	});
+	for (const ms of [2100, 200, 300, 1999, 1500, 1499, 1750, 120, 100, 99, 900, 1900, 2500]) {
+		const expected = cues.find((cue) => cue.startMs <= ms && cue.endMs > ms);
+		expect(sample(ms)?.cue.id, ms + " ms").toBe(expected?.id);
+	}
+});
+
+it("indexes only the active cue's words and preserves the final equal-time word", () => {
+	const cues = Array.from({ length: 1000 }, (_, i) => ({
+		id: "cue-" + i,
+		startMs: i * 1000,
+		endMs: i * 1000 + 950,
+		exactTiming: true,
+		text: "first second third",
+		words: [
+			{ text: "first", startMs: i * 1000 + 20, endMs: i * 1000 + 300 },
+			{ text: "second", startMs: i * 1000 + 300, endMs: i * 1000 + 680, leadingSpace: true },
+			{ text: "third", startMs: i * 1000 + 300, endMs: i * 1000 + 900, leadingSpace: true },
+		],
+	}));
+	const sample = prepareCaptionLayout({
+		cues,
+		settings: LEGACY_CAPTION_SETTINGS,
+		maxWidthPx: 1600,
+		measureText: (text) => text.length * 12,
+	});
+	for (const index of [0, 999, 500, 3, 999]) {
+		expect(sample(index * 1000 + 10)?.activeWordIndex).toBe(-1);
+		expect(sample(index * 1000 + 21)?.activeWordIndex).toBe(index * 3);
+		expect(sample(index * 1000 + 301)?.activeWordIndex).toBe(index * 3 + 2);
+	}
+});

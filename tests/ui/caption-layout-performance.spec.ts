@@ -1,0 +1,129 @@
+import { expect, test } from "@playwright/test";
+
+test("the export renderer prepares Korean text once and reuses it across frames and seeks", async ({
+	page,
+}) => {
+	await page.goto("/tests/ui/caption-preview.html?style=classic");
+	const result = await page.evaluate(async () => {
+		const rendererPath = "/src/lib/exporter/modernFrameCaptions.ts";
+		const presetPath = "/src/components/video-editor/captionPresets.ts";
+		const typesPath = "/src/components/video-editor/types.ts";
+		const { FrameCaptions } = await import(rendererPath);
+		const { applyCaptionPreset } = await import(presetPath);
+		const { DEFAULT_AUTO_CAPTION_SETTINGS } = await import(typesPath);
+		await document.fonts.ready;
+		const settings = {
+			...applyCaptionPreset(DEFAULT_AUTO_CAPTION_SETTINGS, "classic"),
+			enabled: true,
+		};
+		const cues = Array.from({ length: 240 }, (_, i) => ({
+			id: "cue" + i,
+			exactTiming: true,
+			text: "안녕하세요 화면 녹화와 자막 편집 " + i,
+			startMs: i * 1000,
+			endMs: i * 1000 + 900,
+		}));
+		let measurements = 0,
+			active = 0,
+			matched = 0;
+		const timings = [];
+		const measure = CanvasRenderingContext2D.prototype.measureText;
+		CanvasRenderingContext2D.prototype.measureText = function (text) {
+			measurements++;
+			return measure.call(this, text);
+		};
+		try {
+			for (let pass = 0; pass < 3; pass++) {
+				measurements = 0;
+				const start = performance.now();
+				const frame = new FrameCaptions({
+					config: {
+						width: 1920,
+						height: 1080,
+						autoCaptions: cues,
+						autoCaptionSettings: settings,
+					},
+					scene: {},
+				});
+				frame.setupCaptionResources();
+				const initial = measurements;
+				for (let i = 0; i < 300; i++) {
+					const ms = (i * 7297) % 240000;
+					const state = frame.buildCaptionRenderState(ms);
+					const expected = cues[Math.floor(ms / 1000)];
+					if (state) active++;
+					if (ms < expected.endMs ? state?.layout.cue.id === expected.id : state === null)
+						matched++;
+				}
+				timings.push({ ms: performance.now() - start, initial, measurements });
+			}
+		} finally {
+			CanvasRenderingContext2D.prototype.measureText = measure;
+		}
+		return { timings, active, matched };
+	});
+	console.log("Korean caption layout, 240 cues and 300 samples", result.timings);
+	expect(result.matched).toBe(900);
+	expect(result.active).toBeGreaterThan(750);
+	for (const run of result.timings) {
+		expect(run.initial).toBeGreaterThan(0);
+		expect(run.initial).toBeLessThan(550);
+		expect(run.measurements).toBe(run.initial);
+	}
+});
+
+test("twelve thousand captions remain seekable through exact short gaps", async ({ page }) => {
+	await page.goto("/tests/ui/caption-preview.html?style=classic");
+	const result = await page.evaluate(async () => {
+		const layoutPath = "/src/components/video-editor/captionLayout.ts";
+		const presetPath = "/src/components/video-editor/captionPresets.ts";
+		const typesPath = "/src/components/video-editor/types.ts";
+		const { prepareCaptionLayout } = await import(layoutPath);
+		const { applyCaptionPreset } = await import(presetPath);
+		const { DEFAULT_AUTO_CAPTION_SETTINGS } = await import(typesPath);
+		const settings = {
+			...applyCaptionPreset(DEFAULT_AUTO_CAPTION_SETTINGS, "classic"),
+			enabled: true,
+		};
+		const cues = Array.from({ length: 12000 }, (_, i) => ({
+			id: "cue" + i,
+			exactTiming: true,
+			text: "안녕하세요 화면 녹화와 자막 편집 " + i,
+			startMs: i * 1000,
+			endMs: i * 1000 + 900,
+		}));
+		const runs = [];
+		for (let pass = 0; pass < 3; pass++) {
+			const start = performance.now();
+			const sample = prepareCaptionLayout({
+				cues,
+				settings,
+				maxWidthPx: 600,
+				measureText: (word: string) => word.length * 16,
+			});
+			const ready = performance.now();
+			let active = 0,
+				matches = 0;
+			for (let i = 0; i < 1200; i++) {
+				const time = (i * 63617) % 12000000;
+				const visible = sample(time);
+				const expected = cues[Math.floor(time / 1000)];
+				if (visible) active++;
+				if (time < expected.endMs ? visible?.cue.id === expected.id : visible === null)
+					matches++;
+			}
+			runs.push({
+				prepare: ready - start,
+				lookup: performance.now() - ready,
+				active,
+				matches,
+			});
+		}
+		return runs;
+	});
+	console.log("Caption layout, 12,000 cues and 1,200 seeks", result);
+	for (const run of result) {
+		expect(run.matches).toBe(1200);
+		expect(run.active).toBe(1079);
+	}
+});

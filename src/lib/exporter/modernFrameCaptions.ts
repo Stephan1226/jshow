@@ -1,22 +1,5 @@
 import { Sprite, Texture } from "pixi.js";
-import { getCaptionFontFamily } from "@/components/video-editor/captionFonts";
-import { buildActiveCaptionLayout } from "@/components/video-editor/captionLayout";
-import {
-	drawCaptionBoxBorder,
-	getCaptionBackground,
-	getCaptionPreset,
-	getCaptionRasterMargin,
-} from "@/components/video-editor/captionPresets";
-import {
-	CAPTION_LINE_HEIGHT,
-	getCaptionBoxCenter,
-	getCaptionPadding,
-	getCaptionScaledFontSize,
-	getCaptionScaledRadius,
-	getCaptionTextMaxWidth,
-} from "@/components/video-editor/captionStyle";
-import { drawSquircleOnCanvas, SQUIRCLE_RADIUS_SCALE } from "@/lib/geometry/squircle";
-import { drawCaptionLine } from "./captionText";
+import { captionPixelSize, paintCaptionRaster, prepareCaptionRaster } from "./captionRaster";
 import type { FrameRenderContext } from "./modernFrameRenderer";
 import type { CaptionRenderState, MutableVideoTextureSource } from "./modernFrameTypes";
 import { configureHighQuality2DContext } from "./modernFrameUtils";
@@ -70,80 +53,14 @@ export class FrameCaptions {
 		this.captionMeasureCtx = configureHighQuality2DContext(
 			this.captionMeasureCanvas.getContext("2d"),
 		);
+		if (!this.captionMeasureCtx) throw new Error("Failed to create caption measurement canvas");
+		this.sampleCaption = prepareCaptionRaster(this.context.config, this.captionMeasureCtx);
 	}
 
+	sampleCaption: ReturnType<typeof prepareCaptionRaster> | null = null;
+
 	buildCaptionRenderState(timeMs: number): CaptionRenderState | null {
-		const settings = this.context.config.autoCaptionSettings;
-		const cues = this.context.config.autoCaptions;
-		const measureCtx = this.captionMeasureCtx;
-
-		if (!settings?.enabled || !cues?.length || !measureCtx) {
-			return null;
-		}
-
-		const fontFamily = getCaptionFontFamily(settings);
-		const fontSize = getCaptionScaledFontSize(
-			settings.fontSize,
-			this.context.config.width,
-			settings.maxWidth,
-		);
-		const preset = getCaptionPreset(settings.style);
-		measureCtx.font = `${preset.italic ? "italic " : ""}${preset.fontWeight} ${fontSize}px ${fontFamily}`;
-
-		const layout = buildActiveCaptionLayout({
-			cues,
-			timeMs,
-			settings,
-			maxWidthPx: getCaptionTextMaxWidth(
-				this.context.config.width,
-				settings.maxWidth,
-				fontSize,
-				settings.style,
-			),
-			measureText: (text) => measureCtx.measureText(text).width,
-		});
-		if (!layout) {
-			return null;
-		}
-
-		const padding = getCaptionPadding(fontSize, settings.style);
-		const lineHeight = fontSize * CAPTION_LINE_HEIGHT;
-		const textBlockHeight = layout.visibleLines.length * lineHeight;
-		const boxHeight = textBlockHeight + padding.y * 2;
-		const maxMeasuredWidth = layout.visibleLines.reduce(
-			(largest, line) => Math.max(largest, line.width),
-			0,
-		);
-		const boxWidth = Math.min(
-			this.context.config.width * (settings.maxWidth / 100) + padding.x * 2,
-			maxMeasuredWidth + padding.x * 2,
-		);
-		const { centerX, centerY } = getCaptionBoxCenter({
-			width: this.context.config.width,
-			height: this.context.config.height,
-			boxWidth,
-			boxHeight,
-			horizontalPosition: settings.horizontalPosition,
-			bottomOffset: settings.bottomOffset,
-		});
-
-		return {
-			rasterMargin: getCaptionRasterMargin(
-				settings.style,
-				fontSize,
-				maxMeasuredWidth,
-				boxWidth,
-			),
-			key: `${layout.blockKey}:${layout.visiblePageIndex}:${layout.activeWordIndex}:${layout.visibleLines.flatMap((line) => line.words.map((word) => word.revealProgress?.toFixed(4) ?? "")).join(",")}`,
-			layout,
-			fontFamily,
-			fontSize,
-			lineHeight,
-			boxWidth,
-			boxHeight,
-			centerX,
-			centerY,
-		};
+		return this.sampleCaption?.(timeMs) ?? null;
 	}
 
 	ensureCaptionCanvas(width: number, height: number): void {
@@ -188,57 +105,11 @@ export class FrameCaptions {
 		if (!settings) {
 			return;
 		}
-		const margin = state.rasterMargin;
-		this.ensureCaptionCanvas(state.boxWidth + margin.x * 2, state.boxHeight + margin.y * 2);
-
-		if (!this.captionCtx || !this.captionCanvas || !this.captionSprite) {
-			return;
-		}
-
-		const ctx = this.captionCtx;
-		const preset = getCaptionPreset(settings.style);
-
-		ctx.clearRect(0, 0, this.captionCanvas.width, this.captionCanvas.height);
-		ctx.save();
-		ctx.translate(margin.x, margin.y);
-		ctx.font = `${preset.italic ? "italic " : ""}${preset.fontWeight} ${state.fontSize}px ${state.fontFamily}`;
-		ctx.fillStyle = getCaptionBackground(settings);
-		const radius =
-			getCaptionScaledRadius(settings.boxRadius, state.fontSize) * SQUIRCLE_RADIUS_SCALE;
-		drawSquircleOnCanvas(ctx, {
-			x: 0,
-			y: 0,
-			width: state.boxWidth,
-			height: state.boxHeight,
-			radius,
-		});
-		ctx.fill();
-		drawCaptionBoxBorder(
-			ctx,
-			settings.style,
-			0,
-			0,
-			state.boxWidth,
-			state.boxHeight,
-			radius,
-			state.fontSize,
-		);
-
-		const padding = getCaptionPadding(state.fontSize, settings.style);
-		state.layout.visibleLines.forEach((line, index) => {
-			drawCaptionLine(
-				ctx,
-				line,
-				settings,
-				state.fontSize,
-				state.fontFamily,
-				state.boxWidth / 2,
-				padding.y + state.lineHeight * index,
-				state.layout.hasWordTimings,
-			);
-		});
-		ctx.restore();
-
+		const { width, height } = captionPixelSize(state);
+		this.ensureCaptionCanvas(width, height);
+		if (!this.captionCtx || !this.captionCanvas || !this.captionSprite) return;
+		this.captionCtx.clearRect(0, 0, width, height);
+		paintCaptionRaster(this.captionCtx, settings, state);
 		this.captionTextureSource?.update();
 		this.captionRenderKey = state.key;
 	}
@@ -257,10 +128,7 @@ export class FrameCaptions {
 			return;
 		}
 
-		const margin = state.rasterMargin;
-		const targetWidth = Math.max(1, Math.ceil(state.boxWidth + margin.x * 2));
-		const targetHeight = Math.max(1, Math.ceil(state.boxHeight + margin.y * 2));
-
+		const { width: targetWidth, height: targetHeight } = captionPixelSize(state);
 		const needsReraster =
 			!this.captionSprite ||
 			!this.captionCanvas ||
