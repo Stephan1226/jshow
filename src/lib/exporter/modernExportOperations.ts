@@ -1,6 +1,6 @@
 import { computePaddedLayout } from "@/components/video-editor/videoPlayback/layoutUtils";
 import { getLocalFilePath } from "./localMediaSource";
-import { metalClipTimeline, metalEnabled } from "./metalTimeline";
+import { metalClipTimeline, metalEnabled, sourceClock } from "./metalTimeline";
 import * as modernExportDiagnostics from "./modernExportDiagnostics";
 import type { ModernExportHooks } from "./modernExportHooks";
 import { ModernExportSession } from "./modernExportSession";
@@ -168,7 +168,11 @@ export function createModernExportOperations(session: ModernExportSession): Mode
 			layout: ReturnType<typeof computePaddedLayout>,
 			totalFrames: number,
 		) {
-			return getNativeStaticLayoutZoomTelemetry(session.config, layout, totalFrames);
+			const map =
+				metalEnabled() && session.config.clipRegions
+					? sourceClock(metalClipTimeline(session.config.clipRegions))
+					: undefined;
+			return getNativeStaticLayoutZoomTelemetry(session.config, layout, totalFrames, map);
 		},
 		tryExportNativeStaticLayout(
 			videoInfo: DecodedVideoInfo,

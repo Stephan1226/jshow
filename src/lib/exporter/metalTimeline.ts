@@ -39,3 +39,21 @@ export function metalClipTimeline(clips: ClipRegion[]): NativeStaticLayoutTimeli
 	}
 	return segments;
 }
+
+/** Zoom regions are on the edited clock. Mouse samples stay on the source
+ * clock even when the editor has hidden the cursor overlay. */
+export function sourceClock(segments: NativeStaticLayoutTimelineSegment[]) {
+	return (outputMs: number) => {
+		let lo = 0,
+			hi = segments.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if (segments[mid].outputEndMs <= outputMs) lo = mid + 1;
+			else hi = mid;
+		}
+		const segment = segments[lo];
+		return segment
+			? segment.sourceStartMs + Math.max(0, outputMs - segment.outputStartMs) * segment.speed
+			: outputMs;
+	};
+}

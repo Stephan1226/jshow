@@ -202,15 +202,17 @@ export function getNativeStaticLayoutSkipReasons(
 	}
 
 	const hasZoomRegions = (session.config.zoomRegions ?? []).length > 0;
-	if (metal && session.config.showCursor && session.config.cursorTelemetry?.length) {
-		if ((session.config.cursorMotionBlur ?? 0) > 0 || (session.config.cursorSmoothing ?? 0) > 0)
-			reasons.push("unsupported-pointer-motion");
-		if (
-			requiresClipTimelineRendering(session.config.clipRegions) ||
-			speedRegions.length ||
-			session.config.trimRegions?.length
-		)
-			reasons.push("source-time-cursor");
+	if (metal && session.config.showCursor !== false && session.config.cursorTelemetry?.length) {
+		// Pointer motion, shadows and sway must all match the shared preview.
+		reasons.push("unsupported-pointer-motion");
+	}
+	if (
+		metal &&
+		hasZoomRegions &&
+		!session.config.clipRegions &&
+		(speedRegions.length || session.config.trimRegions?.length)
+	) {
+		reasons.push("unsupported-source-clock-zoom");
 	}
 	if (
 		hasZoomRegions &&

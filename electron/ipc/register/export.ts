@@ -589,6 +589,7 @@ export function registerExportHandlers() {
 								options,
 								sanitizeNativeStaticLayoutExportOptions,
 								publishProgress,
+								event.sender,
 							)
 						: await exportNativeStaticLayoutVideo(
 								await getFfmpegBinaryPath(),

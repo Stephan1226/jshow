@@ -3,10 +3,11 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { app } from "electron";
+import { app, type WebContents } from "electron";
 import { renderFrameCount } from "../../../../src/shared/renderFrameCount";
 import { getFfprobeBinaryPath } from "../../ffmpeg/binary";
 import { getPrebundledNativeHelperPath } from "../../paths/binaries";
+import { isOwnedExportPath, releaseOwnedExportPath } from "../exportStream";
 import { muxNativeVideoExportAudio } from "./audio";
 import { execFileAsync, getNowMs } from "./constants";
 import { nativeStaticLayoutExportSessions } from "./sessions";
@@ -143,9 +144,10 @@ async function runRenderer(
 
 // The encoder reports a count only after AVAssetWriter finishes. Cross-check
 // the final MP4 sample table after audio muxing, without decoding it again.
-export async function verifyMetalOutput(file: string, options: Options) {
+export async function verifyMetalOutput(file: string, options: Options, session?: Session) {
 	const probe = await getFfprobeBinaryPath();
-	const { stdout } = await execFileAsync(
+	if (session) requireActive(session);
+	const validation = execFileAsync(
 		probe,
 		[
 			"-v",
@@ -158,6 +160,10 @@ export async function verifyMetalOutput(file: string, options: Options) {
 		],
 		{ timeout: 15000, maxBuffer: 1024 * 1024 },
 	);
+	if (session) session.currentProcess = validation.child;
+	const { stdout } = await validation.finally(() => {
+		if (session) session.currentProcess = null;
+	});
 	const { streams } = JSON.parse(stdout) as { streams: Array<Record<string, unknown>> };
 	const video = streams.find((s) => s.codec_type === "video");
 	const frames = renderFrameCount(options.durationSec, options.frameRate);
@@ -180,6 +186,7 @@ export async function exportRustMetal(
 	request: Options,
 	sanitize: (input: Options) => Promise<Options>,
 	onProgress: (value: Progress) => void,
+	owner?: WebContents,
 ) {
 	const id = request.sessionId;
 	if (
@@ -190,8 +197,13 @@ export async function exportRustMetal(
 	) {
 		throw new Error("Invalid or duplicate native export session");
 	}
-	const output = path.join(app.getPath("temp"), "jshow-metal-" + randomUUID() + ".mp4");
-	const atlas = output + ".png";
+	const root = app.getPath("temp");
+	const resultPath = path.join(root, "jshow-metal-" + randomUUID() + ".mp4");
+	let scratch: string | undefined;
+	let promoted = false;
+	const cleanup = async () => {
+		if (scratch) await fs.rm(scratch, { recursive: true, force: true, maxRetries: 3 });
+	};
 	let finish!: () => void;
 	const cleanupComplete = new Promise<void>((resolve) => {
 		finish = resolve;
@@ -199,9 +211,31 @@ export async function exportRustMetal(
 	const session: Session = { terminating: false, currentProcess: null, cleanupComplete };
 	// Register before the first await so cancellation during validation is honored.
 	nativeStaticLayoutExportSessions.set(id, session);
-	let muxed: string | undefined;
+
+	let lostOwner = false;
+	const gone = () => {
+		lostOwner = true;
+		session.terminating = true;
+		session.currentProcess?.kill("SIGKILL");
+	};
+	const navigation = (
+		event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
+	) => {
+		if (event.isMainFrame && !event.isSameDocument) gone();
+	};
+	owner?.on("destroyed", gone);
+	owner?.on("render-process-gone", gone);
+	owner?.on("did-start-navigation", navigation);
 	try {
+		if (owner?.isDestroyed()) gone();
+		requireActive(session);
 		const options = await sanitize(request);
+		requireActive(session);
+		// AVAssetWriter creates sibling .sb-* files while writing. They can
+		// survive SIGKILL; contain the entire job in a private directory.
+		scratch = await fs.mkdtemp(path.join(root, "jshow-metal-"));
+		const output = path.join(scratch, "video.mp4");
+		const atlas = path.join(scratch, "cursor.png");
 		requireActive(session);
 		const pointer = Boolean(options.cursorTelemetry?.length);
 		if (pointer) {
@@ -245,9 +279,9 @@ export async function exportRustMetal(
 			},
 			session,
 		);
-		muxed = audio.outputPath;
+		const muxed = audio.outputPath;
 		requireActive(session);
-		await verifyMetalOutput(muxed, options);
+		await verifyMetalOutput(muxed, options, session);
 		requireActive(session);
 		const metrics: NativeStaticLayoutExportMetrics = {
 			...audio.metrics,
@@ -267,16 +301,33 @@ export async function exportRustMetal(
 				},
 			],
 		};
-		if (pointer) await removeTemporaryExportFile(atlas);
-		if (output !== muxed) await removeTemporaryExportFile(output);
+		// A hard link publishes only a checked file and cannot overwrite an
+		// existing destination. Both names live on the same temp volume.
+		await fs.link(muxed, resultPath);
+		promoted = true;
+		await cleanup();
 		requireActive(session);
-		return { outputPath: muxed, metrics };
+		return { outputPath: resultPath, metrics };
 	} catch (error) {
-		await removeTemporaryExportFile(atlas);
-		await removeTemporaryExportFile(output);
-		if (muxed && muxed !== output) await removeTemporaryExportFile(muxed);
+		if (promoted) await removeTemporaryExportFile(resultPath);
+		await cleanup();
 		throw error;
 	} finally {
+		owner?.removeListener("destroyed", gone);
+		owner?.removeListener("render-process-gone", gone);
+		owner?.removeListener("did-start-navigation", navigation);
+		if (lostOwner) {
+			// A renderer that has gone away cannot run its own finally handler.
+			for (const temp of [
+				request.audioOptions?.editedAudioPath,
+				request.backgroundImagePath,
+			]) {
+				if (typeof temp === "string" && isOwnedExportPath(temp)) {
+					releaseOwnedExportPath(temp);
+					await removeTemporaryExportFile(temp);
+				}
+			}
+		}
 		nativeStaticLayoutExportSessions.delete(id);
 		finish();
 	}

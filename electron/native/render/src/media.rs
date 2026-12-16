@@ -20,6 +20,7 @@ unsafe extern "C" {
         atlas_size: *mut u32,
         end_ms: *mut f64,
     ) -> Handle;
+    fn js_seek(context: Handle, start_ms: f64) -> i32;
     fn js_read(
         context: Handle,
         image: *mut Handle,
@@ -100,6 +101,13 @@ impl Media {
 
     fn handle(&self) -> Handle {
         self.raw.0.as_ptr()
+    }
+
+    pub fn seek(&mut self, start_ms: f64) -> Result<(), &'static str> {
+        if unsafe { js_seek(self.handle(), start_ms) } == 0 {
+            return Err("Cannot seek across removed media");
+        }
+        Ok(())
     }
 
     pub fn read(&mut self) -> Result<Option<Sample>, &'static str> {

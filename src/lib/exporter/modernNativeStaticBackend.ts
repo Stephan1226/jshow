@@ -222,6 +222,10 @@ export async function exportNativeStaticLayout(
 	const previousDiagnosticEncoder = session.metrics.diagnosticEncoder;
 	const previousDiagnosticMuxer = session.metrics.diagnosticMuxer;
 	const restoreEncoderState = () => {
+		if (metal) {
+			session.progress.reset();
+			session.metrics.processedFrameCount = 0;
+		}
 		session.metrics.renderBackend = previousRenderBackend;
 		session.metrics.encodeBackend = previousEncodeBackend;
 		session.metrics.encoderName = previousEncoderName;

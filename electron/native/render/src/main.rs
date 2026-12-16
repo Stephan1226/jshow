@@ -53,7 +53,21 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_report = Instant::now();
     for index in 0..count {
         let time = scene.source_ms(index);
-        while next.as_ref().is_some_and(|s| s.pts <= time + 1e-8) {
+        // Skip long removed intervals instead of decoding each discarded
+        // frame. Keep preroll for variable-rate presentation timestamps.
+        if next.as_ref().is_some_and(|s| time - s.pts > 1500.0) {
+            media.seek(time - 250.0)?;
+            let sample = media.read()?.ok_or("No sample after seek")?;
+            if (sample.pts * 1000.0).round() > (time * 1000.0).round() || sample.size != size {
+                return Err("Source could not seek precisely".into());
+            }
+            current = sample;
+            next = media.read()?;
+        }
+        while next
+            .as_ref()
+            .is_some_and(|s| (s.pts * 1000.0).round() <= (time * 1000.0).round())
+        {
             let sample = next.take().unwrap();
             if sample.pts < current.pts || sample.size != size {
                 return Err("Source resolution or timestamp order changed".into());

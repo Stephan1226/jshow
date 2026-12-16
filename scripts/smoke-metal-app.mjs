@@ -63,6 +63,60 @@ try {
 		"h264_metadata=colour_primaries=12:transfer_characteristics=1:matrix_coefficients=1",
 		p3,
 	);
+	const zoomSource = path.join(path.dirname(recording), "focus.mp4");
+	mk(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=red:s=640x360:r=30:d=8,drawbox=x=320:y=0:w=320:h=360:color=blue:t=fill",
+		"-c:v",
+		"libx264",
+		"-preset",
+		"ultrafast",
+		"-crf",
+		"16",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+		zoomSource,
+	);
+	const samples = Array.from({ length: 81 }, (_, i) => ({
+		timeMs: i * 100,
+		cx: i < 38 ? 0.02 : 0.98,
+		cy: 0.5,
+		cursorType: "arrow",
+	}));
+	await writeFile(zoomSource + ".cursor.json", JSON.stringify({ version: 1, samples }));
+	const zoomProject = path.join(profile, "Focus.jshow");
+	await writeFile(
+		zoomProject,
+		JSON.stringify({
+			version: 2,
+			videoPath: zoomSource,
+			editor: {
+				wallpaper: "#101010",
+				showCursor: false,
+				zoomMotionBlur: 0,
+				clipRegions: [
+					{ id: "tail", sourceStartMs: 4200, startMs: 0, endMs: 2800, speed: 1 },
+				],
+				zoomRegions: [
+					{
+						id: "follow",
+						startMs: 100,
+						endMs: 2500,
+						depth: 5,
+						mode: "auto",
+						focus: { cx: 0.5, cy: 0.5 },
+					},
+				],
+			},
+		}),
+	);
+	const full = path.join(profile, "Full.jshow");
+	await writeFile(
+		full,
+		JSON.stringify({ version: 2, videoPath: recording, editor: { wallpaper: "#101010" } }),
+	);
 	const edited = path.join(profile, "Cut.jshow");
 	const fallback = path.join(profile, "Wide.jshow");
 	const clipRegions = [
@@ -193,6 +247,36 @@ try {
 	console.log(
 		"PASS · Edited project, cuts, 2× speed, audio alignment, background and 60 decoded frames",
 	);
+	await open(zoomProject);
+	await expect(segments.first()).toHaveAttribute("data-end-ms", "2800");
+	await expect(page.locator('[data-variant="zoom"]').first()).toBeVisible();
+	const focus = await start("zoomed");
+	await finish();
+	assert(
+		(await progress()).some(([b]) => b === "rust-metal"),
+		"Missing Metal zoom",
+	);
+	const center = mk(
+		"-ss",
+		"1.2",
+		"-i",
+		focus,
+		"-frames:v",
+		"1",
+		"-vf",
+		"scale=64:36",
+		"-pix_fmt",
+		"rgb24",
+		"-f",
+		"rawvideo",
+		"-",
+	);
+	const at = (18 * 64 + 32) * 3;
+	assert(
+		center[at + 2] > 190 && center[at] < 60,
+		"Expected camera over retained blue side, got " + Array.from(center.subarray(at, at + 3)),
+	);
+	console.log("PASS · Hidden cursor after a seek follows retained source in auto zoom");
 	await open(fallback);
 	await expect(segments).toHaveCount(1);
 	const wide = await start("fallback");
@@ -218,6 +302,20 @@ try {
 	assert(frame[3 * 72] > 160, "Fallback export has no red source frame");
 	assert.deepEqual(errors, []);
 	console.log("PASS · P3 source reaches completion through fallback");
+	await open(full);
+	const closed = await start("closed");
+	await expect.poll(progress).toContainEqual(["rust-metal", 1, 720]);
+	assert((await pending()).length > 0);
+	await app.evaluate(({ BrowserWindow }) =>
+		BrowserWindow.getAllWindows()
+			.find((w) => w.webContents.getURL().includes("windowType=editor"))
+			.destroy(),
+	);
+	await expect.poll(pending, { timeout: 3500 }).toEqual([]);
+	assert(!(await readdir(profile)).includes(path.basename(closed)));
+	console.log(
+		"PASS · Destroying the active editor stops the helper and removes the whole scratch directory",
+	);
 } catch (error) {
 	console.error(
 		await page

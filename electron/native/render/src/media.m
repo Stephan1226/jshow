@@ -9,6 +9,8 @@
 
 @interface Media : NSObject {
   @public
+    AVURLAsset *asset;
+    AVAssetTrack *video;
     AVAssetReader *reader;
     AVAssetReaderTrackOutput *track;
     AVAssetWriter *writer;
@@ -207,8 +209,33 @@ static NSDictionary *pixelFormat(void) {
     };
 }
 
-static BOOL prepareReader(Media *m, const char *source, double *endMs) {
+static BOOL startReader(Media *m, double startMs) {
     NSError *error = nil;
+    if (m->reader.status == AVAssetReaderStatusReading)
+        [m->reader cancelReading];
+    m->reader = [AVAssetReader assetReaderWithAsset:m->asset error:&error];
+    if (!m->reader) {
+        report(@"AVAssetReader", error);
+        return NO;
+    }
+    m->track = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:m->video
+                                                          outputSettings:pixelFormat()];
+    m->track.alwaysCopiesSampleData = NO;
+    if (![m->reader canAddOutput:m->track])
+        return NO;
+    [m->reader addOutput:m->track];
+    if (startMs > 0) {
+        CMTime start = CMTimeMakeWithSeconds(startMs / 1000.0, 1000000);
+        m->reader.timeRange = CMTimeRangeFromTimeToTime(start, CMTimeRangeGetEnd(m->video.timeRange));
+    }
+    if (![m->reader startReading]) {
+        report(@"Start decoding", m->reader.error);
+        return NO;
+    }
+    return YES;
+}
+
+static BOOL prepareReader(Media *m, const char *source, double *endMs) {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:@(source)]
                                             options:@{
                                                 AVURLAssetPreferPreciseDurationAndTimingKey : @YES
@@ -253,21 +280,15 @@ static BOOL prepareReader(Media *m, const char *source, double *endMs) {
     *endMs = CMTimeGetSeconds(CMTimeRangeGetEnd(video.timeRange)) * 1000.0;
     if (!isfinite(*endMs) || *endMs <= 0)
         return NO;
-    m->reader = [AVAssetReader assetReaderWithAsset:asset error:&error];
-    if (!m->reader) {
-        report(@"AVAssetReader", error);
-        return NO;
+    m->asset = asset;
+    m->video = video;
+    return startReader(m, 0);
+}
+
+int js_seek(void *context, double startMs) {
+    @autoreleasepool {
+        return startReader((__bridge Media *)context, startMs) ? 1 : 0;
     }
-    m->track = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:video outputSettings:pixelFormat()];
-    m->track.alwaysCopiesSampleData = NO;
-    if (![m->reader canAddOutput:m->track])
-        return NO;
-    [m->reader addOutput:m->track];
-    if (![m->reader startReading]) {
-        report(@"Start decoding", m->reader.error);
-        return NO;
-    }
-    return YES;
 }
 
 static BOOL prepareWriter(Media *m, const char *destination, uint32_t bitrate) {
@@ -279,6 +300,7 @@ static BOOL prepareWriter(Media *m, const char *destination, uint32_t bitrate) {
         report(@"Create MP4", error);
         return NO;
     }
+    m->writer.shouldOptimizeForNetworkUse = YES;
     NSDictionary *settings = @{
         AVVideoCodecKey : AVVideoCodecTypeH264,
         AVVideoWidthKey : @(m->width),

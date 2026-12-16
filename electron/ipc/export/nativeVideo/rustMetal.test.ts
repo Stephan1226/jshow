@@ -1,7 +1,13 @@
+import { EventEmitter } from "node:events";
+import type { WebContents } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NativeStaticLayoutExportOptions as Options } from "./types";
 
 const { exec, remove } = vi.hoisted(() => ({ exec: vi.fn(), remove: vi.fn() }));
+vi.mock("../exportStream", () => ({
+	isOwnedExportPath: (s: string) => s === "/scratch/owned.png",
+	releaseOwnedExportPath: vi.fn(),
+}));
 vi.mock("electron", () => ({ app: { getPath: () => "/scratch" } }));
 vi.mock("../../paths/binaries", () => ({ getPrebundledNativeHelperPath: () => "/unused" }));
 vi.mock("../../ffmpeg/binary", () => ({ getFfprobeBinaryPath: async () => "/ffprobe" }));
@@ -97,4 +103,34 @@ describe("Rust helper lifecycle", () => {
 		await expect(verifyMetalOutput("/muxed.mp4", options)).resolves.toBeUndefined();
 		expect(exec.mock.calls[0][1]).not.toContain("-count_frames");
 	});
+});
+
+it.each([
+	"render-process-gone",
+	"destroyed",
+	"did-start-navigation",
+])("aborts work and detaches listeners when the editor emits %s", async (event) => {
+	const owner = Object.assign(new EventEmitter(), { isDestroyed: () => false });
+	const kill = vi.fn();
+	const prepare = vi.fn(async () => {
+		const session = nativeStaticLayoutExportSessions.get("test")!;
+		session.currentProcess = { kill } as never;
+		owner.emit("did-start-navigation", { isMainFrame: false, isSameDocument: false });
+		owner.emit("did-start-navigation", { isMainFrame: true, isSameDocument: true });
+		expect(kill).not.toHaveBeenCalled();
+		owner.emit(event, { isMainFrame: true, isSameDocument: false });
+		return options;
+	});
+	await expect(
+		exportRustMetal(
+			{ ...options, backgroundImagePath: "/scratch/owned.png" },
+			prepare,
+			vi.fn(),
+			owner as unknown as WebContents,
+		),
+	).rejects.toThrow(/cancelled/);
+	expect(kill).toHaveBeenCalledWith("SIGKILL");
+	expect(owner.eventNames()).toEqual([]);
+	expect(remove).toHaveBeenCalledWith("/scratch/owned.png");
+	expect(nativeStaticLayoutExportSessions.size).toBe(0);
 });
