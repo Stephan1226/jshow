@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { verifyFfmpegDistribution } from "./ffmpeg-distribution.mjs";
 import { assertFfmpegSourceClearance } from "./ffmpeg-source-clearance.mjs";
+import { verifyMacNativeNotices } from "./mac-native-notices.mjs";
 
 export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 	const directory = path.join(resourcesDir, "licenses");
@@ -66,5 +68,7 @@ export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 			metadataPath: metadata,
 			sourcesPath: sources,
 		});
+	if (platform === "darwin" && arch === "arm64")
+		verifyMacNativeNotices(fileURLToPath(new URL("../", import.meta.url)), resourcesDir);
 	return manifest;
 }
