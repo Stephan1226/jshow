@@ -401,7 +401,13 @@
 		},
 		"captionSidecar": {
 			"title": "Export captions file",
-			"hint": "Save .srt and .vtt files next to your exported video."
+			"hint": "Save .srt and .vtt files next to your exported video.",
+			"burn": "Burn captions into video",
+			"warning": "Captions will become part of the image. Other apps won’t be able to edit or turn them off.",
+			"clean": "The MP4 will have no embedded captions. Edit the separate SRT or VTT file in another app.",
+			"only": "Save captions only",
+			"saved": "Saved {{name}}",
+			"failure": "Couldn’t save the captions. Try again."
 		},
 		"size": "Size",
 		"optimizeTargetHint": "Targets 90% smaller by reducing colors and resolution. Actual size may vary.",

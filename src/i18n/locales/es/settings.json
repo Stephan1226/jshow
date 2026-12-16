@@ -383,7 +383,13 @@
 		},
 		"captionSidecar": {
 			"title": "Exportar archivo de subtítulos",
-			"hint": "Guarda los archivos .srt y .vtt junto al vídeo exportado."
+			"hint": "Guarda los archivos .srt y .vtt junto al vídeo exportado.",
+			"burn": "Incrustar subtítulos en el vídeo",
+			"warning": "Los subtítulos formarán parte de la imagen. No podrás editarlos ni ocultarlos en otras aplicaciones.",
+			"clean": "El MP4 no tendrá subtítulos incrustados. Puedes editar los archivos SRT y VTT por separado.",
+			"only": "Solo subtítulos",
+			"saved": "Se guardó {{name}}",
+			"failure": "No se han podido guardar los subtítulos. Inténtalo de nuevo."
 		},
 		"size": "Tamaño",
 		"optimizeTargetHint": "Busca reducir el tamaño un 90% disminuyendo los colores y la resolución. El tamaño real puede variar.",

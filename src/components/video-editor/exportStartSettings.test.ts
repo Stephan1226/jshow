@@ -101,3 +101,20 @@ it("carries GIF size optimization only for opted-in GIF exports", () => {
 		resolveExportStartSettings({ ...baseOptions, gifOptimizeSize: true }).gifConfig,
 	).toBeUndefined();
 });
+
+it("honors a clean MP4 only when an editable output is available", () => {
+	const clean = resolveExportStartSettings({ ...baseOptions, burnCaptions: false });
+	expect(clean.burnCaptions).toBe(false);
+	expect(clean.includeCaptionSidecar).toBe(true);
+	expect(
+		resolveExportStartSettings({
+			...baseOptions,
+			burnCaptions: false,
+			includeCaptionSidecar: false,
+		}).burnCaptions,
+	).not.toBe(false);
+	expect(
+		resolveExportStartSettings({ ...baseOptions, burnCaptions: false, exportFormat: "gif" })
+			.burnCaptions,
+	).not.toBe(false);
+});

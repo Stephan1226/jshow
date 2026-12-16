@@ -7,6 +7,7 @@ import { getSystemErrorMap } from "node:util";
 import type { SaveDialogOptions } from "electron";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { nativeT } from "../../nativeI18n";
+import { isTrustedRenderer } from "../../trustedRenderer";
 import {
 	getAvailableExportPath,
 	getSelectedExportPath,
@@ -58,6 +59,10 @@ import {
 	type CaptionSidecarPayload,
 	getCaptionSidecarExtensions,
 	parseCaptionSidecarPayload,
+	saveVideoWithRequiredCaptions,
+	serializeSrt,
+	serializeVtt,
+	subtitleFileName,
 	withCaptionSidecarMessage,
 	writeCaptionSidecarsBestEffort,
 } from "./exportCaptionSidecars";
@@ -298,6 +303,35 @@ function getExportSaveDialogDefaultPath(fileName: string, sidecarExtensions: rea
 }
 
 export function registerExportHandlers() {
+	ipcMain.handle("save-caption-file", async (event, title: unknown, data: unknown) => {
+		if (!isTrustedRenderer(event)) return { success: false };
+		try {
+			const payload = parseCaptionSidecarPayload(data);
+			if (!payload || payload.format === "both") return { success: false };
+			const format = payload.format;
+			const fileName = subtitleFileName(title, format);
+			const options: SaveDialogOptions = {
+				defaultPath: await getExportSaveDialogDefaultPath(fileName, []),
+				filters: [{ name: format.toUpperCase(), extensions: [format] }],
+				properties: ["createDirectory", "showOverwriteConfirmation"],
+			};
+			const parent = BrowserWindow.fromWebContents(event.sender);
+			const result = parent
+				? await dialog.showSaveDialog(parent, options)
+				: await dialog.showSaveDialog(options);
+			if (result.canceled || !result.filePath) return { success: false, canceled: true };
+			const selected = result.filePath.toLowerCase().endsWith("." + format)
+				? result.filePath
+				: result.filePath + "." + format;
+			const text = format === "srt" ? serializeSrt(payload.cues) : serializeVtt(payload.cues);
+			const written = await saveExportToAvailablePath(selected, (destination) =>
+				fs.writeFile(destination, text, "utf8"),
+			);
+			return { success: true, path: written };
+		} catch {
+			return { success: false };
+		}
+	});
 	ipcMain.handle(
 		"suggest-export-file-name",
 		async (_event, fileName: unknown, sidecarFormat: unknown) => {
@@ -985,13 +1019,16 @@ export function registerExportHandlers() {
 						saveDialogOptions.defaultPath!,
 						fileName,
 					),
-					(destination) => fs.writeFile(destination, Buffer.from(videoData)),
+					(destination) =>
+						saveVideoWithRequiredCaptions(destination, sidecarPayload, (file) =>
+							fs.writeFile(file, Buffer.from(videoData)),
+						),
 					getCaptionSidecarExtensions(sidecarPayload),
 				);
 				if (sidecarPayload) operation.step("write-caption-sidecars");
 				const captionSidecarResult = await writeCaptionSidecarsBestEffort(
 					destinationPath,
-					sidecarPayload,
+					sidecarPayload?.required ? null : sidecarPayload,
 				);
 				approveUserPath(destinationPath);
 				operation.finish("succeeded");
@@ -1039,10 +1076,12 @@ export function registerExportHandlers() {
 
 				const resolvedPath = path.resolve(outputPath);
 				await ensureExportDirectory(resolvedPath);
-				await fs.writeFile(resolvedPath, Buffer.from(videoData));
+				await saveVideoWithRequiredCaptions(resolvedPath, sidecarPayload, (file) =>
+					fs.writeFile(file, Buffer.from(videoData)),
+				);
 				const captionSidecarResult = await writeCaptionSidecarsBestEffort(
 					resolvedPath,
-					sidecarPayload,
+					sidecarPayload?.required ? null : sidecarPayload,
 				);
 				approveUserPath(resolvedPath);
 
@@ -1118,12 +1157,15 @@ export function registerExportHandlers() {
 					const resolvedPath = path.resolve(payload.outputPath);
 					destinationKind = exportDestinationKind(resolvedPath);
 					operation.step("write-output-file");
-					await moveExportedTempFile(tempPath, resolvedPath);
+					await ensureExportDirectory(resolvedPath);
+					await saveVideoWithRequiredCaptions(resolvedPath, sidecarPayload, (file) =>
+						moveExportedTempFile(tempPath, file),
+					);
 					releaseOwnedExportPath(tempPath);
 					if (sidecarPayload) operation.step("write-caption-sidecars");
 					const captionSidecarResult = await writeCaptionSidecarsBestEffort(
 						resolvedPath,
-						sidecarPayload,
+						sidecarPayload?.required ? null : sidecarPayload,
 					);
 					approveUserPath(resolvedPath);
 					operation.finish("succeeded");
@@ -1179,14 +1221,17 @@ export function registerExportHandlers() {
 				operation.step("write-output-file");
 				const destinationPath = await saveExportToAvailablePath(
 					selectedPath,
-					(destination) => moveExportedTempFile(tempPath, destination),
+					(destination) =>
+						saveVideoWithRequiredCaptions(destination, sidecarPayload, (file) =>
+							moveExportedTempFile(tempPath, file),
+						),
 					getCaptionSidecarExtensions(sidecarPayload),
 				);
 				releaseOwnedExportPath(tempPath);
 				if (sidecarPayload) operation.step("write-caption-sidecars");
 				const captionSidecarResult = await writeCaptionSidecarsBestEffort(
 					destinationPath,
-					sidecarPayload,
+					sidecarPayload?.required ? null : sidecarPayload,
 				);
 				approveUserPath(destinationPath);
 				operation.finish("succeeded");

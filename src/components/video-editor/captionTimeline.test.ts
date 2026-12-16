@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { visibleCaptionSpans } from "./captionCoverage";
 import { captionSpanToSource, projectCaptionCues, retimeCaptionFragment } from "./captionTimeline";
 
 const clips = [
@@ -55,4 +56,21 @@ describe("caption timeline projection", () => {
 			endMs: 7800,
 		});
 	});
+});
+
+it("warns and exports the held generated cue even when only a short gap survives a cut", () => {
+	const cues = [
+		{ id: "1", startMs: 200, endMs: 1000, text: "First" },
+		{ id: "2", startMs: 1200, endMs: 1900, text: "Second" },
+	];
+	const cut = [{ id: "cut", sourceStartMs: 1000, startMs: 0, endMs: 200, speed: 1 }];
+	expect(projectCaptionCues(visibleCaptionSpans(cues), cut)).toMatchObject([
+		{ startMs: 0, endMs: 200, text: "First" },
+	]);
+	expect(
+		projectCaptionCues(
+			visibleCaptionSpans(cues.map((c) => ({ ...c, exactTiming: true }))),
+			cut,
+		),
+	).toHaveLength(0);
 });

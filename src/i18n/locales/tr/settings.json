@@ -401,7 +401,13 @@
 		},
 		"captionSidecar": {
 			"title": "Altyazı dosyasını dışa aktar",
-			"hint": "Dışa aktarılan videonuzun yanına .srt ve .vtt dosyalarını kaydedin."
+			"hint": "Dışa aktarılan videonuzun yanına .srt ve .vtt dosyalarını kaydedin.",
+			"burn": "Altyazıları görüntüye işle",
+			"warning": "Altyazılar görüntünün bir parçası olacak. Başka uygulamalarda düzenlenemez veya kapatılamaz.",
+			"clean": "MP4 dosyasında altyazı olmayacak. Ayrı SRT ve VTT dosyalarını başka bir uygulamada düzenleyebilirsiniz.",
+			"only": "Yalnızca altyazı",
+			"saved": "{{name}} kaydedildi",
+			"failure": "Altyazılar kaydedilemedi. Tekrar deneyin."
 		},
 		"size": "Boyut",
 		"optimizeTargetHint": "Renkleri ve çözünürlüğü azaltarak %90 daha küçük boyutu hedefler. Gerçek boyut farklılık gösterebilir.",

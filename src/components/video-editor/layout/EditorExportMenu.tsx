@@ -3,8 +3,8 @@ import "./EditorExportMenu.css";
 import { motion, useReducedMotion } from "motion/react";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { JshowMark } from "@/components/ui/JshowMark";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { useI18n } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
 import { captureProjectThumbnailCanvas } from "@/lib/projectThumbnailCanvas";
@@ -192,7 +192,15 @@ export function EditorExportMenu(props: Props) {
 			onGifLoopChange={setGifLoop}
 			gifSizePreset={gifSizePreset}
 			onGifSizePresetChange={setGifSizePreset}
-			showCaptionSidecarOption={hasCaptionsForSidecar && exportFormat === "mp4"}
+			showCaptionSidecarOption={hasCaptionsForSidecar}
+			burnCaptions={exportSettings.burnCaptions}
+			onBurnCaptionsChange={exportSettings.setBurnCaptions}
+			onSaveCaptionFile={(format) =>
+				window.electronAPI.saveCaptionFile(props.projectTitle, {
+					format,
+					cues: exportSettings.captionSidecarCues,
+				})
+			}
 			includeCaptionSidecar={includeCaptionSidecar}
 			onIncludeCaptionSidecarChange={setIncludeCaptionSidecar}
 			mp4OutputDimensions={mp4OutputDimensions}

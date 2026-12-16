@@ -269,6 +269,8 @@ export interface GifExportConfig {
 export interface ExportSettings {
 	format: ExportFormat;
 	includeCaptionSidecar?: boolean;
+	/** False only for a clean MP4 with a separate, editable subtitle track. */
+	burnCaptions?: boolean;
 	// MP4 settings
 	quality?: ExportQuality;
 	encodingMode?: ExportEncodingMode;

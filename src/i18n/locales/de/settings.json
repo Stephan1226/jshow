@@ -383,7 +383,13 @@
 		},
 		"captionSidecar": {
 			"title": "Untertiteldatei exportieren",
-			"hint": "Speichere .srt- und .vtt-Dateien neben dem exportierten Video."
+			"hint": "Speichere .srt- und .vtt-Dateien neben dem exportierten Video.",
+			"burn": "Untertitel einbrennen",
+			"warning": "Untertitel werden Teil des Bildes. In anderen Apps lassen sie sich nicht mehr bearbeiten oder ausblenden.",
+			"clean": "Das MP4 enthält keine Untertitel. Die separaten SRT- und VTT-Dateien kannst du bearbeiten.",
+			"only": "Nur Untertitel speichern",
+			"saved": "{{name}} gespeichert",
+			"failure": "Untertitel konnten nicht gespeichert werden. Versuche es erneut."
 		},
 		"size": "Größe",
 		"optimizeTargetHint": "Strebt durch weniger Farben und geringere Auflösung eine Größenreduzierung um 90 % an. Die tatsächliche Größe kann abweichen.",

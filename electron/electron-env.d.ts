@@ -659,6 +659,7 @@ interface Window {
 			fileName: string;
 			outputPath?: string | null;
 			captionSidecar?: {
+				required?: boolean;
 				format: "srt" | "vtt" | "both";
 				cues: Array<{
 					startMs: number;
@@ -765,10 +766,18 @@ interface Window {
 			fileName: string,
 			sidecarFormat?: "srt" | "vtt" | "both",
 		) => Promise<string | null>;
+		saveCaptionFile: (
+			title: string,
+			payload: {
+				format: "srt" | "vtt";
+				cues: { startMs: number; endMs: number; text: string }[];
+			},
+		) => Promise<{ success: boolean; canceled?: boolean; path?: string }>;
 		saveExportedVideo: (
 			videoData: ArrayBuffer,
 			fileName: string,
 			captionSidecar?: {
+				required?: boolean;
 				format: "srt" | "vtt" | "both";
 				cues: Array<{
 					startMs: number;
@@ -788,6 +797,7 @@ interface Window {
 			videoData: ArrayBuffer,
 			outputPath: string,
 			captionSidecar?: {
+				required?: boolean;
 				format: "srt" | "vtt" | "both";
 				cues: Array<{
 					startMs: number;

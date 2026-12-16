@@ -383,7 +383,13 @@
 		},
 		"captionSidecar": {
 			"title": "Ondertitelbestand exporteren",
-			"hint": "Sla .srt- en .vtt-bestanden op naast de geëxporteerde video."
+			"hint": "Sla .srt- en .vtt-bestanden op naast de geëxporteerde video.",
+			"burn": "Ondertitels inbranden",
+			"warning": "De ondertitels worden deel van het beeld. In andere apps kun je ze niet bewerken of uitschakelen.",
+			"clean": "De MP4 heeft geen ingebakken ondertitels. Je kunt de losse SRT- en VTT-bestanden in een andere app bewerken.",
+			"only": "Alleen ondertitels",
+			"saved": "{{name}} opgeslagen",
+			"failure": "Kan ondertitels niet opslaan. Probeer het opnieuw."
 		},
 		"size": "Grootte",
 		"optimizeTargetHint": "Streeft naar 90% kleiner door kleuren en resolutie te verminderen. De werkelijke grootte kan afwijken.",

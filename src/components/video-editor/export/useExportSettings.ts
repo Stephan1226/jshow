@@ -9,6 +9,7 @@ import type {
 	GifFrameRate,
 	GifSizePreset,
 } from "@/lib/exporter";
+import { visibleCaptionSpans } from "../captionCoverage";
 import { projectCaptionCues } from "../captionTimeline";
 import { type EditorPreferences, saveEditorPreferences } from "../editorPreferences";
 import { DEFAULT_MP4_EXPORT_FRAME_RATE } from "../exportPreferences";
@@ -19,6 +20,9 @@ export function useExportSettings(
 	autoCaptions: CaptionCue[],
 	clips: ClipRegion[],
 ) {
+	// Keep the burn-in choice local to this editing session. When it is off,
+	// external files are mandatory without changing the user's normal preference.
+	const [burnCaptions, setBurnCaptions] = useState(true);
 	const [includeCaptionSidecar, setIncludeCaptionSidecar] = useState(
 		preferences.includeCaptionSidecar,
 	);
@@ -78,7 +82,7 @@ export function useExportSettings(
 
 	const captionSidecarCues = useMemo(
 		() =>
-			projectCaptionCues(autoCaptions, clips)
+			projectCaptionCues(visibleCaptionSpans(autoCaptions), clips)
 				.filter(
 					(cue) =>
 						Number.isFinite(cue.startMs) &&
@@ -92,7 +96,9 @@ export function useExportSettings(
 	);
 
 	return {
-		includeCaptionSidecar,
+		burnCaptions,
+		setBurnCaptions,
+		includeCaptionSidecar: !burnCaptions || includeCaptionSidecar,
 		setIncludeCaptionSidecar,
 		exportQuality,
 		setExportQuality,

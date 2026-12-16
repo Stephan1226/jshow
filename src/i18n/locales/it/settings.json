@@ -383,7 +383,13 @@
 		},
 		"captionSidecar": {
 			"title": "Esporta file dei sottotitoli",
-			"hint": "Salva i file .srt e .vtt accanto al video esportato."
+			"hint": "Salva i file .srt e .vtt accanto al video esportato.",
+			"burn": "Incorpora sottotitoli nel video",
+			"warning": "I sottotitoli faranno parte dell’immagine. Non potrai modificarli o nasconderli in altre app.",
+			"clean": "Il video MP4 non conterrà sottotitoli. Puoi modificare i file SRT e VTT separati in altre app.",
+			"only": "Solo sottotitoli",
+			"saved": "{{name}} salvato",
+			"failure": "Impossibile salvare i sottotitoli. Riprova."
 		},
 		"size": "Dimensione",
 		"optimizeTargetHint": "Mira a ridurre le dimensioni del 90% diminuendo colori e risoluzione. Le dimensioni effettive possono variare.",

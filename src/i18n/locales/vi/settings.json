@@ -401,7 +401,13 @@
 		},
 		"captionSidecar": {
 			"title": "Xuất tệp phụ đề",
-			"hint": "Lưu tệp .srt và .vtt cùng thư mục với video đã xuất."
+			"hint": "Lưu tệp .srt và .vtt cùng thư mục với video đã xuất.",
+			"burn": "Ghi phụ đề vào video",
+			"warning": "Phụ đề sẽ trở thành một phần của hình ảnh. Bạn không thể sửa hoặc tắt chúng trong ứng dụng khác.",
+			"clean": "MP4 không có phụ đề. Bạn có thể chỉnh sửa các tệp SRT và VTT riêng trong ứng dụng khác.",
+			"only": "Chỉ lưu phụ đề",
+			"saved": "Đã lưu {{name}}",
+			"failure": "Không thể lưu phụ đề. Hãy thử lại."
 		},
 		"size": "Kích thước",
 		"optimizeTargetHint": "Cố gắng giảm 90% dung lượng bằng cách giảm số màu và độ phân giải. Kết quả thực tế có thể khác.",

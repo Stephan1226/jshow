@@ -10,6 +10,7 @@ type TimelineState = ReturnType<typeof useTimelineState>;
 type BuildExportRenderOptionsInput = {
 	appearance: AppearanceState;
 	timeline: TimelineState;
+	burnCaptions?: boolean;
 	effectiveSpeedRegions: SpeedRegion[];
 	effectiveZoomRegions: ZoomRegion[];
 	effectiveCursorTelemetry: CursorTelemetryPoint[];
@@ -23,6 +24,7 @@ type BuildExportRenderOptionsInput = {
 export function buildExportRenderOptions({
 	appearance,
 	timeline,
+	burnCaptions = true,
 	effectiveSpeedRegions,
 	effectiveZoomRegions,
 	effectiveCursorTelemetry,
@@ -59,8 +61,13 @@ export function buildExportRenderOptions({
 			appearance.resolvedWebcamVideoUrl ??
 			(appearance.webcam.sourcePath ? toFileUrl(appearance.webcam.sourcePath) : null),
 		annotationRegions: timeline.annotationRegions,
-		autoCaptions: timeline.autoCaptions,
-		autoCaptionSettings: timeline.autoCaptionSettings,
+		autoCaptions:
+			burnCaptions && timeline.autoCaptionSettings?.enabled !== false
+				? timeline.autoCaptions
+				: [],
+		autoCaptionSettings: burnCaptions
+			? timeline.autoCaptionSettings
+			: { ...timeline.autoCaptionSettings, enabled: false },
 		zoomRegions: effectiveZoomRegions,
 		cursorTelemetry: effectiveCursorTelemetry,
 		showCursor: effectiveShowCursor,

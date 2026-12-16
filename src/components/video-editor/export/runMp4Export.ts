@@ -47,6 +47,13 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 		exportSettings,
 		exportSession,
 	} = input;
+	if (
+		settings.burnCaptions === false &&
+		(!settings.includeCaptionSidecar || !captionSidecarPayload?.cues.length)
+	) {
+		// A stale export request must not silently lose the only caption output.
+		throw new Error(translate("settings.export.captionSidecar.failure"));
+	}
 	const { audioRegions, clipRegions } = timeline;
 	const {
 		exportQuality,
@@ -145,6 +152,7 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 		onDiagnostic: omittedLayers.onDiagnostic,
 		onBackendAttempt: diagnostics.backend,
 		...buildExportRenderOptions({
+			burnCaptions: settings.burnCaptions,
 			appearance,
 			timeline,
 			effectiveSpeedRegions,
@@ -248,9 +256,12 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 
 	if (result.success && (result.blob || result.tempFilePath)) {
 		const fileName = getExportFileName(input.projectName, "mp4");
-		const sidecarForThisExport = settings.includeCaptionSidecar
-			? captionSidecarPayload
-			: undefined;
+		const sidecarForThisExport =
+			settings.includeCaptionSidecar && captionSidecarPayload
+				? settings.burnCaptions === false
+					? { ...captionSidecarPayload, required: true }
+					: captionSidecarPayload
+				: undefined;
 		diagnostics.record("saving");
 		diagnostics.stage(result.tempFilePath ? "finalize-output-file" : "write-output-file");
 		markExportAsSaving();

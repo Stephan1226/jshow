@@ -1,11 +1,16 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import ffmpeg from "ffmpeg-static";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseSubtitleFile } from "../../../src/components/video-editor/captions/subtitleFile";
 import {
 	parseCaptionSidecarPayload,
+	saveVideoWithRequiredCaptions,
 	serializeSrt,
 	serializeVtt,
+	subtitleFileName,
 	withCaptionSidecarMessage,
 	writeCaptionSidecarsBestEffort,
 } from "./exportCaptionSidecars";
@@ -216,4 +221,89 @@ describe("exportCaptionSidecars", () => {
 			}),
 		).toBe("Video exported successfully");
 	});
+});
+
+it("retains literal syntax and non-zero times on boundaries rounded to milliseconds", () => {
+	const cues = [{ startMs: 100.6, endMs: 101.1, text: "요약 <b> & 다음 -->" }];
+	expect(serializeVtt(cues)).toContain(
+		"00:00:00.101 --> 00:00:00.102\n요약 &lt;b&gt; &amp; 다음 --&gt;",
+	);
+	expect(serializeSrt(cues)).toContain(
+		"00:00:00,101 --> 00:00:00,102\n요약 <\u2060b> & 다음 -->",
+	);
+});
+
+it("keeps reserved Windows stems out of the standalone save dialog", () => {
+	expect(subtitleFileName("CON", "srt")).toBe("_CON.srt");
+	expect(subtitleFileName("AUX.notes", "vtt")).toBe("_AUX.notes.vtt");
+	expect(subtitleFileName("한글", "vtt")).toBe("한글.vtt");
+});
+
+it.each([
+	serializeSrt,
+	serializeVtt,
+])("reimports touching fractional cues and literal timing lines", (serialize) => {
+	const text = "R&D <b> &amp;\n00:00:03,000 --> 00:00:04,000\n다음";
+	const cues = parseSubtitleFile(
+		serialize([
+			{ startMs: 100, endMs: 100.25, text },
+			{ startMs: 100.25, endMs: 110, text: "끝" },
+		]),
+	);
+	expect(cues).toHaveLength(2);
+	expect(cues[0]).toMatchObject({ startMs: 100, endMs: 101, text });
+	expect(cues[1]).toMatchObject({ startMs: 101, endMs: 110, text: "끝" });
+});
+
+it.skipIf(!ffmpeg)(
+	"decodes a literal ampersand and a timestamp example as a single cue in FFmpeg",
+	() => {
+		const srt = serializeSrt([
+			{ startMs: 1000, endMs: 2000, text: "R&D <b>\n00:00:03,000 --> 00:00:04,000\n다음" },
+		]);
+		const result = execFileSync(
+			ffmpeg!,
+			["-v", "error", "-f", "srt", "-i", "pipe:0", "-f", "ass", "pipe:1"],
+			{ input: srt, encoding: "utf8" },
+		);
+		expect(result.match(/^Dialogue:/gm)).toHaveLength(1);
+		expect(result.replaceAll("\u2060", "")).toContain(
+			"R&D <b>\\N00:00:03,000 --> 00:00:04,000\\N다음",
+		);
+	},
+);
+
+it("never consumes the clean temp until both files can be written and rolls back only its own files", async () => {
+	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-caption-bundle-"));
+	try {
+		const video = path.join(dir, "clip.mp4");
+		const vtt = path.join(dir, "clip.vtt");
+		const srt = path.join(dir, "clip.srt");
+		const payload = parseCaptionSidecarPayload({
+			required: true,
+			format: "both",
+			cues: [{ startMs: 0, endMs: 1000, text: "test" }],
+		});
+		const save = vi.fn(async () => {});
+		await fs.writeFile(vtt, "existing");
+		await expect(saveVideoWithRequiredCaptions(video, payload, save)).rejects.toMatchObject({
+			code: "EEXIST",
+		});
+		expect(save).not.toHaveBeenCalled();
+		expect(await fs.readdir(dir)).toEqual(["clip.vtt"]);
+		expect(await fs.readFile(vtt, "utf8")).toBe("existing");
+		await fs.unlink(vtt);
+		await expect(
+			saveVideoWithRequiredCaptions(video, payload, async () => {
+				throw new Error("disk full");
+			}),
+		).rejects.toThrow("disk full");
+		expect(await fs.readdir(dir)).toEqual([]);
+		await saveVideoWithRequiredCaptions(video, payload, save);
+		expect(save).toHaveBeenCalledOnce();
+		expect(await fs.readFile(srt, "utf8")).toContain("test");
+		expect(await fs.readFile(vtt, "utf8")).toContain("test");
+	} finally {
+		await fs.rm(dir, { recursive: true, force: true });
+	}
 });
