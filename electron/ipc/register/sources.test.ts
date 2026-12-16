@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { BrowserWindow } from "electron";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setAppQuitting } from "../../appLifecycle";
 import type { SelectedSource } from "../types";
 
 const mocks = vi.hoisted(() => ({
@@ -77,6 +78,7 @@ beforeEach(() => {
 	vi.stubEnv("XDG_SESSION_TYPE", "x11");
 });
 afterEach(() => {
+	setAppQuitting(false);
 	Object.defineProperty(process, "platform", { value: platform });
 	vi.unstubAllEnvs();
 });
@@ -305,4 +307,25 @@ it("surfaces X11 enumeration failures to the picker and retries even with a warm
 	await expect(request()).rejects.toThrow("Unable to detect");
 	await expect(request()).resolves.toMatchObject([{ id: "window:123:0", name: "Document" }]);
 	expect(mocks.sources).toHaveBeenCalledTimes(3);
+});
+
+it("ignores late HUD window requests until the user cancels quitting", async () => {
+	const { create, createEditor } = pickerFixture();
+	setAppQuitting(true);
+	for (const event of [
+		"show-recording-permissions",
+		"show-recording-hud",
+		"show-project-dashboard",
+		"switch-to-editor",
+		"open-source-selector",
+	])
+		await mocks.handlers.get(event)!();
+	expect(mocks.handlers.get("open-loading-recording-editor")!()).toEqual({ success: false });
+	expect(create).not.toHaveBeenCalled();
+	expect(createEditor).not.toHaveBeenCalled();
+	expect(mocks.showOnboardingWindow).not.toHaveBeenCalled();
+	expect(mocks.setHudRecordingPreparationActive).not.toHaveBeenCalled();
+	setAppQuitting(false);
+	mocks.handlers.get("show-recording-permissions")!();
+	expect(mocks.showOnboardingWindow).toHaveBeenCalledExactlyOnceWith({ permissionsOnly: true });
 });

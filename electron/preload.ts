@@ -189,6 +189,15 @@ function settleNativeVideoExportPendingRequests(
 	}
 }
 
+// Chromium can finish navigation before the lazy editor bundle registers
+// its React effects. Retain a single open request for this window only.
+let openProjectsPending = false;
+const projectMenuListeners = new Set<(ensureOpen?: boolean) => void>();
+ipcRenderer.on("menu-load-project", (_event, ensureOpen: unknown) => {
+	if (!projectMenuListeners.size) openProjectsPending = true;
+	else for (const notify of projectMenuListeners) notify(ensureOpen === true);
+});
+
 contextBridge.exposeInMainWorld("electronAPI", {
 	setAppLocale: (locale: string) => ipcRenderer.invoke("set-app-locale", locale),
 	optimizeGif: (requestId: string, data: ArrayBuffer) =>
@@ -1102,10 +1111,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("project-document-ready", listener);
 		return () => ipcRenderer.removeListener("project-document-ready", listener);
 	},
-	onMenuLoadProject: (callback: () => void) => {
-		const listener = () => callback();
-		ipcRenderer.on("menu-load-project", listener);
-		return () => ipcRenderer.removeListener("menu-load-project", listener);
+	onMenuLoadProject: (callback: (ensureOpen?: boolean) => void) => {
+		projectMenuListeners.add(callback);
+		if (openProjectsPending) {
+			openProjectsPending = false;
+			callback(true);
+		}
+		return () => {
+			projectMenuListeners.delete(callback);
+		};
 	},
 	onMenuSaveProject: (callback: () => void) => {
 		const listener = () => callback();

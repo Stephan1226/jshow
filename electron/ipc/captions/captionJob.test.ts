@@ -24,6 +24,7 @@ describe("caption work at application shutdown", () => {
 		expect(job.busy).toBe(true);
 		const finished = job.shutdown();
 		expect(job.shutdown()).toBe(finished);
+		expect(() => job.resume()).toThrow("cleanup");
 		const closed = finished!.then(() => steps.push("quit"));
 		await expect(job.run(async () => 1)).rejects.toThrow("unavailable");
 		expect(steps).toEqual(["cancel"]);
@@ -33,6 +34,8 @@ describe("caption work at application shutdown", () => {
 		expect(steps).toEqual(["cancel", "delivered", "clean", "quit"]);
 		expect(job.busy).toBe(true);
 		expect(job.shutdown()).toBeUndefined();
+		job.resume();
+		await expect(job.run(async (signal) => signal.aborted)).resolves.toBe(false);
 	});
 
 	it("releases normal and failed jobs and never overlaps two windows", async () => {

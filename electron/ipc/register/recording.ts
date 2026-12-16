@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { dialog, ipcMain, shell } from "electron";
+import { isAppQuitting } from "../../appLifecycle";
 import { isTrustedRenderer } from "../../trustedRenderer";
 import { discardRecordingFiles } from "../recording/discardFiles";
 import { registerCursorHandlers } from "../recording/handlers/cursorHandlers";
@@ -96,11 +97,12 @@ export function registerRecordingHandlers(
 		if (!isTrustedRenderer(event) || !sessionLock.isOwnedBy(event.sender.id)) {
 			throw new Error("Invalid recording cursor capture caller");
 		}
-		beginWindowsRecordingCursorCapture();
+		if (!isAppQuitting) beginWindowsRecordingCursorCapture();
 	});
 	ipcMain.handle("set-recording-state", (event, recording: boolean, startedAtMs?: unknown) => {
 		if (!isTrustedRenderer(event) || typeof recording !== "boolean")
 			throw new Error("Invalid recording state caller");
+		if (recording && isAppQuitting) return;
 		setRecordingState(
 			recording,
 			event.sender.id,

@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, type NativeImage } from "electron";
+import { isAppQuitting } from "./appLifecycle";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createDockVisibilityController } from "./dockVisibility";
 import { nativeT } from "./nativeI18n";
@@ -11,7 +12,6 @@ let initialized = false;
 let refreshEntryPoints: () => void = () => undefined;
 let stopRecording: () => void = () => undefined;
 let onRecordingOwnerLost: () => void = () => undefined;
-let quitting = false;
 let stopIcon: NativeImage | undefined;
 let refreshDockIcon: (() => void) | undefined;
 const primaryWindows = new Map<BrowserWindow, boolean>();
@@ -105,11 +105,11 @@ export function registerDesktopPresenceWindow(
 			win.on("hide", refreshEntryPoints);
 			win.on("show", refreshEntryPoints);
 			win.once("closed", () => {
-				if (!quitting) refreshEntryPoints();
+				if (!isAppQuitting) refreshEntryPoints();
 			});
 		}
 		const restoreAfterLoss = () => {
-			if (recording && !quitting) onRecordingOwnerLost();
+			if (recording && !isAppQuitting) onRecordingOwnerLost();
 		};
 		win.once("closed", restoreAfterLoss);
 		win.webContents.on("render-process-gone", restoreAfterLoss);
@@ -136,10 +136,7 @@ export function initializeDesktopPresence(options: {
 	onRecordingOwnerLost = options.onRecordingOwnerLost;
 	stopIcon = options.stopIcon;
 	refreshDockIcon = options.refreshDockIcon;
-	app.once("before-quit", () => {
-		quitting = true;
-		dockVisibility?.dispose();
-	});
+	app.once("quit", () => dockVisibility?.dispose());
 	ipcMain.handle("get-application-preferences", () => preferences());
 	ipcMain.handle("set-application-preferences", (_event, patch: unknown) => {
 		if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
@@ -179,6 +176,6 @@ export function initializeDesktopPresence(options: {
 	applyPresence();
 }
 
-export function refreshDesktopPresenceLocale() {
+export function refreshDesktopPresence() {
 	if (initialized) applyPresence();
 }

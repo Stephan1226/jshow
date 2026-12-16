@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { app, BrowserWindow, desktopCapturer, ipcMain, systemPreferences } from "electron";
+import { isAppQuitting } from "../../appLifecycle";
 import { recordingEditorLoading } from "../../recordingEditorLoading";
 import { createRecordingEditorNavigation } from "../../recordingEditorNavigation";
 import { createSourceListPicker } from "../../sourceListPicker";
@@ -488,7 +489,8 @@ export function registerSourceHandlers({
 		return selectedSource;
 	});
 
-	ipcMain.handle("show-source-highlight", async (_, source: SelectedSource) => {
+	ipcMain.handle("show-source-highlight", async ({ sender }, source: SelectedSource) => {
+		if (isAppQuitting || sender.isDestroyed()) return { success: false };
 		try {
 			const isWindow = source.id?.startsWith("window:");
 
@@ -545,6 +547,7 @@ export function registerSourceHandlers({
 			const isScreen = source.id?.startsWith("screen:");
 			const isMacScreen = isScreen && process.platform === "darwin";
 			const pad = isMacScreen ? 0 : 6;
+			if (isAppQuitting || sender.isDestroyed()) return { success: false };
 			const highlightWin = new BrowserWindow({
 				x: Math.round(resolvedBounds.x - pad),
 				y: Math.round(resolvedBounds.y - pad),
@@ -720,7 +723,7 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 	});
 
 	ipcMain.handle("open-source-selector", async () => {
-		if (isCursorCaptureActive) return;
+		if (isAppQuitting || isCursorCaptureActive) return;
 		if (process.platform === "linux" && isLikelyLinuxWaylandSession(process.env)) {
 			setSelectedSource({
 				id: LINUX_PORTAL_SCREEN_SOURCE_ID,
@@ -738,6 +741,7 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		createSourceSelectorWindow();
 	});
 	ipcMain.handle("show-recording-hud", (event) => {
+		if (isAppQuitting) return;
 		recordingEditorLoading.clearError();
 		setHudRecordingPreparationActive(true);
 		recordingNavigation.setReturnWindow(BrowserWindow.fromWebContents(event.sender));
@@ -750,16 +754,18 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		}
 	});
 	ipcMain.handle("show-recording-permissions", () => {
-		if (isCursorCaptureActive) return;
+		if (isAppQuitting || isCursorCaptureActive) return;
 		setHudRecordingPreparationActive(false);
 		showOnboardingWindow({ permissionsOnly: true });
 	});
 	ipcMain.handle("show-project-dashboard", () => {
+		if (isAppQuitting) return;
 		recordingEditorLoading.clearError();
 		setHudRecordingPreparationActive(false);
 		openRecordingEditor(false);
 	});
 	ipcMain.handle("open-loading-recording-editor", (event) => {
+		if (isAppQuitting) return { success: false };
 		const sender = event.sender;
 		const owner = sender.id;
 		if (!recordingEditorLoading.begin(owner)) return { success: false };
@@ -791,6 +797,7 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		);
 	});
 	ipcMain.handle("switch-to-editor", () => {
+		if (isAppQuitting) return;
 		setHudRecordingPreparationActive(false);
 		console.log("[switch-to-editor] Opening editor window");
 		const sourceSelectorWin = getSourceSelectorWindow();

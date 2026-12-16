@@ -1,6 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import path from "node:path";
 import { app, BrowserWindow, nativeImage, systemPreferences, type WebContents } from "electron";
+import { isAppQuitting } from "../../appLifecycle";
 import { permissionAccessoryWindowOwners } from "../../permissionAccessoryWindowOwner";
 import { getPackagedRendererBaseUrl } from "../../rendererServer";
 import { ensurePermissionDragHelperBinary } from "../paths/binaries";
@@ -83,7 +84,7 @@ export function dismissPermissionAccessory(sender: WebContents) {
 }
 
 export function preloadPermissionAccessories(sender: WebContents, permissions: Permission[]) {
-	if (process.platform !== "darwin" || sender.isDestroyed()) return;
+	if (isAppQuitting || process.platform !== "darwin" || sender.isDestroyed()) return;
 	const owner = BrowserWindow.fromWebContents(sender);
 	const rendererURL = process.env.VITE_DEV_SERVER_URL || getPackagedRendererBaseUrl();
 	if (!owner || owner.isDestroyed() || !rendererURL) return;
@@ -123,7 +124,7 @@ export function preloadPermissionAccessories(sender: WebContents, permissions: P
 }
 
 export function preloadMissingPermissionAccessories(sender: WebContents) {
-	if (process.platform !== "darwin") return;
+	if (isAppQuitting || process.platform !== "darwin") return;
 	try {
 		const permissions: Permission[] = ["screen", "accessibility"];
 		preloadPermissionAccessories(
@@ -142,7 +143,7 @@ export async function showPermissionAccessory(
 	sender?: WebContents,
 	preview = false,
 ) {
-	if (process.platform !== "darwin" || !sender || sender.isDestroyed()) return;
+	if (isAppQuitting || process.platform !== "darwin" || !sender || sender.isDestroyed()) return;
 	// A development preview opens real Settings and drags the real running app,
 	// including when this Mac has already granted it access.
 	const testSetup = preview === true && !app.isPackaged;
@@ -165,6 +166,7 @@ export async function showPermissionAccessory(
 	const warm = prepared.get(permission);
 	const binary = await (warm?.sender === sender ? warm.binary : resolveHelper());
 	if (
+		isAppQuitting ||
 		request !== generation ||
 		sender.isDestroyed() ||
 		owner.isDestroyed() ||

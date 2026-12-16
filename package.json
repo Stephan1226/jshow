@@ -53,6 +53,7 @@
 		"smoke:electron-main-cjs": "node scripts/smoke-electron-main-cjs.mjs",
 		"smoke:packaged-binaries": "node scripts/smoke-packaged-binaries.mjs",
 		"smoke:desktop": "node scripts/smoke-desktop.mjs",
+		"smoke:reopen": "node scripts/smoke-reopen.mjs",
 		"smoke:recording": "npm run build:render && vite build && npm run normalize:electron-main-cjs && node scripts/smoke-recording.mjs",
 		"smoke:transcription": "node scripts/smoke-transcription.mjs",
 		"smoke:parakeet": "node scripts/smoke-transcription.mjs --parakeet",

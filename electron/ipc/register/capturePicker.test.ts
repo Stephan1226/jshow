@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setAppQuitting } from "../../appLifecycle";
 
 const mocks = vi.hoisted(() => ({
 	handlers: new Map<string, (...args: unknown[]) => unknown>(),
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 	create: vi.fn(),
 	close: vi.fn(),
 	overlay: {},
-	outsider: {},
+	outsider: { isDestroyed: () => false },
 	windows: [] as object[],
 }));
 vi.mock("electron", () => ({
@@ -63,6 +64,7 @@ import { registerCapturePickerHandlers } from "./capturePicker";
 
 const platform = process.platform;
 afterEach(() => {
+	setAppQuitting(false);
 	Object.defineProperty(process, "platform", { value: platform });
 	vi.unstubAllEnvs();
 });
@@ -80,6 +82,25 @@ beforeEach(() => {
 const call = (name: string, sender: object, input?: unknown) =>
 	mocks.handlers.get(name)!({ sender }, input);
 describe("selection-only picker IPC", () => {
+	it.each(["quit", "destroy"])("cancels a late window enumeration on %s", async (action) => {
+		let destroyed = false;
+		const pending = call("pick-capture-target", { isDestroyed: () => destroyed });
+		expect(mocks.list).toHaveBeenCalledOnce();
+		if (action === "quit") setAppQuitting(true);
+		else destroyed = true;
+		await expect(pending).resolves.toEqual({ success: false, canceled: true });
+		expect(mocks.create).not.toHaveBeenCalled();
+	});
+	it("does not start the Linux picker during shutdown", async () => {
+		Object.defineProperty(process, "platform", { value: "linux" });
+		vi.stubEnv("XDG_SESSION_TYPE", "x11");
+		setAppQuitting(true);
+		expect(await call("pick-capture-target", mocks.outsider)).toEqual({
+			success: false,
+			canceled: true,
+		});
+		expect(mocks.pickSourceList).not.toHaveBeenCalled();
+	});
 	it("ignores completion from other windows and forces selection-only completion", async () => {
 		const pending = call("pick-capture-target", mocks.outsider);
 		await vi.waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
