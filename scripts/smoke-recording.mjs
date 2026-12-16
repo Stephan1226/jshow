@@ -8,6 +8,8 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
 
+import { exportRecordingWithCaptions } from "./fixtures/recording-export.mjs";
+
 const ffmpeg = path.resolve("node_modules/ffmpeg-static/ffmpeg");
 
 if (process.platform !== "darwin") {
@@ -224,7 +226,7 @@ try {
 		},
 		timeout: 20000,
 	});
-	watchdog = setTimeout(terminateTestApp, 90_000);
+	watchdog = setTimeout(terminateTestApp, 210_000);
 	const observed = new WeakSet();
 	function watch(page) {
 		if (observed.has(page)) return;
@@ -344,6 +346,16 @@ try {
 	assert(cursor.samples.length > 0);
 	await editor.getByRole("button", { name: "Show original", exact: true }).click();
 	await expect.poll(async () => (await state()).revealed).toBe(file);
+	const exported = await exportRecordingWithCaptions({ editor, app, profile, file, ffmpeg });
+	await app.evaluate(() => {
+		globalThis.recordingFixture.revealed = null;
+	});
+	await editor.getByRole("button", { name: "Show original", exact: true }).click();
+	await expect.poll(async () => (await state()).revealed).toBe(file);
+	console.log(
+		"PASS · Edited the take, decoded both MP4s, checked Korean SRT/VTT and located the unchanged original",
+		exported,
+	);
 	const { events, errors: mainErrors } = await state();
 	assert.match(
 		events.join("\n"),

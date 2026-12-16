@@ -81,6 +81,8 @@ struct PointerPose {
     shadow_alpha: f32,
     shadow_y: f32,
     shadow_blur: f32,
+    #[serde(default)]
+    idle_blur: f32,
     blur: [f32; 5],
 }
 
@@ -92,6 +94,7 @@ impl PointerPose {
             && self.rotation.abs() <= 100.0
             && self.shadow_y.abs() <= 1024.0
             && (0.0..=1024.0).contains(&self.shadow_blur)
+            && (0.0..=512.0).contains(&self.idle_blur)
             && self.blur[..4].iter().all(|x| x.abs() <= 16384.0)
             && (0.0..=8.0).contains(&self.blur[4])
             && self.blur[4].fract() == 0.0
@@ -128,8 +131,9 @@ pub struct Frame {
     pub pointer_style: [f32; 4], // opacity, shadow opacity, shadow offset and sample pairs
     pub caption_pose: [f32; 4],
     pub caption_rect: [f32; 4],
+    pub idle: [f32; 4], // screen-space blur, integer texture origin and side
 }
-const _: () = assert!(size_of::<Frame>() == 192);
+const _: () = assert!(size_of::<Frame>() == 208);
 
 impl Scene {
     pub fn frame_count(&self) -> u32 {
@@ -396,6 +400,31 @@ impl Scene {
         let (sin, cos) = a.pose.as_ref().map_or(0.0, |pose| pose.rotation).sin_cos();
         frame.rotation = [pw * sprite.anchor_x, ph * sprite.anchor_y, cos, sin];
         frame.atlas = [sprite.x, sprite.y, sprite.width, sprite.height];
+        if let Some(pose) = a
+            .pose
+            .as_ref()
+            .filter(|pose| pose.idle_blur > 0.0 && ph > 0.0)
+        {
+            // Bound all rotated corners relative to the hotspot. Include the
+            // separate shadow, directional taps and four bilinear blur passes.
+            let [dx, dy, sx, sy, _] = pose.blur;
+            let ax = sprite.anchor_x.abs().max((1.0 - sprite.anchor_x).abs());
+            let ay = sprite.anchor_y.abs().max((1.0 - sprite.anchor_y).abs());
+            let extent = (ax * pw).hypot(ay * ph)
+                + 2.0 * pose.shadow_blur
+                + pose.shadow_y.abs()
+                + 2.5 * dx.abs().max(dy.abs())
+                + sx.abs().max(sy.abs())
+                + 2.0 * pose.idle_blur
+                + 5.0;
+            let radius = extent.ceil();
+            frame.idle = [
+                pose.idle_blur,
+                (frame.pointer[0] + frame.rotation[0]).floor() - radius,
+                (frame.pointer[1] + frame.rotation[1]).floor() - radius,
+                2.0 * radius,
+            ];
+        }
         frame
     }
 }
@@ -599,6 +628,19 @@ mod tests {
         assert_eq!(f.motion, [4.0, 2.0, -1.0, -0.5]);
         assert_eq!(f.rotation, [32.0, 16.0, 0.5_f32.cos(), 0.5_f32.sin()]);
         assert_eq!(s.frame(15, [0.0, 0.0, 1.0, 1.0]).pointer, [0.0; 4]);
+        assert_eq!(f.idle, [0.0; 4]);
+        s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = 5.0;
+        s.validate().unwrap();
+        let blurred = s.frame(0, [0.0, 0.0, 1.0, 1.0]);
+        let [strength, left, top, side] = blurred.idle;
+        assert_eq!(strength, 5.0);
+        assert!(side > 128.0 && side < 256.0);
+        assert_eq!(left + side * 0.5, 320.0);
+        assert_eq!(top + side * 0.5, 180.0);
+        assert_eq!(s.frame(15, [0.0, 0.0, 1.0, 1.0]).idle, [0.0; 4]);
+        s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = -1.0;
+        assert!(s.validate().is_err());
+        s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = 0.0;
         s.cursor_telemetry[0].pose.as_mut().unwrap().blur[4] = 256.0;
         assert!(s.validate().is_err());
     }

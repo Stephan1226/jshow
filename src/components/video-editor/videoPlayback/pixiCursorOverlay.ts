@@ -555,6 +555,10 @@ export class PixiCursorOverlay {
 				shadowY: shadow?.visible ? (shadow.y - sprite.y) * scale : 0,
 				// Pixi applies shadow blur to a screen-sized render target, after the camera transform.
 				shadowBlur: CURSOR_SHADOW_BLUR,
+				// This filter operates on the post-camera container, in output pixels.
+				idleBlur: this.visuals.cursorIdleBlurFilter.enabled
+					? this.visuals.cursorIdleBlurFilter.strength
+					: 0,
 				blur: [dx, dy, sx, sy, pairs],
 			},
 		};

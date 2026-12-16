@@ -163,6 +163,49 @@ try {
 		bg,
 		atlas,
 	);
+	// At fixed opacity a blurred green square should spill outside its
+	// geometric edge and soften just inside it. Verify the sharp path too.
+	const stationary = render(
+		"idle-fade",
+		{
+			cursorSize: 40,
+			cursorAtlasEntries: [
+				{
+					index: 0,
+					x: 0,
+					y: 0,
+					width: 48,
+					height: 48,
+					anchorX: 0.5,
+					anchorY: 0.5,
+					aspectRatio: 1,
+				},
+			],
+			cursorTelemetry: [0, 10, 0].map((idleBlur, i) => ({
+				timeMs: i * 300,
+				cx: 0.5,
+				cy: 0.5,
+				pose: {
+					height: 40,
+					rotation: 0,
+					alpha: 0.75,
+					shadowAlpha: 0,
+					shadowY: 0,
+					shadowBlur: 0,
+					idleBlur,
+					blur: [0, 0, 0, 0, 0],
+				},
+			})),
+		},
+		bg,
+		atlas,
+	);
+	for (const sharp of [3, 22]) {
+		assert(stationary(sharp, 336, 180)[1] - stationary(12, 336, 180)[1] > 30);
+		assert(stationary(12, 344, 180)[1] - stationary(sharp, 344, 180)[1] > 30);
+		assert(Math.abs(stationary(12, 320, 180)[1] - stationary(sharp, 320, 180)[1]) < 12);
+	}
+	console.log("PASS · Idle pointer edge softening at constant opacity, then sharp again");
 	color(animated(0, 320, 180), 1, "pointer over clip");
 	color(animated(15, 320, 180), 0, "pointer hidden");
 	color(animated(0, 12, 12), 1, "wallpaper top");

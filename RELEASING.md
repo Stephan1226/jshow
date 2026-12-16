@@ -55,6 +55,7 @@ npm run smoke:recording
 npm run smoke:captions
 npm run smoke:metal-app
 npm run smoke:metal-pointer
+npm run smoke:metal-idle
 npm run smoke:metal-captions
 out=release/3.0.0
 (cd "$out" && shasum -a 256 -c SHA256SUMS.txt)

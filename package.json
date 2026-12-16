@@ -32,6 +32,7 @@
 		"smoke:render": "node scripts/smoke-rust-render.mjs",
 		"smoke:metal-app": "node scripts/smoke-metal-app.mjs",
 		"smoke:metal-captions": "node scripts/smoke-metal-captions.mjs",
+		"smoke:metal-idle": "node scripts/smoke-metal-idle.mjs",
 		"smoke:metal-pointer": "node scripts/smoke-metal-pointer.mjs",
 		"benchmark:render": "node scripts/benchmark-rust-render.mjs",
 		"test:render": "cargo test --locked --manifest-path electron/native/render/Cargo.toml",

@@ -14,6 +14,7 @@ struct Frame {
     float4 pointerStyle;
     float4 captionPose;
     float4 captionRect;
+    float4 idle;
 };
 
 constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
@@ -120,6 +121,36 @@ float4 movingPointer(texture2d<float, access::sample> atlas, constant Frame &f, 
     return sum/weights;
 }
 
+// Idle fade affects only the cursor. Draw the complete premultiplied
+// pointer, including its shadow and motion blur, into a small screen tile.
+kernel void drawIdlePointer(texture2d<float, access::sample> atlas [[texture(0)]],
+                            texture2d<float, access::write> tile [[texture(1)]],
+                            constant Frame &f [[buffer(0)]],
+                            uint2 gid [[thread_position_in_grid]]) {
+    float2 p = float2(gid) + f.idle.yz + 0.5;
+    tile.write(movingPointer(atlas, f, p), gid);
+}
+
+// Two horizontal and two vertical passes, like the editor's quality=2
+// five-tap Pixi BlurFilter. The step is half its screen-space strength.
+kernel void softenIdlePointer(texture2d<float, access::sample> src [[texture(0)]],
+                              texture2d<float, access::write> dst [[texture(1)]],
+                              constant Frame &f [[buffer(0)]],
+                              constant uint &axis [[buffer(1)]],
+                              uint2 gid [[thread_position_in_grid]]) {
+    float2 step = (axis ? float2(0,1) : float2(1,0)) * (0.5*f.idle.x);
+    float2 size = float2(src.get_width(),src.get_height());
+    float2 p = float2(gid)+0.5;
+    constexpr float weights[5]={0.153388,0.221461,0.250301,0.221461,0.153388};
+    float4 sum=0;
+    for (int i=0;i<5;i++) {
+        // Only a subrect of the reusable texture may be initialized.
+        float2 q=clamp(p+step*float(i-2),float2(0.5),float2(f.idle.w-0.5));
+        sum+=src.sample(bilinear,q/size)*weights[i];
+    }
+    dst.write(sum,gid);
+}
+
 // Match the editor's rasterized screen-space luma before shutter sampling.
 kernel void prepareLuma(texture2d<float, access::sample> luma [[texture(0)]],
                         texture2d<float, access::write> dst [[texture(1)]],
@@ -200,6 +231,7 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                       texture2d<float, access::write> outputUV [[texture(5)]],
                       texture2d<float, access::sample> raster [[texture(6)]],
                       texture2d<float, access::sample> captions [[texture(7)]],
+                      texture2d<float, access::read> softened [[texture(8)]],
                       constant Frame &f [[buffer(0)]],
                       constant uint &matrix601 [[buffer(1)]],
                       constant uint &use709 [[buffer(2)]],
@@ -226,7 +258,15 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
             yuv += rgb_to_yuv(background.read(gid).rgb * shade)*(1.0-clip.a);
         }
         if (f.pointer.z > 0.0) {
-            float4 cursor = movingPointer(atlas,f,p);
+            float4 cursor = 0;
+            if (f.idle.x > 0.0) {
+                float2 local = p - f.idle.yz;
+                if (all(local >= 0.0) && all(local < f.idle.w)) {
+                    cursor = softened.read(uint2(local));
+                }
+            } else {
+                cursor = movingPointer(atlas,f,p);
+            }
             if (cursor.a > 0.0) {
                 clean = false;
                 float3 straight = saturate(cursor.rgb / max(cursor.a,0.0001));
