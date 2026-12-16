@@ -13,7 +13,7 @@
 	"allowTitle": "Autorisez {{brand}} à enregistrer",
 	"checkingDescription": "Vérification des accès nécessaires pour enregistrer.",
 	"macDescription": "Activez ces autorisations dans les Réglages Système de macOS.",
-	"otherDescription": "Vous pouvez voir un aperçu des écrans et des fenêtres lors de la sélection. L’enregistrement commence quand vous cliquez sur Enregistrer. L’accès au microphone et à la caméra est demandé lorsque vous les utilisez.",
+	"otherDescription": "Vous pouvez voir un aperçu des écrans et des fenêtres lors de la sélection. L’accès au microphone et à la caméra est demandé lorsque vous les utilisez.",
 	"screen": "Enregistrement de l’écran",
 	"screenDescription": "Capturez un écran, une fenêtre ou une zone sélectionnée.",
 	"accessibility": "Accessibilité",

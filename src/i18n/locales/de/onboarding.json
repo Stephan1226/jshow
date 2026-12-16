@@ -13,7 +13,7 @@
 	"allowTitle": "Erlaube {{brand}} die Aufnahme",
 	"checkingDescription": "Erforderliche Aufnahmeberechtigungen werden geprüft.",
 	"macDescription": "Aktiviere diese Berechtigungen in den macOS-Systemeinstellungen.",
-	"otherDescription": "Bei der Auswahl können Vorschaubilder von Bildschirmen und Fenstern erscheinen. Die Aufnahme beginnt, wenn du auf „Aufnehmen“ klickst. Mikrofon- und Kamerazugriff werden bei Verwendung angefordert.",
+	"otherDescription": "Bei der Auswahl können Vorschaubilder von Bildschirmen und Fenstern erscheinen. Mikrofon- und Kamerazugriff werden bei Verwendung angefordert.",
 	"screen": "Bildschirmaufnahme",
 	"screenDescription": "Erfasse einen Bildschirm, ein Fenster oder einen ausgewählten Bereich.",
 	"accessibility": "Bedienungshilfen",

@@ -13,7 +13,7 @@
 	"allowTitle": "Permita que o {{brand}} grave",
 	"checkingDescription": "Verificando o acesso necessário para gravar.",
 	"macDescription": "Ative estas permissões nos Ajustes do Sistema do macOS.",
-	"otherDescription": "Ao escolher uma tela ou janela, você pode ver uma prévia. A gravação começa quando você clica em Gravar. O acesso ao microfone e à câmera é solicitado quando você os usa.",
+	"otherDescription": "Ao escolher uma tela ou janela, você pode ver uma prévia. O acesso ao microfone e à câmera é solicitado quando você os usa.",
 	"screen": "Gravação de Tela",
 	"screenDescription": "Capture uma tela, janela ou área selecionada.",
 	"accessibility": "Acessibilidade",

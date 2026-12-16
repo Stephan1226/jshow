@@ -13,7 +13,7 @@
 	"allowTitle": "允許 {{brand}} 錄影",
 	"checkingDescription": "正在檢查錄影所需的權限。",
 	"macDescription": "請在 macOS 系統設定中啟用這些權限。",
-	"otherDescription": "選擇螢幕或視窗時，可能會顯示預覽。按下錄影按鈕後才會開始錄影。使用麥克風和相機時才會要求相應權限。",
+	"otherDescription": "選擇螢幕或視窗時，可能會顯示預覽。使用麥克風和相機時才會要求相應權限。",
 	"screen": "螢幕錄製",
 	"screenDescription": "擷取螢幕、視窗或選定區域。",
 	"accessibility": "輔助使用",

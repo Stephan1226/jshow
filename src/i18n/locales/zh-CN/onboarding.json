@@ -13,7 +13,7 @@
 	"allowTitle": "允许 {{brand}} 录制",
 	"checkingDescription": "正在检查录制所需的权限。",
 	"macDescription": "请在 macOS 系统设置中启用这些权限。",
-	"otherDescription": "选择屏幕或窗口时，可能会显示预览。点击录制按钮后才会开始录制。使用麦克风和摄像头时才会请求相应权限。",
+	"otherDescription": "选择屏幕或窗口时，可能会显示预览。使用麦克风和摄像头时才会请求相应权限。",
 	"screen": "屏幕录制",
 	"screenDescription": "采集屏幕、窗口或选定区域。",
 	"accessibility": "辅助功能",

@@ -162,6 +162,11 @@ try {
 			await page.evaluate(() => window.electronAPI.showRecordingPermissions());
 			await expect.poll(() => Boolean(findDialog()), { timeout: 15000 }).toBe(true);
 			const permissions = findDialog();
+			const permissionWindow = await app.browserWindow(permissions);
+			await expect
+				.poll(() => permissionWindow.evaluate((win) => win.isVisible()), { timeout: 15000 })
+				.toBe(true);
+			await permissionWindow.dispose();
 			permissions.on("pageerror", (error) => failures.push(error.message));
 			const dialog = permissions.getByRole("dialog", { name: "Permissions", exact: true });
 			await expect(dialog).toBeVisible({ timeout: 15000 });
