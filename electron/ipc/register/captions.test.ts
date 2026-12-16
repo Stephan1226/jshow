@@ -68,7 +68,7 @@ import { registerCaptionHandlers } from "./captions";
 beforeEach(() => {
 	state.handlers.clear();
 	state.trusted.mockReset().mockReturnValue(true);
-	state.resolve.mockReset().mockResolvedValue("/recordings/movie.mp4");
+	state.resolve.mockReset().mockImplementation(async (file: string) => file);
 	state.probe.mockReset().mockResolvedValue({ status: "parsed" });
 	state.candidates
 		.mockReset()
@@ -161,6 +161,9 @@ it("probes only an approved local recording for the app document", async () => {
 		{},
 		"https://invalid.example/a.mp4",
 		"relative.mp4",
+		"//unavailable.invalid/share/movie.mp4",
+		String.raw`\\unavailable.invalid\share\movie.mp4`,
+		"/recordings/../movie.mp4",
 	]) {
 		expect(await status({}, invalid)).toBe("unknown");
 	}
@@ -168,7 +171,11 @@ it("probes only an approved local recording for the app document", async () => {
 	state.resolve.mockResolvedValueOnce(null);
 	expect(await status({}, "/unapproved.mp4")).toBe("unknown");
 	expect(state.probe).not.toHaveBeenCalled();
-	expect(await status({}, "/approved-alias.mp4")).toBe("missing");
+	state.resolve.mockResolvedValueOnce("/recordings/movie.mp4");
+	expect(await status({}, "/approved-alias.mp4")).toBe("unknown");
+	expect(state.probe).not.toHaveBeenCalled();
+	expect(state.candidates).not.toHaveBeenCalled();
+	expect(await status({}, "/recordings/movie.mp4")).toBe("missing");
 	expect(state.probe).toHaveBeenCalledExactlyOnceWith(
 		"/recordings/movie.mp4",
 		expect.any(AbortSignal),
@@ -187,7 +194,6 @@ it.each([
 it.each([
 	"microphone audio sidecar",
 	"system audio sidecar",
-	"linked webcam recording",
 ])("does not discard a %s", async (label) => {
 	state.candidates.mockResolvedValue([
 		{ path: "/movie.mp4", label: "recording" },
@@ -203,4 +209,59 @@ it("accepts uncommon audio codecs and never treats a probe failure as a missing 
 	expect(await check({}, "/movie.mp4")).toBe("unknown");
 	state.candidates.mockRejectedValueOnce(new Error("changed"));
 	expect(await check({}, "/movie.mp4")).toBe("unknown");
+});
+
+it.each([
+	"resolve",
+	"probe",
+	"candidates",
+] as const)("limits %s and performs no subsequent inspection after expiry", async (stage) => {
+	vi.useFakeTimers();
+	try {
+		let finish!: (result: unknown) => void;
+		state[stage].mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					finish = resolve;
+				}),
+		);
+		const checking = state.handlers.get("get-caption-audio-status")!({}, "/movie.mp4");
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(await checking).toBe("unknown");
+		finish(
+			stage === "resolve"
+				? "/movie.mp4"
+				: stage === "probe"
+					? { status: "parsed" }
+					: [
+							{ path: "/movie.mp4", label: "recording" },
+							{ path: "/webcam.mp4", label: "linked webcam recording" },
+						],
+		);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(state.resolve).toHaveBeenCalledOnce();
+		expect(state.probe).toHaveBeenCalledTimes(stage === "resolve" ? 0 : 1);
+		expect(state.candidates).toHaveBeenCalledTimes(stage === "candidates" ? 1 : 0);
+		expect(await state.handlers.get("get-caption-audio-status")!({}, "/movie.mp4")).toBe(
+			"missing",
+		);
+	} finally {
+		vi.useRealTimers();
+	}
+});
+it("only rules out silent webcams that can be inspected with permission", async () => {
+	const check = state.handlers.get("get-caption-audio-status")!;
+	state.candidates.mockResolvedValue([
+		{ path: "/movie.mp4", label: "recording" },
+		{ path: "/camera.mp4", label: "linked webcam recording" },
+	]);
+	expect(await check({}, "/movie.mp4")).toBe("missing");
+	expect(state.resolve).toHaveBeenLastCalledWith("/camera.mp4");
+	state.probe
+		.mockResolvedValueOnce({ status: "parsed" })
+		.mockResolvedValueOnce({ status: "parsed", audioCodec: "aac" });
+	expect(await check({}, "/movie.mp4")).toBe("track");
+	state.resolve.mockResolvedValueOnce("/movie.mp4").mockResolvedValueOnce(null);
+	expect(await check({}, "/movie.mp4")).toBe("unknown");
+	expect(state.probe).toHaveBeenCalledTimes(5);
 });

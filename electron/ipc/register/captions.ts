@@ -1,8 +1,8 @@
 import path from "node:path";
 import { BrowserWindow, dialog, ipcMain } from "electron";
-import { type CaptionAudioStatus, isCaptionModelId } from "../../../src/shared/captionModels";
-import { probePreviewFile } from "../../mediaPreviewProbe";
+import { isCaptionModelId } from "../../../src/shared/captionModels";
 import { isTrustedRenderer } from "../../trustedRenderer";
+import { captionAudioStatus } from "../captions/audioStatus";
 import {
 	deleteCaptionModel,
 	downloadCaptionModel,
@@ -12,7 +12,6 @@ import {
 import {
 	type AutoCaptionGenerationOptions,
 	generateAutoCaptionsFromVideo,
-	resolveCaptionAudioCandidates,
 } from "../captions/generate";
 import {
 	deleteParakeetModel,
@@ -31,7 +30,6 @@ import {
 	hasProjectFileExtension,
 	loadProjectFromPath,
 	rememberApprovedLocalReadPath,
-	resolveApprovedLocalMediaPath,
 } from "../project/manager";
 import { setCurrentProjectPath } from "../state";
 import { approveUserPath, getDirectoryForDialog, getRecordingsDirPath } from "../utils";
@@ -61,31 +59,8 @@ export function registerCaptionHandlers() {
 			deletingModel = false;
 		}
 	};
-	ipcMain.handle(
-		"get-caption-audio-status",
-		async (event, videoPath: unknown): Promise<CaptionAudioStatus> => {
-			if (
-				!isTrustedRenderer(event) ||
-				typeof videoPath !== "string" ||
-				!path.isAbsolute(videoPath)
-			)
-				return "unknown";
-			try {
-				const approved = await resolveApprovedLocalMediaPath(videoPath);
-				if (!approved) return "unknown";
-				const result = await probePreviewFile(approved, AbortSignal.timeout(4000));
-				if (result.status !== "parsed") return "unknown";
-				if (result.audioCodec) return "track";
-				// A recording can have a separate microphone/system track or a
-				// linked webcam. Use the same candidate selection as transcription.
-				const candidates = await resolveCaptionAudioCandidates(videoPath);
-				return candidates.length === 1 && candidates[0].label === "recording"
-					? "missing"
-					: "unknown";
-			} catch {
-				return "unknown";
-			}
-		},
+	ipcMain.handle("get-caption-audio-status", (event, videoPath: unknown) =>
+		isTrustedRenderer(event) ? captionAudioStatus(videoPath) : "unknown",
 	);
 	ipcMain.handle("get-caption-model-status", async (_, modelId: unknown) => {
 		try {

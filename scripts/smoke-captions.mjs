@@ -114,10 +114,45 @@ try {
 		mic,
 	]);
 	assert.equal(await audioStatus(), "unknown");
+	const system = media.replace(/\.mp4$/, ".system.m4a");
+	await copyFile(mic, system);
 	await rm(mic);
+	assert.equal(await audioStatus(), "unknown");
+	await rm(system);
+	const webcam = path.join(path.dirname(media), "webcam video.mp4");
+	const manifest = media.replace(/\.mp4$/, ".jshow-session.json");
+	await writeFile(
+		manifest,
+		JSON.stringify({
+			version: 2,
+			videoFileName: path.basename(media),
+			webcamFileName: path.basename(webcam),
+		}),
+	);
+	await copyFile(media, webcam);
+	assert.equal(await audioStatus(), "missing");
+	await rm(webcam);
+	execFileSync(ffmpeg, [
+		"-v",
+		"error",
+		"-i",
+		media,
+		"-f",
+		"lavfi",
+		"-i",
+		"sine=frequency=450:duration=1",
+		"-c:v",
+		"copy",
+		"-c:a",
+		"aac",
+		webcam,
+	]);
+	assert.equal(await audioStatus(), "track");
+	await rm(webcam);
+	await rm(manifest);
 	assert.equal(await audioStatus(), "missing");
 	console.log(
-		"PASS · silent MP4 skips model download and permits manual caption import, separate microphone file still eligible",
+		"PASS · no model request for video alone, microphone/system sidecars preserved, silent and audible linked webcams distinguished",
 	);
 	const editor = await tools();
 	await editor.locator("input[type=file]").setInputFiles(srt);

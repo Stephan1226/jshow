@@ -422,6 +422,7 @@ export async function writeRecordingDiagnosticsSnapshot(
 
 export async function getUsableCompanionAudioCandidates(
 	videoPath: string,
+	signal?: AbortSignal,
 ): Promise<CompanionAudioCandidate[]> {
 	const basePath = videoPath.replace(/\.[^.]+$/u, "");
 	const candidates: CompanionAudioCandidate[] = [];
@@ -432,12 +433,15 @@ export async function getUsableCompanionAudioCandidates(
 		const usablePaths: string[] = [];
 
 		for (const companionPath of [systemPath, micPath]) {
+			signal?.throwIfAborted();
 			try {
-				const stat = await fs.stat(companionPath);
+				const stat = signal ? await fs.lstat(companionPath) : await fs.stat(companionPath);
+				if (signal && !stat.isFile()) throw new Error("Uncertain companion file");
 				if (stat.size > 0) {
 					usablePaths.push(companionPath);
 				}
-			} catch {
+			} catch (error) {
+				if (signal && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 				// Missing companion audio is expected for many recordings.
 			}
 		}

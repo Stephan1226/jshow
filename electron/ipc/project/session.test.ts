@@ -88,3 +88,28 @@ it("restores a legacy webcam with its exact time offset and source kind", async 
 		captureSourceKind: "screen",
 	});
 });
+
+it("bounds session metadata reads and retains the default camera fallback", async () => {
+	const manifest = getRecordingSessionManifestPath(videoPath);
+	await fs.writeFile(
+		manifest,
+		JSON.stringify({ version: 2, webcamFileName: null, padding: "x".repeat(65536) }),
+	);
+	const auto = path.join(directory, "recording-1-webcam.mp4");
+	await fs.writeFile(auto, "");
+	await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({ webcamPath: auto });
+	await expect(resolveRecordingSession(videoPath, new AbortController().signal)).rejects.toThrow(
+		"Invalid session metadata",
+	);
+});
+it.skipIf(process.platform === "win32")("does not follow session metadata symlinks", async () => {
+	const target = path.join(directory, "external.json");
+	await fs.writeFile(target, JSON.stringify({ version: 2, captureSourceKind: "screen" }));
+	await fs.symlink(target, getRecordingSessionManifestPath(videoPath));
+	await expect(resolveRecordingSession(videoPath)).resolves.not.toHaveProperty(
+		"captureSourceKind",
+	);
+	await expect(resolveRecordingSession(videoPath, new AbortController().signal)).rejects.toThrow(
+		"Invalid session metadata",
+	);
+});

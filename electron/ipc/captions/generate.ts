@@ -179,7 +179,7 @@ export async function resolveWhisperExecutablePath(preferredPath?: string | null
 	);
 }
 
-export async function resolveCaptionAudioCandidates(videoPath: string) {
+export async function resolveCaptionAudioCandidates(videoPath: string, signal?: AbortSignal) {
 	const candidates: Array<{ path: string; label: string }> = [];
 	const seenPaths = new Set<string>();
 
@@ -193,7 +193,7 @@ export async function resolveCaptionAudioCandidates(videoPath: string) {
 		candidates.push({ path: normalizedCandidatePath, label });
 	};
 
-	const companionAudio = await getUsableCompanionAudioCandidates(videoPath);
+	const companionAudio = await getUsableCompanionAudioCandidates(videoPath, signal);
 	const companions = getCaptionCompanionAudioCandidates(companionAudio);
 	for (const candidate of companions.filter(
 		(candidate) => candidate.label === "microphone audio sidecar",
@@ -205,7 +205,8 @@ export async function resolveCaptionAudioCandidates(videoPath: string) {
 		pushCandidate(candidate.path, candidate.label);
 	}
 
-	const requestedRecordingSession = await resolveRecordingSession(videoPath);
+	signal?.throwIfAborted();
+	const requestedRecordingSession = await resolveRecordingSession(videoPath, signal);
 	pushCandidate(requestedRecordingSession?.webcamPath, "linked webcam recording");
 
 	return candidates;
