@@ -1,7 +1,7 @@
 // Opt-in macOS test. Use the production model downloader and local recognizer
 // with a new profile and synthetic speech. No microphone or screen input.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import {
@@ -17,9 +17,12 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { chromium, expect } from "@playwright/test";
 import electron from "electron";
 
+const run = promisify(execFile);
+const fixture = new AbortController();
 const ffmpeg = fileURLToPath(import.meta.resolve("ffmpeg-static/ffmpeg"));
 
 function devTools(child) {
@@ -87,6 +90,7 @@ let aborted;
 function interrupt(signal) {
 	if (aborted) return;
 	aborted = new Error("Speech check interrupted by " + signal);
+	fixture.abort();
 	process.exitCode = signal === "SIGINT" ? 130 : 143;
 	if (child) {
 		stopping ??= stop(child);
@@ -118,7 +122,7 @@ try {
 		}
 	}
 	checkInterrupted();
-	execFileSync(
+	await run(
 		"/usr/bin/say",
 		[
 			"-v",
@@ -133,9 +137,9 @@ try {
 				? english
 				: "안녕하세요. 지금부터 화면 녹화를 시작하겠습니다. 자막을 편집하고 원본 영상을 확인해 보세요.",
 		],
-		{ timeout: 20000 },
+		{ timeout: 20000, signal: fixture.signal },
 	);
-	execFileSync(
+	await run(
 		ffmpeg,
 		[
 			"-hide_banner",
@@ -169,11 +173,11 @@ try {
 			"aac",
 			combined,
 		],
-		{ timeout: 30000 },
+		{ timeout: 30000, signal: fixture.signal },
 	);
 	if (separateMic) {
 		const mic = media.replace(/\.mp4$/, ".mic.m4a");
-		execFileSync(
+		await run(
 			ffmpeg,
 			[
 				"-v",
@@ -191,7 +195,7 @@ try {
 				"copy",
 				mic,
 			],
-			{ timeout: 10000 },
+			{ timeout: 10000, signal: fixture.signal },
 		);
 		await rm(combined);
 	}
@@ -218,13 +222,43 @@ try {
 		{
 			env: { ...env, TMPDIR: profile + "/", JSHOW_DEV_OPEN_RECORDING_INPUT: media },
 			detached: true,
-			stdio: ["ignore", "ignore", "pipe"],
+			stdio: ["ignore", "pipe", "pipe"],
 		},
 	);
+	// Report startup phases on timeout without printing profile paths
+	// or the local debug endpoint.
+	const stages = new Set();
+	child.stdout.on("data", (chunk) => {
+		for (const stage of [
+			"[media-server]",
+			"RECORDINGS_DIR:",
+			"[dev-open-recording]",
+			"[editor-window]",
+		]) {
+			if (chunk.includes(stage)) stages.add(stage);
+		}
+	});
 	browser = await chromium.connectOverCDP(await devTools(child), { timeout: 12000 });
 	const context = browser.contexts()[0];
 	const getEditor = () => context.pages().find((p) => p.url().includes("windowType=editor"));
-	await expect.poll(() => Boolean(getEditor()), { timeout: 20000 }).toBe(true);
+	try {
+		await expect
+			.poll(
+				() => {
+					checkInterrupted();
+					return Boolean(getEditor());
+				},
+				{ timeout: 20000 },
+			)
+			.toBe(true);
+	} catch (error) {
+		checkInterrupted();
+		console.error("Editor startup", {
+			stages: [...stages],
+			windows: context.pages().map((p) => new URL(p.url()).searchParams.get("windowType")),
+		});
+		throw error;
+	}
 	const page = getEditor();
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(e.message));
@@ -304,6 +338,7 @@ try {
 	// cannot supply. No instrumentation of the production IPC handler.
 	const projects = path.join(profile, "recordings", "Projects");
 	async function saved() {
+		checkInterrupted();
 		try {
 			const name = (await readdir(projects)).find((file) => file.endsWith(".jshow"));
 			if (name) return JSON.parse(await readFile(path.join(projects, name), "utf8")).editor;
@@ -332,10 +367,15 @@ try {
 		);
 		// Compare against the PCM decoded from the same AAC input as
 		// the editor. Both the installed voice and codec padding vary.
-		const pcm = execFileSync(
+		const { stdout: pcm } = await run(
 			ffmpeg,
 			["-v", "error", "-i", media, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
-			{ timeout: 10000, maxBuffer: 3 * 1024 * 1024 },
+			{
+				timeout: 10000,
+				maxBuffer: 3 * 1024 * 1024,
+				signal: fixture.signal,
+				encoding: "buffer",
+			},
 		);
 		const timings = [30000, 60000].map((seam, i) => {
 			const start = i === 0 ? 0 : 45000 * 16;
@@ -399,6 +439,7 @@ try {
 		(await readdir(profile)).filter((name) => name.startsWith("jshow-captions-")),
 		[],
 	);
+	checkInterrupted();
 	console.log(
 		parakeet
 			? "PASS · English Parakeet v3, two window boundaries, local transcription, saved timings"
