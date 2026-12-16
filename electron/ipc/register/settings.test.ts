@@ -297,3 +297,21 @@ describe("inline recording countdown", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 });
+
+it("does not cancel a countdown through a stale reservation", async () => {
+	mocks.handlers.clear();
+	const controller = new AbortController();
+	registerSettingsHandlers({
+		startupSignal: () => controller.signal,
+		isPending: (id, token) => id === 1 && token === "current",
+	});
+	const event = {
+		sender: Object.assign(new EventEmitter(), { id: 1, isDestroyed: () => false }),
+	};
+	const pending = mocks.handlers.get("start-countdown")!(event, 30);
+	expect(mocks.handlers.get("cancel-countdown")!(event, "previous")).toEqual({ success: false });
+	expect(mocks.handlers.get("get-active-countdown")!()).toEqual({ success: true, seconds: 30 });
+	controller.abort();
+	await expect(pending).resolves.toEqual({ success: false, cancelled: true });
+	expect(mocks.handlers.get("get-active-countdown")!()).toEqual({ success: true, seconds: null });
+});

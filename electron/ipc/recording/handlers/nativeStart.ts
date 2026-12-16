@@ -9,6 +9,7 @@ import {
 	LinuxPortalSelectionCancelled,
 	startLinuxPortalCapture,
 } from "../linuxPortal";
+import { duringStartup } from "../startup";
 import type { RecordingHandlerContext } from "./handlerContext";
 import { startMacCapture } from "./startMacCapture";
 import { startWindowsCapture } from "./startWindowsCapture";
@@ -22,11 +23,21 @@ export function registerNativeStart(context: RecordingHandlerContext) {
 			options?: NativeMacRecordingOptions,
 		) => {
 			if (!isTrustedRenderer(event)) throw new Error("Untrusted recording caller");
-			const quit = quitSignal();
+			const startup = context.sessionLock.startupSignal(event.sender.id);
+			const quit = startup ? AbortSignal.any([quitSignal(), startup]) : quitSignal();
 			if (quit.aborted) return { success: false, captureCancelled: true };
-			return ownerRecovery.start(event.sender, (owner) =>
-				startNativeCapture(event, AbortSignal.any([quit, owner]), source, options),
-			);
+			return ownerRecovery.start(event.sender, async (owner) => {
+				const signal = AbortSignal.any([quit, owner]);
+				try {
+					const result = await startNativeCapture(event, signal, source, options);
+					return signal.aborted && !result.success
+						? { success: false, captureCancelled: true }
+						: result;
+				} catch (error) {
+					if (signal.aborted) return { success: false, captureCancelled: true };
+					throw error;
+				}
+			});
 		},
 	);
 	const startNativeCapture = recordingProcessGuard.wrap(
@@ -42,7 +53,7 @@ export function registerNativeStart(context: RecordingHandlerContext) {
 				return await startWindowsCapture(context, source, signal, options);
 			}
 			const visibleWindowBounds = source.id?.startsWith("window:")
-				? await bringSelectedWindowForward(source)
+				? await duringStartup(bringSelectedWindowForward(source), signal)
 				: null;
 			if (signal.aborted) return { success: false, captureCancelled: true };
 			if (process.platform === "linux" && isLinuxPortalCaptureEnabled()) {
@@ -88,7 +99,14 @@ export function registerNativeStart(context: RecordingHandlerContext) {
 					};
 				}
 			}
-			return await startMacCapture(context, source, options, visibleWindowBounds, signal);
+			return await startMacCapture(
+				context,
+				source,
+				options,
+				visibleWindowBounds,
+				signal,
+				event.sender,
+			);
 		},
 	);
 }

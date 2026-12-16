@@ -304,12 +304,38 @@ try {
 		success: true,
 		seconds: null,
 	});
-	await app.evaluate(() => globalThis.resumeSourceCheck());
-	await expect.poll(async () => (await state()).replies.length, { timeout: 15000 }).toBe(1);
+	await expect.poll(async () => (await state()).replies.length, { timeout: 5000 }).toBe(1);
+	assert.deepEqual((await state()).countdowns, [{ success: false, cancelled: true }]);
 	assert.equal((await state()).starts, 0, "The previous HUD started a recorder after reload");
 	assert.deepEqual((await state()).replies, [{ success: false, canceled: true }]);
 	assert.deepEqual(await mp4s(), []);
 	console.log("PASS · Replaced the HUD during permission preflight without launching a recorder");
+	// A second click must be usable before the obsolete OS lookup returns.
+	const prior = path.join(media, "recording-1.mp4");
+	await writeFile(prior, "saved take", { flag: "wx" });
+	await app.evaluate(() => {
+		globalThis.recordingFixture.waitForReady = true;
+	});
+	await hud.evaluate((source) => window.electronAPI.selectSource(source), source);
+	await expect(record).toBeEnabled();
+	await record.click();
+	await expect.poll(async () => (await state()).starts, { timeout: 10000 }).toBe(1);
+	await app.evaluate(() => globalThis.resumeSourceCheck());
+	assert.equal((await mp4s()).length, 2);
+	await hud.reload();
+	await expect(record).toBeVisible({ timeout: 15000 });
+	await expect.poll(async () => (await state()).replies.length, { timeout: 5000 }).toBe(2);
+	const interrupted = await state();
+	assert.equal(interrupted.starts, 1);
+	assert.match(interrupted.incompleteClosed, /^SIG(TERM|KILL)$/);
+	assert.deepEqual(interrupted.countdowns[1], { success: false, cancelled: true });
+	assert.deepEqual(interrupted.replies[1], { success: false, canceled: true });
+	assert.deepEqual(await mp4s(), ["recording-1.mp4"]);
+	assert.equal(await readFile(prior, "utf8"), "saved take");
+	await rm(prior);
+	console.log(
+		"PASS · Canceled an unready child, removed only its partial file and preserved a saved take",
+	);
 	await hud.evaluate(() => {
 		window.testRecordingStates = [];
 		window.electronAPI.onRecordingStateChanged(({ recording }) =>

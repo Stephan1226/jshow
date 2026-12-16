@@ -2,6 +2,7 @@
 // before loading the real compiled main process, including its early imports.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { writeFileSync } = require("node:fs");
 const { EventEmitter } = require("node:events");
 const child = require("node:child_process");
 const { promisify } = require("node:util");
@@ -34,7 +35,15 @@ const source = {
 	display_id: "fixture",
 	sourceType: "screen",
 };
-const state = { source, events: [], errors: [], revealed: null, starts: 0, replies: [] };
+const state = {
+	source,
+	events: [],
+	errors: [],
+	revealed: null,
+	starts: 0,
+	replies: [],
+	countdowns: [],
+};
 globalThis.recordingFixture = state;
 desktopCapturer.getSources = async (options) => {
 	if (
@@ -52,17 +61,27 @@ desktopCapturer.getSources = async (options) => {
 };
 // Observe the handler's reply even when its originating document has gone.
 const handle = ipcMain.handle.bind(ipcMain);
-ipcMain.handle = (channel, listener) =>
-	channel === "start-native-screen-recording"
-		? handle(channel, async (...args) => {
-				const result = await listener(...args);
-				state.replies.push({
-					success: result.success,
-					canceled: result.captureCancelled === true,
-				});
-				return result;
-			})
-		: handle(channel, listener);
+ipcMain.handle = (channel, listener) => {
+	if (channel === "start-countdown") {
+		return handle(channel, async (event, seconds) => {
+			// Give both test documents ample time to reload under a slow test runner.
+			const result = await listener(event, state.countdowns.length >= 2 ? seconds : 120);
+			state.countdowns.push(result);
+			return result;
+		});
+	}
+	if (channel === "start-native-screen-recording") {
+		return handle(channel, async (...args) => {
+			const result = await listener(...args);
+			state.replies.push({
+				success: result.success,
+				canceled: result.captureCancelled === true,
+			});
+			return result;
+		});
+	}
+	return handle(channel, listener);
+};
 systemPreferences.getMediaAccessStatus = (key) => (key === "screen" ? "granted" : "denied");
 systemPreferences.askForMediaAccess = async () => false;
 systemPreferences.isTrustedAccessibilityClient = () => true;
@@ -143,6 +162,17 @@ for (const op of ["spawn", "execFile", "execFileSync", "spawnSync", "exec", "exe
 			assert.equal(path.dirname(config.outputPath), path.join(profile, "recordings"));
 			assert(!config.capturesSystemAudio && !config.capturesMicrophone);
 			state.starts++;
+			// Model a recorder that has opened its private output but is
+			// waiting on an OS dialog and has not reported readiness.
+			if (state.waitForReady) {
+				state.waitForReady = false;
+				writeFileSync(config.outputPath, "unstarted", { flag: "wx" });
+				const pending = spawn("/bin/sleep", ["120"], args[1]);
+				pending.once("close", (_code, signal) => {
+					state.incompleteClosed = signal;
+				});
+				return pending;
+			}
 			const recorder = spawn(fixture, ...args);
 			recorder.stdout.on("data", (chunk) => state.events.push(chunk.toString().trim()));
 			recorder.stderr.on("data", (chunk) =>

@@ -17,6 +17,7 @@ import {
 	attachNativeCaptureStdinLifecycle,
 	sendNativeCaptureCommand,
 } from "./nativeCaptureCommand";
+import { checkCaptureFiles, waitForRecorder } from "./startup";
 
 export class LinuxPortalSelectionCancelled extends Error {}
 
@@ -348,6 +349,12 @@ export async function startLinuxPortalCapture(options: {
 		? path.join(recordingsDir, `recording-${timestamp}.system.wav`)
 		: null;
 
+	const outputs = await checkCaptureFiles([
+		outputPath,
+		outputPath + ".cursor.json",
+		systemAudioPath,
+	]);
+	if (options.signal?.aborted) throw new LinuxPortalSelectionCancelled();
 	const child = spawn(
 		binary,
 		[
@@ -399,9 +406,13 @@ export async function startLinuxPortalCapture(options: {
 	});
 
 	try {
-		await waitForStart(child);
+		await waitForRecorder(child, waitForStart(child), options.signal, outputs);
 		started = true;
 	} catch (error) {
+		if (options.signal?.aborted) {
+			if (captureProcess === child) resetCaptureState();
+			throw new LinuxPortalSelectionCancelled();
+		}
 		captureStopRequested = true;
 		try {
 			child.kill("SIGINT");

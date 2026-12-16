@@ -68,7 +68,7 @@ export function registerIpcHandlers(
 		getSourceSelectorWindow,
 	});
 	registerCapturePickerHandlers({ pickSourceList });
-	registerRecordingHandlers(onRecordingStateChange);
+	const sessionLock = registerRecordingHandlers(onRecordingStateChange);
 	registerPermissionHandlers();
 	registerClipboardHandlers();
 	registerAssetHandlers();
@@ -77,5 +77,5 @@ export function registerIpcHandlers(
 	registerExportDiagnosticHandlers();
 	registerCaptionHandlers();
 	registerProjectHandlers();
-	registerSettingsHandlers();
+	registerSettingsHandlers(sessionLock);
 }

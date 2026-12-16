@@ -53,6 +53,7 @@ export function useRecorderControls(
 	context: Pick<
 		RecorderControlContext,
 		| "recordingActive"
+		| "startupToken"
 		| "pendingStart"
 		| "recordingStartGeneration"
 		| "nativeScreenRecording"
@@ -90,6 +91,7 @@ export function useRecorderControls(
 ) {
 	const {
 		recordingActive,
+		startupToken,
 		pendingStart,
 		recordingStartGeneration,
 		nativeScreenRecording,
@@ -176,7 +178,9 @@ export function useRecorderControls(
 		const pending = pendingStart.current;
 		if (!pending) return true;
 		recordingStartGeneration.current += 1;
-		await window.electronAPI.cancelCountdown();
+		const token = startupToken?.current;
+		if (token) window.electronAPI.cancelRecordingStartup?.(token);
+		await window.electronAPI.cancelCountdown(token);
 		// Wait for native warm-up, webcam and microphone cleanup before picking again.
 		await pending;
 		if (nativeScreenRecording.current || pendingNativeCleanupPath.current)
@@ -184,6 +188,7 @@ export function useRecorderControls(
 		return true;
 	}, [
 		recordingActive,
+		startupToken,
 		pendingStart,
 		recordingStartGeneration,
 		nativeScreenRecording,

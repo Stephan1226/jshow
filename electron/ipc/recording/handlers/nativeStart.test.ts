@@ -63,6 +63,7 @@ describe("registerNativeStart", () => {
 		mocks.isLinuxPortalCaptureEnabled.mockReturnValue(true);
 		mocks.startLinuxPortalCapture.mockResolvedValue("/tmp/recording.webm");
 		const context = {
+			sessionLock: { startupSignal: vi.fn() },
 			recordingProcessGuard: {
 				wrap: <T extends (...args: never[]) => unknown>(fn: T) => fn,
 				track: <T>(child: T) => child,

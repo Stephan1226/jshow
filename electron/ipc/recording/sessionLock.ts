@@ -12,6 +12,7 @@ export class RecordingSessionLock {
 		token: string;
 		release: Release;
 		active: boolean;
+		startup: AbortController;
 		unwatch: Release;
 	} | null = null;
 	constructor(private onOwnerLost: () => void) {}
@@ -49,6 +50,7 @@ export class RecordingSessionLock {
 			token,
 			release,
 			active: false,
+			startup: new AbortController(),
 			unwatch: () => {
 				owner.removeListener("destroyed", gone);
 				owner.removeListener("render-process-gone", gone);
@@ -56,6 +58,19 @@ export class RecordingSessionLock {
 			},
 		};
 		return true;
+	}
+	startupSignal(ownerId: number) {
+		const current = this.renderer;
+		return current?.owner.id === ownerId && !current.active
+			? current.startup.signal
+			: undefined;
+	}
+	isPending(ownerId: number, token: string) {
+		const current = this.renderer;
+		return current?.owner.id === ownerId && current.token === token && !current.active;
+	}
+	cancelStartup(ownerId: number, token: string) {
+		if (this.isPending(ownerId, token)) this.renderer?.startup.abort();
 	}
 	setRecording(ownerId: number | undefined, active: boolean) {
 		if (ownerId === undefined && !active) {
@@ -77,6 +92,7 @@ export class RecordingSessionLock {
 	private clearRenderer() {
 		const renderer = this.renderer;
 		this.renderer = null;
+		if (renderer && !renderer.active) renderer.startup.abort();
 		renderer?.unwatch();
 		renderer?.release();
 	}

@@ -9,6 +9,7 @@ export function useRecorderSubscriptions(
 		| "stopWebcamRecorder"
 		| "microphoneFallback"
 		| "setRecording"
+		| "startupToken"
 		| "recordingStartGeneration"
 		| "nativeScreenRecording"
 		| "nativeWindowsRecording"
@@ -28,6 +29,7 @@ export function useRecorderSubscriptions(
 		stopWebcamRecorder,
 		microphoneFallback,
 		setRecording,
+		startupToken,
 		recordingStartGeneration,
 		nativeScreenRecording,
 		nativeWindowsRecording,
@@ -110,6 +112,8 @@ export function useRecorderSubscriptions(
 
 		return () => {
 			recordingStartGeneration.current += 1;
+			if (startupToken?.current)
+				window.electronAPI.cancelRecordingStartup?.(startupToken.current);
 			cleanup?.();
 			removeRecordingStateListener?.();
 			removeRecordingInterruptedListener?.();
@@ -182,6 +186,7 @@ export function useRecorderSubscriptions(
 		stopMicFallbackRecorder,
 		stopWebcamRecorder,
 		microphoneFallback,
+		startupToken,
 		recordingStartGeneration,
 		nativeScreenRecording,
 		nativeWindowsRecording,

@@ -40,6 +40,10 @@ export function registerRecordingHandlers(
 		};
 	});
 
+	ipcMain.on("cancel-recording-startup", (event, token: unknown) => {
+		if (isTrustedRenderer(event) && typeof token === "string")
+			sessionLock.cancelStartup(event.sender.id, token);
+	});
 	ipcMain.on("recording-startup-finished", (event, token: unknown) => {
 		if (isTrustedRenderer(event) && typeof token === "string") {
 			sessionLock.finishStartup(event.sender.id, token);
@@ -110,6 +114,7 @@ export function registerRecordingHandlers(
 		);
 	});
 	registerCursorHandlers();
+	return sessionLock;
 	function setRecordingState(recording: boolean, ownerId?: number, startedAtMs?: number) {
 		applyRecordingState(context, recording, ownerId, onRecordingStateChange, startedAtMs);
 	}

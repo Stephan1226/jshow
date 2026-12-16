@@ -189,13 +189,16 @@ describe("recording IPC composition", () => {
 				"store-recorded-video",
 			].sort(),
 		);
-		expect([...mocks.listeners.keys()]).toEqual(["recording-startup-finished"]);
+		expect([...mocks.listeners.keys()]).toEqual([
+			"cancel-recording-startup",
+			"recording-startup-finished",
+		]);
 		expect(mocks.acquire).not.toHaveBeenCalled();
 		expect(mocks.startTelemetry).not.toHaveBeenCalled();
 	});
 
 	it("keeps reservation ownership until the matching startup token is released", () => {
-		registerRecordingHandlers();
+		const lock = registerRecordingHandlers();
 		const event = { sender: sender() };
 		const reserved = invoke("reserve-recording-session", event) as {
 			success: boolean;
@@ -205,6 +208,11 @@ describe("recording IPC composition", () => {
 			success: true,
 			token: expect.any(String),
 		});
+		const signal = lock.startupSignal(event.sender.id);
+		mocks.listeners.get("cancel-recording-startup")!(event, "stale");
+		expect(signal?.aborted).toBe(false);
+		mocks.listeners.get("cancel-recording-startup")!(event, reserved.token);
+		expect(signal?.aborted).toBe(true);
 		mocks.listeners.get("recording-startup-finished")!(event, "different-token");
 		expect(invoke("reserve-recording-session", event)).toMatchObject({
 			success: false,

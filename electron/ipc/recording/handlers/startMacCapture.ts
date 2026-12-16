@@ -1,6 +1,14 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import path from "node:path";
-import { app, desktopCapturer, dialog, shell, systemPreferences } from "electron";
+import {
+	app,
+	BrowserWindow,
+	desktopCapturer,
+	dialog,
+	shell,
+	systemPreferences,
+	type WebContents,
+} from "electron";
 import { getHudCaptureExcludedProcessIds } from "../../../../src/lib/hudCaptureProtection";
 import { nativeT } from "../../../nativeI18n";
 import { getHudOverlayCaptureProtectionEnabled } from "../../../windows";
@@ -29,6 +37,7 @@ import { type NativeMacRecordingOptions, type SelectedSource } from "../../types
 import { getMacPrivacySettingsUrl, getRecordingsDir, getScreen, parseWindowId } from "../../utils";
 import { getFileSizeIfPresent, recordNativeCaptureDiagnostics } from "../diagnostics";
 import { attachNativeCaptureLifecycle, waitForNativeCaptureStart } from "../mac";
+import { checkCaptureFiles, duringStartup, waitForRecorder } from "../startup";
 import type { RecordingHandlerContext } from "./handlerContext";
 import { normalizeDesktopSourceName } from "./nativeCaptureSupport";
 
@@ -38,6 +47,7 @@ export async function startMacCapture(
 	options: NativeMacRecordingOptions | undefined,
 	visibleWindowBounds: { x: number; y: number; width: number; height: number } | null,
 	signal: AbortSignal,
+	owner: WebContents,
 ) {
 	const { recordingProcessGuard, ownerRecovery } = context;
 	if (process.platform !== "darwin") {
@@ -69,24 +79,27 @@ export async function startMacCapture(
 		}
 
 		// These pre-spawn steps are independent; running them together trims click-to-record latency.
-		const [recordingsDir, helperPath] = await Promise.all([
-			getRecordingsDir(),
-			ensureNativeCaptureHelperBinary(),
-			// Warm up TCC: trigger an Electron-level screen capture API call so macOS
-			// activates the screen-recording grant for this process tree before the
-			// native helper binary spawns and calls SCStream.startCapture().
-			desktopCapturer
-				.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } })
-				.catch(() => {
-					// non-fatal – the helper will report its own TCC status
-				}),
-			// Ensure microphone TCC is granted for this process tree when mic capture
-			// is requested, so the child helper inherits the grant.
-			options?.capturesMicrophone &&
-			systemPreferences.getMediaAccessStatus("microphone") !== "granted"
-				? systemPreferences.askForMediaAccess("microphone")
-				: undefined,
-		]);
+		const [recordingsDir, helperPath] = await duringStartup(
+			Promise.all([
+				getRecordingsDir(),
+				ensureNativeCaptureHelperBinary(),
+				// Warm up TCC: trigger an Electron-level screen capture API call so macOS
+				// activates the screen-recording grant for this process tree before the
+				// native helper binary spawns and calls SCStream.startCapture().
+				desktopCapturer
+					.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } })
+					.catch(() => {
+						// non-fatal – the helper will report its own TCC status
+					}),
+				// Ensure microphone TCC is granted for this process tree when mic capture
+				// is requested, so the child helper inherits the grant.
+				options?.capturesMicrophone &&
+				systemPreferences.getMediaAccessStatus("microphone") !== "granted"
+					? systemPreferences.askForMediaAccess("microphone")
+					: undefined,
+			]),
+			signal,
+		);
 		if (signal.aborted) return { success: false, captureCancelled: true };
 		const timestamp = Date.now();
 		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
@@ -156,6 +169,12 @@ export async function startMacCapture(
 			config.displayId = Number(getScreen().getPrimaryDisplay().id);
 		}
 
+		const outputs = await checkCaptureFiles([
+			outputPath,
+			systemAudioOutputPath,
+			microphoneOutputPath,
+		]);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 		setNativeCaptureOutputBuffer("");
 		setNativeCaptureTargetPath(outputPath);
 		setNativeCaptureSystemAudioPath(systemAudioOutputPath);
@@ -179,7 +198,7 @@ export async function startMacCapture(
 			setNativeCaptureOutputBuffer(nativeCaptureOutputBuffer + chunk.toString());
 		});
 
-		await waitForNativeCaptureStart(captProc);
+		await waitForRecorder(captProc, waitForNativeCaptureStart(captProc), signal, outputs);
 		setNativeScreenRecordingActive(true);
 
 		// If the native helper reported MICROPHONE_CAPTURE_UNAVAILABLE, it started
@@ -209,6 +228,10 @@ export async function startMacCapture(
 			microphoneFallbackRequired: micUnavailableNatively,
 		};
 	} catch (error) {
+		if (signal.aborted) {
+			if (captProc) clearFailedStart(captProc);
+			return { success: false, captureCancelled: true };
+		}
 		console.error("Failed to start native ScreenCaptureKit recording:", error);
 		const errorStr = String(error);
 
@@ -219,8 +242,11 @@ export async function startMacCapture(
 			errorStr.includes("SCREEN_RECORDING_PERMISSION_DENIED");
 		if (screenDenied || errorStr.includes("MICROPHONE_PERMISSION_DENIED")) {
 			try {
-				if (signal.aborted) return { success: false, captureCancelled: true };
-				const { response } = await dialog.showMessageBox({
+				const parent = owner.isDestroyed() ? null : BrowserWindow.fromWebContents(owner);
+				if (!parent || parent.isDestroyed())
+					return { success: false, captureCancelled: true };
+				const { response } = await dialog.showMessageBox(parent, {
+					signal,
 					type: "warning",
 					title: nativeT(screenDenied ? "screenPermissionTitle" : "micPermissionTitle"),
 					message: nativeT(
@@ -237,6 +263,7 @@ export async function startMacCapture(
 					await shell.openExternal(
 						getMacPrivacySettingsUrl(screenDenied ? "screen" : "microphone"),
 					);
+				if (signal.aborted) return { success: false, captureCancelled: true };
 				return {
 					success: false,
 					message: screenDenied
@@ -244,6 +271,9 @@ export async function startMacCapture(
 						: "Microphone permission not granted. Please allow access in System Settings.",
 					userNotified: true,
 				};
+			} catch (error) {
+				if (signal.aborted) return { success: false, captureCancelled: true };
+				throw error;
 			} finally {
 				clearFailedStart(captProc);
 			}
@@ -274,7 +304,7 @@ export async function startMacCapture(
 
 function clearFailedStart(captProc: ChildProcessWithoutNullStreams | null) {
 	try {
-		captProc?.kill();
+		if (captProc && captProc.exitCode === null && captProc.signalCode === null) captProc.kill();
 	} catch {
 		// The helper may already have exited.
 	}

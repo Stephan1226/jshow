@@ -14,6 +14,7 @@ export class RecordingOwnerRecovery {
 	}
 	private userRecording = false;
 	private startController?: AbortController;
+	private closedDuringStart = false;
 	private starting: Promise<unknown> = Promise.resolve();
 	private stopping: Promise<CaptureStopResult> | null = null;
 	private stopped: CaptureStopResult | null = null;
@@ -95,6 +96,7 @@ export class RecordingOwnerRecovery {
 		};
 		// Defer invocation so even a synchronous owner-loss event observes the pending start.
 		const controller = new AbortController();
+		this.closedDuringStart = false;
 		this.startController = controller;
 		const pending = Promise.resolve().then(() => start(controller.signal));
 		this.starting = pending;
@@ -113,7 +115,10 @@ export class RecordingOwnerRecovery {
 			if (!this.recovering) this.release();
 			throw error;
 		} finally {
-			if (this.startController === controller) this.startController = undefined;
+			if (this.startController === controller) {
+				this.startController = undefined;
+				if (this.closedDuringStart && !this.recovering) this.release();
+			}
 		}
 	}
 	/** React remounts can lose the controls without a WebContents navigation. */
@@ -146,6 +151,7 @@ export class RecordingOwnerRecovery {
 		// Unexpected helper termination is already surfaced by platform lifecycle handlers.
 		// Releasing here prevents a later HUD close from discarding recovered footage.
 		if (this.stopping) this.captureClosedWhileStopping = true;
+		else if (this.startController) this.closedDuringStart = true;
 		else if (!this.recovering) this.release();
 	}
 	private finishFailedStop() {
@@ -180,17 +186,15 @@ export class RecordingOwnerRecovery {
 		let reportResult: CaptureStopResult | undefined;
 		try {
 			const started = await this.starting.catch(() => undefined);
-			// There is no child to stop after a canceled preflight. A recovery
-			// probe here could otherwise discard an earlier unfinished take.
+			// Only a successful start can own a take to stop and discard.
+			// Probing after a failed attempt can find a previous user's file.
 			if (
 				!this.userRecording &&
 				!this.stopping &&
-				started &&
-				typeof started === "object" &&
-				"success" in started &&
-				started.success === false &&
-				"captureCancelled" in started &&
-				started.captureCancelled === true
+				(!started ||
+					typeof started !== "object" ||
+					!("success" in started) ||
+					started.success !== true)
 			)
 				return;
 			const actualRecording = this.stopping ? this.endedUserRecording : this.userRecording;

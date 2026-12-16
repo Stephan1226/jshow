@@ -11,6 +11,7 @@ import { hideCursor } from "../../cursorHider";
 import { applyWindowControl } from "../../windowControls";
 import { COUNTDOWN_SETTINGS_FILE, SHORTCUTS_FILE } from "../constants";
 import { recordingFocus } from "../recording/focus";
+import type { RecordingSessionLock } from "../recording/sessionLock";
 import {
 	type RecordingPreferencesPatch,
 	recordingPreferencesStore,
@@ -44,7 +45,9 @@ function getBrowserMicrophoneProfileFromEnv() {
 	};
 }
 
-export function registerSettingsHandlers() {
+export function registerSettingsHandlers(
+	sessionLock?: Pick<RecordingSessionLock, "startupSignal" | "isPending">,
+) {
 	ipcMain.handle(
 		"get-window-fullscreen",
 		(event) => BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false,
@@ -248,7 +251,8 @@ export function registerSettingsHandlers() {
 	ipcMain.handle("start-countdown", async (event, seconds: number) => {
 		if (countdownInProgress) return countdown.start(seconds);
 		const owner = event.sender;
-		const quit = quitSignal();
+		const startup = sessionLock?.startupSignal(owner.id);
+		const quit = startup ? AbortSignal.any([quitSignal(), startup]) : quitSignal();
 		if (quit.aborted || owner.isDestroyed()) return { success: false, cancelled: true };
 		const cancel = () => countdown.cancel();
 		const navigation = (
@@ -271,7 +275,12 @@ export function registerSettingsHandlers() {
 			owner.removeListener("render-process-gone", cancel);
 		}
 	});
-	ipcMain.handle("cancel-countdown", () => {
+	ipcMain.handle("cancel-countdown", (event, token?: unknown) => {
+		if (
+			token !== undefined &&
+			(typeof token !== "string" || !sessionLock?.isPending(event.sender.id, token))
+		)
+			return { success: false };
 		recordingFocus.stop();
 		return countdown.cancel();
 	});

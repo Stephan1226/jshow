@@ -74,3 +74,25 @@ it.each([
 	expect(stopWebcam).toHaveBeenCalledOnce();
 	expect(window.electronAPI.openSourceSelector).not.toHaveBeenCalled();
 });
+
+it("cancels the owning startup on a controls remount before native IPC responds", () => {
+	const cancel = vi.fn();
+	const recover = vi.fn();
+	vi.stubGlobal("window", {
+		electronAPI: { cancelRecordingStartup: cancel, recoverRecordingOwner: recover },
+	});
+	const context = {
+		recordingStartGeneration: { current: 1 },
+		startupToken: { current: "pending" },
+		nativeScreenRecording: { current: false },
+		pendingNativeCleanupPath: { current: null },
+		mediaRecorder: { current: null },
+		stopWebcamRecorder: vi.fn().mockResolvedValue(null),
+		cleanupCapturedMedia: vi.fn(),
+	};
+	useRecorderSubscriptions(context as unknown as Parameters<typeof useRecorderSubscriptions>[0]);
+	for (const effect of effects.splice(0)) effect()?.();
+	expect(cancel).toHaveBeenCalledExactlyOnceWith("pending");
+	expect(recover).not.toHaveBeenCalled();
+	expect(context.recordingStartGeneration.current).toBe(2);
+});

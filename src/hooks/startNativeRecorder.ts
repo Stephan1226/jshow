@@ -8,6 +8,7 @@ export async function startNativeRecorder(
 		| "systemAudioEnabled"
 		| "microphoneEnabled"
 		| "microphoneDeviceId"
+		| "startupToken"
 		| "nativeScreenRecording"
 		| "nativeWindowsRecording"
 		| "nativeWarmStartActive"
@@ -279,7 +280,9 @@ export async function startNativeRecorder(
 	} finally {
 		if (countdown) {
 			// Startup ended early; stop the countdown that was running alongside it.
-			await window.electronAPI.cancelCountdown().catch(() => undefined);
+			await window.electronAPI
+				.cancelCountdown(context.startupToken?.current)
+				.catch(() => undefined);
 			await countdown;
 		}
 	}

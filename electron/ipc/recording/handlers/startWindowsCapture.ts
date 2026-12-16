@@ -27,6 +27,7 @@ import { type NativeMacRecordingOptions, type SelectedSource } from "../../types
 import { getRecordingsDir, getScreen } from "../../utils";
 import { resolveWindowsCaptureTarget } from "../../windowsCaptureSelection";
 import { recordNativeCaptureDiagnostics } from "../diagnostics";
+import { checkCaptureFiles, duringStartup, waitForRecorder } from "../startup";
 import {
 	attachWindowsCaptureLifecycle,
 	isNativeWindowsCaptureAvailable,
@@ -37,7 +38,6 @@ import {
 	shouldStartWindowsBrowserMicrophoneFallback,
 	shouldUseWindowsBrowserMicrophoneFallback,
 } from "../windowsFallbacks";
-
 import type { RecordingHandlerContext } from "./handlerContext";
 
 const WINDOW_UNAVAILABLE =
@@ -59,7 +59,7 @@ export async function startWindowsCapture(
 	const { recordingProcessGuard, windowsFinalizer, windowsInterruptedRecovery, ownerRecovery } =
 		context;
 
-	const windowsCaptureAvailable = await isNativeWindowsCaptureAvailable();
+	const windowsCaptureAvailable = await duringStartup(isNativeWindowsCaptureAvailable(), signal);
 	if (signal.aborted) return { success: false, captureCancelled: true };
 	if (!windowsCaptureAvailable) {
 		return {
@@ -83,7 +83,7 @@ export async function startWindowsCapture(
 	let captureOutput = "";
 	try {
 		const exePath = getWindowsCaptureExePath();
-		const recordingsDir = await getRecordingsDir();
+		const recordingsDir = await duringStartup(getRecordingsDir(), signal);
 		if (signal.aborted) return { success: false, captureCancelled: true };
 		const timestamp = Date.now();
 		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
@@ -141,7 +141,7 @@ export async function startWindowsCapture(
 		} else {
 			// Windows Graphics Capture (WGC) requires a raw HMONITOR handle.
 			// We attempt to resolve the handle by matching the physical coordinates of the target display.
-			const monitors = await getMonitorHandles();
+			const monitors = await duringStartup(getMonitorHandles(), signal);
 			if (signal.aborted) return { success: false, captureCancelled: true };
 			const matchedMonitor = monitors.find(
 				(monitor) =>
@@ -208,6 +208,8 @@ export async function startWindowsCapture(
 			microphonePath,
 		});
 
+		const outputs = await checkCaptureFiles([tempVideoPath, tempSystemAudioPath, tempMicPath]);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 		setWindowsCaptureOutputBuffer("");
 		setWindowsCaptureTargetPath(outputPath);
 		setWindowsCaptureTempPath(tempVideoPath);
@@ -254,7 +256,12 @@ export async function startWindowsCapture(
 			);
 		}
 
-		const captureStart = await waitForWindowsCaptureStart(wcProc);
+		const captureStart = await waitForRecorder(
+			wcProc,
+			waitForWindowsCaptureStart(wcProc),
+			signal,
+			outputs,
+		);
 		const { captureSize } = captureStart;
 		const systemAudioCaptureUnavailable =
 			options?.capturesSystemAudio === true && captureStart.systemAudioCaptureUnavailable;
@@ -308,7 +315,7 @@ export async function startWindowsCapture(
 			helperSignal: wcProc?.signalCode,
 			error: String(error),
 		});
-		console.error("Failed to start native Windows capture:", error);
+		if (!signal.aborted) console.error("Failed to start native Windows capture:", error);
 		try {
 			if (wcProc) wcProc.kill();
 		} catch {
@@ -321,6 +328,7 @@ export async function startWindowsCapture(
 		setWindowsOrphanedMicAudioPath(null);
 		setWindowsCaptureStopRequested(false);
 		setWindowsCapturePaused(false);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 		if (/^ERROR: Invalid window handle \d+\r?$/m.test(captureOutput)) {
 			return { success: false, windowUnavailable: true, message: WINDOW_UNAVAILABLE };
 		}
