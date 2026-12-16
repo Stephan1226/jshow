@@ -52,6 +52,7 @@ vi.mock("../settings/recordingPreferencesStore", () => ({
 }));
 vi.mock("../utils", () => ({ parseJsonWithByteOrderMark: JSON.parse }));
 
+import { setAppQuitting } from "../../appLifecycle";
 import {
 	hasAppSetting,
 	readAppSettingsStoreWithStatus,
@@ -193,8 +194,30 @@ describe("inline recording countdown", () => {
 		registerSettingsHandlers();
 	});
 	afterEach(() => {
+		setAppQuitting(false);
 		mocks.handlers.get("cancel-countdown")?.();
 		vi.useRealTimers();
+	});
+
+	it.each(["quit", "reload"])("cancels the previous HUD countdown on %s", async (mode) => {
+		const sender = Object.assign(new EventEmitter(), { isDestroyed: () => false });
+		const start = mocks.handlers.get("start-countdown")!;
+		const pending = start({ sender }, 3);
+		sender.emit("did-start-navigation", { isMainFrame: true, isSameDocument: true });
+		sender.emit("did-start-navigation", { isMainFrame: false, isSameDocument: false });
+		expect(vi.getTimerCount()).toBe(1);
+		if (mode === "quit") {
+			setAppQuitting(true);
+			await expect(start({ sender }, 3)).resolves.toEqual({
+				success: false,
+				cancelled: true,
+			});
+			setAppQuitting(false);
+		} else sender.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
+		await expect(pending).resolves.toEqual({ success: false, cancelled: true });
+		expect(sender.listenerCount("did-start-navigation")).toBe(0);
+		expect(vi.getTimerCount()).toBe(0);
+		await expect(start({ sender }, 0)).resolves.toEqual({ success: true });
 	});
 
 	it("broadcasts inline ticks and clears the countdown after success", async () => {

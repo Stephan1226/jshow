@@ -19,6 +19,29 @@ async function drain() {
 }
 describe("native recording owner recovery", () => {
 	it.each([
+		"reload",
+		"destroy",
+		"unmount",
+	])("aborts preflight without stopping or discarding another take on %s", async (mode) => {
+		const { owner, deps, recovery } = setup();
+		const start = recovery.start(owner, async (signal) => {
+			await Promise.resolve();
+			return signal.aborted ? { success: false, captureCancelled: true } : { success: true };
+		});
+		if (mode === "destroy") owner.emit("destroyed");
+		else if (mode === "reload")
+			owner.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
+		else void recovery.recoverOwner(owner.id);
+		await expect(start).resolves.toEqual({ success: false, captureCancelled: true });
+		await recovery.recoverOwner(owner.id);
+		expect(deps.stop).not.toHaveBeenCalled();
+		expect(deps.discard).not.toHaveBeenCalled();
+		expect(deps.reset).toHaveBeenCalledOnce();
+		await expect(
+			recovery.start(owner, async (signal) => ({ success: !signal.aborted })),
+		).resolves.toEqual({ success: true });
+	});
+	it.each([
 		"result",
 		"throw",
 	])("allows discard to retry a failed stop (%s) and record again", async (failure) => {

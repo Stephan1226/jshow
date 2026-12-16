@@ -53,12 +53,14 @@ export async function startWindowsCapture(
 		| "ownerRecovery"
 	>,
 	source: SelectedSource,
+	signal: AbortSignal,
 	options?: NativeMacRecordingOptions,
 ) {
 	const { recordingProcessGuard, windowsFinalizer, windowsInterruptedRecovery, ownerRecovery } =
 		context;
 
 	const windowsCaptureAvailable = await isNativeWindowsCaptureAvailable();
+	if (signal.aborted) return { success: false, captureCancelled: true };
 	if (!windowsCaptureAvailable) {
 		return {
 			success: false,
@@ -82,6 +84,7 @@ export async function startWindowsCapture(
 	try {
 		const exePath = getWindowsCaptureExePath();
 		const recordingsDir = await getRecordingsDir();
+		if (signal.aborted) return { success: false, captureCancelled: true };
 		const timestamp = Date.now();
 		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
 		tempVideoPath = path.join(app.getPath("temp"), `jshow-native-${timestamp}.mp4`);
@@ -139,6 +142,7 @@ export async function startWindowsCapture(
 			// Windows Graphics Capture (WGC) requires a raw HMONITOR handle.
 			// We attempt to resolve the handle by matching the physical coordinates of the target display.
 			const monitors = await getMonitorHandles();
+			if (signal.aborted) return { success: false, captureCancelled: true };
 			const matchedMonitor = monitors.find(
 				(monitor) =>
 					monitor.x === Math.round(captureTarget.bounds.x) &&

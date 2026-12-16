@@ -67,6 +67,20 @@ describe("startNativeRecorder countdown overlap", () => {
 		vi.stubGlobal("window", { electronAPI: api });
 	});
 
+	it.each([
+		false,
+		true,
+	])("does not switch to browser capture after canceled startup (Windows %s)", async (useNativeWindowsCapture) => {
+		const context = createContext();
+		const started = startNativeRecorder(context, { ...options, useNativeWindowsCapture });
+		resolveNative({ success: false, captureCancelled: true });
+		await expect(started).resolves.toBe("failed");
+		expect(context.cleanupCapturedMedia).toHaveBeenCalledOnce();
+		expect(context.stopWebcamRecorder).toHaveBeenCalledOnce();
+		expect(api.cancelCountdown).toHaveBeenCalledOnce();
+		expect(api.setRecordingState).not.toHaveBeenCalled();
+	});
+
 	it("returns a failure when native capture has already notified the user", async () => {
 		const context = createContext();
 		const started = startNativeRecorder(context, options);

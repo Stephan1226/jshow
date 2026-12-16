@@ -37,6 +37,7 @@ vi.mock("./startWindowsCapture", () => ({
 	startWindowsCapture: mocks.startWindowsCapture,
 }));
 
+import { setAppQuitting } from "../../../appLifecycle";
 import { LinuxPortalSelectionCancelled } from "../linuxPortal";
 import { registerNativeStart } from "./nativeStart";
 
@@ -68,7 +69,8 @@ describe("registerNativeStart", () => {
 			},
 			ownerRecovery: {
 				sessionToken: 1,
-				start: (_sender: unknown, fn: () => unknown) => fn(),
+				start: (_sender: unknown, fn: (signal: AbortSignal) => unknown) =>
+					fn(new AbortController().signal),
 				captureExited: vi.fn(),
 			},
 		} as unknown as RecordingHandlerContext;
@@ -76,7 +78,25 @@ describe("registerNativeStart", () => {
 	});
 
 	afterEach(() => {
+		setAppQuitting(false);
 		Object.defineProperty(process, "platform", originalPlatform);
+	});
+
+	it("cancels a pending window lookup even if quitting has since been canceled", async () => {
+		Object.defineProperty(process, "platform", { value: "darwin" });
+		const handler = getStartHandler();
+		const pending = handler(trustedEvent, { id: "window:42:0", name: "Selection" });
+		expect(mocks.bringSelectedWindowForward).toHaveBeenCalledOnce();
+		setAppQuitting(true);
+		expect(await handler(trustedEvent, source)).toEqual({
+			success: false,
+			captureCancelled: true,
+		});
+		setAppQuitting(false);
+		expect(await pending).toEqual({ success: false, captureCancelled: true });
+		expect(mocks.startMacCapture).not.toHaveBeenCalled();
+		expect(await handler(trustedEvent, source)).toEqual({ success: true });
+		expect(mocks.startMacCapture).toHaveBeenCalledOnce();
 	});
 
 	it("lets the Windows capture helper bring the selected window to the foreground", async () => {
@@ -89,6 +109,7 @@ describe("registerNativeStart", () => {
 		expect(mocks.startWindowsCapture).toHaveBeenCalledWith(
 			expect.anything(),
 			selectedWindow,
+			expect.any(AbortSignal),
 			undefined,
 		);
 		expect(mocks.bringSelectedWindowForward).not.toHaveBeenCalled();

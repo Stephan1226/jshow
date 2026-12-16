@@ -37,6 +37,7 @@ export async function startMacCapture(
 	source: SelectedSource,
 	options: NativeMacRecordingOptions | undefined,
 	visibleWindowBounds: { x: number; y: number; width: number; height: number } | null,
+	signal: AbortSignal,
 ) {
 	const { recordingProcessGuard, ownerRecovery } = context;
 	if (process.platform !== "darwin") {
@@ -86,6 +87,7 @@ export async function startMacCapture(
 				? systemPreferences.askForMediaAccess("microphone")
 				: undefined,
 		]);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 		const timestamp = Date.now();
 		const outputPath = path.join(recordingsDir, `recording-${timestamp}.mp4`);
 		const capturesSystemAudio = Boolean(options?.capturesSystemAudio);
@@ -210,75 +212,41 @@ export async function startMacCapture(
 		console.error("Failed to start native ScreenCaptureKit recording:", error);
 		const errorStr = String(error);
 
-		// Detect TCC (screen recording permission) errors and show a helpful dialog
-		if (
+		// A permission result can arrive after the controls have been
+		// reloaded. Always release a failed helper, even if the dialog fails.
+		const screenDenied =
 			errorStr.includes("declined TCC") ||
-			errorStr.includes("declined TCCs") ||
-			errorStr.includes("SCREEN_RECORDING_PERMISSION_DENIED")
-		) {
-			const { response } = await dialog.showMessageBox({
-				type: "warning",
-				title: nativeT("screenPermissionTitle"),
-				message: nativeT("screenPermissionMessage"),
-				detail: nativeT("screenPermissionDetail"),
-				buttons: [nativeT("openSettings"), nativeT("cancel")],
-				defaultId: 0,
-				cancelId: 1,
-			});
-			if (response === 0) {
-				await shell.openExternal(getMacPrivacySettingsUrl("screen"));
-			}
+			errorStr.includes("SCREEN_RECORDING_PERMISSION_DENIED");
+		if (screenDenied || errorStr.includes("MICROPHONE_PERMISSION_DENIED")) {
 			try {
-				if (captProc) captProc.kill();
-			} catch {
-				/* ignore */
+				if (signal.aborted) return { success: false, captureCancelled: true };
+				const { response } = await dialog.showMessageBox({
+					type: "warning",
+					title: nativeT(screenDenied ? "screenPermissionTitle" : "micPermissionTitle"),
+					message: nativeT(
+						screenDenied ? "screenPermissionMessage" : "micPermissionMessage",
+					),
+					detail: nativeT(
+						screenDenied ? "screenPermissionDetail" : "micPermissionDetail",
+					),
+					buttons: [nativeT("openSettings"), nativeT("cancel")],
+					defaultId: 0,
+					cancelId: 1,
+				});
+				if (response === 0 && !signal.aborted)
+					await shell.openExternal(
+						getMacPrivacySettingsUrl(screenDenied ? "screen" : "microphone"),
+					);
+				return {
+					success: false,
+					message: screenDenied
+						? "Screen recording permission not granted. Please allow access in System Settings and restart the app."
+						: "Microphone permission not granted. Please allow access in System Settings.",
+					userNotified: true,
+				};
+			} finally {
+				clearFailedStart(captProc);
 			}
-			setNativeScreenRecordingActive(false);
-			setNativeCaptureProcess(null);
-			setNativeCaptureTargetPath(null);
-			setNativeCaptureSystemAudioPath(null);
-			setNativeCaptureMicrophonePath(null);
-			setNativeCaptureStopRequested(false);
-			setNativeCapturePaused(false);
-			return {
-				success: false,
-				message:
-					"Screen recording permission not granted. Please allow access in System Settings and restart the app.",
-				userNotified: true,
-			};
-		}
-
-		if (errorStr.includes("MICROPHONE_PERMISSION_DENIED")) {
-			const { response } = await dialog.showMessageBox({
-				type: "warning",
-				title: nativeT("micPermissionTitle"),
-				message: nativeT("micPermissionMessage"),
-				detail: nativeT("micPermissionDetail"),
-				buttons: [nativeT("openSettings"), nativeT("cancel")],
-				defaultId: 0,
-				cancelId: 1,
-			});
-			if (response === 0) {
-				await shell.openExternal(getMacPrivacySettingsUrl("microphone"));
-			}
-			try {
-				if (captProc) captProc.kill();
-			} catch {
-				/* ignore */
-			}
-			setNativeScreenRecordingActive(false);
-			setNativeCaptureProcess(null);
-			setNativeCaptureTargetPath(null);
-			setNativeCaptureSystemAudioPath(null);
-			setNativeCaptureMicrophonePath(null);
-			setNativeCaptureStopRequested(false);
-			setNativeCapturePaused(false);
-			return {
-				success: false,
-				message:
-					"Microphone permission not granted. Please allow access in System Settings.",
-				userNotified: true,
-			};
 		}
 
 		recordNativeCaptureDiagnostics({
@@ -294,22 +262,27 @@ export async function startMacCapture(
 			fileSizeBytes: await getFileSizeIfPresent(nativeCaptureTargetPath),
 			error: String(error),
 		});
-		try {
-			if (captProc) captProc.kill();
-		} catch {
-			// ignore cleanup failures
-		}
-		setNativeScreenRecordingActive(false);
-		setNativeCaptureProcess(null);
-		setNativeCaptureTargetPath(null);
-		setNativeCaptureSystemAudioPath(null);
-		setNativeCaptureMicrophonePath(null);
-		setNativeCaptureStopRequested(false);
-		setNativeCapturePaused(false);
+		clearFailedStart(captProc);
+		if (signal.aborted) return { success: false, captureCancelled: true };
 		return {
 			success: false,
 			message: "Failed to start native ScreenCaptureKit recording",
 			error: String(error),
 		};
 	}
+}
+
+function clearFailedStart(captProc: ChildProcessWithoutNullStreams | null) {
+	try {
+		captProc?.kill();
+	} catch {
+		// The helper may already have exited.
+	}
+	setNativeScreenRecordingActive(false);
+	setNativeCaptureProcess(null);
+	setNativeCaptureTargetPath(null);
+	setNativeCaptureSystemAudioPath(null);
+	setNativeCaptureMicrophonePath(null);
+	setNativeCaptureStopRequested(false);
+	setNativeCapturePaused(false);
 }

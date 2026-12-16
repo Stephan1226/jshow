@@ -104,6 +104,12 @@ export async function startNativeRecorder(
 			return "finished";
 		}
 		if (!nativeResult.success) {
+			if (nativeResult.captureCancelled) {
+				setRecording(false);
+				cleanupCapturedMedia();
+				await stopWebcamRecorder();
+				return "failed";
+			}
 			if (useNativeWindowsCapture) {
 				if (nativeResult.windowUnavailable) {
 					void logNativeCaptureDiagnostics("start-native-screen-recording");
@@ -132,12 +138,6 @@ export async function startNativeRecorder(
 				}
 			} else if (useNativeLinuxPortalCapture) {
 				const reason = nativeResult.error ?? nativeResult.message ?? "";
-				if (nativeResult.captureCancelled) {
-					setRecording(false);
-					cleanupCapturedMedia();
-					await stopWebcamRecorder();
-					return "failed";
-				}
 				console.warn(
 					"Native Linux portal capture failed, falling back to browser capture:",
 					reason,

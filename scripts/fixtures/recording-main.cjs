@@ -7,6 +7,7 @@ const child = require("node:child_process");
 const { promisify } = require("node:util");
 const {
 	app,
+	ipcMain,
 	desktopCapturer,
 	shell,
 	systemPreferences,
@@ -33,9 +34,35 @@ const source = {
 	display_id: "fixture",
 	sourceType: "screen",
 };
-const state = { source, events: [], errors: [], revealed: null };
+const state = { source, events: [], errors: [], revealed: null, starts: 0, replies: [] };
 globalThis.recordingFixture = state;
-desktopCapturer.getSources = async () => [source];
+desktopCapturer.getSources = async (options) => {
+	if (
+		state.pauseStart &&
+		options?.thumbnailSize?.width === 1 &&
+		options?.thumbnailSize?.height === 1
+	) {
+		state.pauseStart = false;
+		state.waiting = true;
+		await new Promise((resolve) => {
+			globalThis.resumeSourceCheck = resolve;
+		});
+	}
+	return [source];
+};
+// Observe the handler's reply even when its originating document has gone.
+const handle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, listener) =>
+	channel === "start-native-screen-recording"
+		? handle(channel, async (...args) => {
+				const result = await listener(...args);
+				state.replies.push({
+					success: result.success,
+					canceled: result.captureCancelled === true,
+				});
+				return result;
+			})
+		: handle(channel, listener);
 systemPreferences.getMediaAccessStatus = (key) => (key === "screen" ? "granted" : "denied");
 systemPreferences.askForMediaAccess = async () => false;
 systemPreferences.isTrustedAccessibilityClient = () => true;
@@ -115,6 +142,7 @@ for (const op of ["spawn", "execFile", "execFileSync", "spawnSync", "exec", "exe
 			const config = JSON.parse(args[0][0]);
 			assert.equal(path.dirname(config.outputPath), path.join(profile, "recordings"));
 			assert(!config.capturesSystemAudio && !config.capturesMicrophone);
+			state.starts++;
 			const recorder = spawn(fixture, ...args);
 			recorder.stdout.on("data", (chunk) => state.events.push(chunk.toString().trim()));
 			recorder.stderr.on("data", (chunk) =>

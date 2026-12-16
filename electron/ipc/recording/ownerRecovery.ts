@@ -13,6 +13,7 @@ export class RecordingOwnerRecovery {
 		return this.session;
 	}
 	private userRecording = false;
+	private startController?: AbortController;
 	private starting: Promise<unknown> = Promise.resolve();
 	private stopping: Promise<CaptureStopResult> | null = null;
 	private stopped: CaptureStopResult | null = null;
@@ -33,7 +34,7 @@ export class RecordingOwnerRecovery {
 	) {}
 	async start<T>(
 		owner: Owner,
-		start: () => Promise<T>,
+		start: (signal: AbortSignal) => Promise<T>,
 	): Promise<T | { success: false; message: string }> {
 		// A replacement renderer can ask to record while its lost predecessor is
 		// still saving. Join that cleanup instead of leaving it with a stale error.
@@ -93,7 +94,9 @@ export class RecordingOwnerRecovery {
 			owner.removeListener("did-start-navigation", navigation);
 		};
 		// Defer invocation so even a synchronous owner-loss event observes the pending start.
-		const pending = Promise.resolve().then(start);
+		const controller = new AbortController();
+		this.startController = controller;
+		const pending = Promise.resolve().then(() => start(controller.signal));
 		this.starting = pending;
 		try {
 			const result = await pending;
@@ -109,6 +112,8 @@ export class RecordingOwnerRecovery {
 		} catch (error) {
 			if (!this.recovering) this.release();
 			throw error;
+		} finally {
+			if (this.startController === controller) this.startController = undefined;
 		}
 	}
 	/** React remounts can lose the controls without a WebContents navigation. */
@@ -170,10 +175,24 @@ export class RecordingOwnerRecovery {
 	private async recover() {
 		if (this.recovering || !this.owner) return;
 		this.recovering = true;
+		this.startController?.abort();
 		this.unwatch();
 		let reportResult: CaptureStopResult | undefined;
 		try {
-			await this.starting.catch(() => undefined);
+			const started = await this.starting.catch(() => undefined);
+			// There is no child to stop after a canceled preflight. A recovery
+			// probe here could otherwise discard an earlier unfinished take.
+			if (
+				!this.userRecording &&
+				!this.stopping &&
+				started &&
+				typeof started === "object" &&
+				"success" in started &&
+				started.success === false &&
+				"captureCancelled" in started &&
+				started.captureCancelled === true
+			)
+				return;
 			const actualRecording = this.stopping ? this.endedUserRecording : this.userRecording;
 			// Closing the HUD after a completed manual stop is normal. Windows can
 			// still have a main-process finishing step waiting on its renderer.

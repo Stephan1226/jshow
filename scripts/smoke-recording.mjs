@@ -288,6 +288,28 @@ try {
 		);
 	await expect(record).toBeVisible({ timeout: 15000 });
 	const source = (await state()).source;
+	// Replace the HUD document while its synthetic screen permission
+	// preflight is pending. A stale click must never launch the recorder.
+	await app.evaluate(() => {
+		globalThis.recordingFixture.pauseStart = true;
+	});
+	await hud.evaluate((source) => window.electronAPI.selectSource(source), source);
+	await expect(record).toBeEnabled();
+	await record.click();
+	await expect.poll(async () => (await state()).waiting, { timeout: 15000 }).toBe(true);
+	assert((await hud.evaluate(() => window.electronAPI.getActiveCountdown())).seconds > 0);
+	await hud.reload();
+	await expect(record).toBeVisible({ timeout: 15000 });
+	assert.deepEqual(await hud.evaluate(() => window.electronAPI.getActiveCountdown()), {
+		success: true,
+		seconds: null,
+	});
+	await app.evaluate(() => globalThis.resumeSourceCheck());
+	await expect.poll(async () => (await state()).replies.length, { timeout: 15000 }).toBe(1);
+	assert.equal((await state()).starts, 0, "The previous HUD started a recorder after reload");
+	assert.deepEqual((await state()).replies, [{ success: false, canceled: true }]);
+	assert.deepEqual(await mp4s(), []);
+	console.log("PASS · Replaced the HUD during permission preflight without launching a recorder");
 	await hud.evaluate(() => {
 		window.testRecordingStates = [];
 		window.electronAPI.onRecordingStateChanged(({ recording }) =>

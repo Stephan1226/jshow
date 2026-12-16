@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import { app, BrowserWindow, ipcMain } from "electron";
+import { quitSignal } from "../../appLifecycle";
 import {
 	hasAppSetting,
 	readAppSettingsStoreWithStatus,
@@ -247,8 +248,16 @@ export function registerSettingsHandlers() {
 	ipcMain.handle("start-countdown", async (event, seconds: number) => {
 		if (countdownInProgress) return countdown.start(seconds);
 		const owner = event.sender;
-		if (owner.isDestroyed()) return { success: false, cancelled: true };
+		const quit = quitSignal();
+		if (quit.aborted || owner.isDestroyed()) return { success: false, cancelled: true };
 		const cancel = () => countdown.cancel();
+		const navigation = (
+			event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
+		) => {
+			if (event.isMainFrame && !event.isSameDocument) cancel();
+		};
+		quit.addEventListener("abort", cancel, { once: true });
+		owner.on("did-start-navigation", navigation);
 		owner.once("destroyed", cancel);
 		owner.once("render-process-gone", cancel);
 		try {
@@ -256,6 +265,8 @@ export function registerSettingsHandlers() {
 			if (!result.success) recordingFocus.stop();
 			return result;
 		} finally {
+			quit.removeEventListener("abort", cancel);
+			owner.removeListener("did-start-navigation", navigation);
 			owner.removeListener("destroyed", cancel);
 			owner.removeListener("render-process-gone", cancel);
 		}

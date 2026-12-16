@@ -317,6 +317,7 @@ export async function probeLinuxPortalCapture(): Promise<LinuxPortalProbeResult>
 }
 
 export async function startLinuxPortalCapture(options: {
+	signal?: AbortSignal;
 	systemAudio: boolean;
 	startPaused?: boolean;
 	onUnexpectedExit?: () => void;
@@ -340,6 +341,7 @@ export async function startLinuxPortalCapture(options: {
 
 	const recordingsDir = await getRecordingsDir();
 	await fs.mkdir(recordingsDir, { recursive: true });
+	if (options.signal?.aborted) throw new LinuxPortalSelectionCancelled();
 	const timestamp = Date.now();
 	const outputPath = path.join(recordingsDir, `recording-${timestamp}.webm`);
 	const systemAudioPath = options.systemAudio
