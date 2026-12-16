@@ -70,7 +70,7 @@ for (const width of [1440, 800]) {
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		await installDesktopBridge(page, "preview.mp4", { signedIn: false, onboarded: true });
+		await installDesktopBridge(page);
 		await installDesktopBridgeOverrides(page, () => {
 			window.electronAPI.getEditorStartupView = () => "home";
 			window.electronAPI.getCurrentUpdateToastPayload = async () => null;

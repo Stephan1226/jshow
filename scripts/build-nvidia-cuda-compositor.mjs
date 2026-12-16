@@ -34,6 +34,14 @@ if (process.platform !== "win32") {
 	process.exit(0);
 }
 
+// CUDA is optional. Regular Windows capture and export use the Windows SDK.
+if (process.env.JSHOW_BUILD_CUDA !== "1" && !process.env.JSHOW_NVIDIA_VIDEO_CODEC_SDK_ROOT) {
+	console.log(
+		"[build-nvidia-cuda-compositor] Skipping optional CUDA build. Set JSHOW_BUILD_CUDA=1 to require it.",
+	);
+	process.exit(0);
+}
+
 if (!existsSync(path.join(sourceDir, "CMakeLists.txt"))) {
 	console.error("[build-nvidia-cuda-compositor] CMakeLists.txt not found at", sourceDir);
 	process.exit(1);

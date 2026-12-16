@@ -22,7 +22,9 @@ function getTargetConfigs() {
 			archTag: "darwin-x64",
 			swiftTarget: "x86_64-apple-macos14.0",
 		},
-	].filter(({ archTag }) => archTag === `darwin-${process.env.JSHOW_ARCH || process.arch}`);
+	].filter(
+		({ archTag }) => !process.env.JSHOW_ARCH || archTag === `darwin-${process.env.JSHOW_ARCH}`,
+	);
 }
 
 const helpers = [

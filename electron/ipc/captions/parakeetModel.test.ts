@@ -52,7 +52,7 @@ const directory = () => path.join(state.userData, "captions", "parakeet-tdt-0.6b
 async function createInstalledModel() {
 	await fs.mkdir(directory(), { recursive: true });
 	await fs.writeFile(
-		path.join(directory(), "jshow-model.json"),
+		path.join(directory(), "recordly-model.json"),
 		JSON.stringify({ revision: PARAKEET_MODEL_REVISION, verified: true }),
 	);
 	// Sparse files verify the readiness/length contract without allocating model data.
@@ -76,7 +76,7 @@ afterEach(async () => {
 describe("Parakeet model installation", () => {
 	it("rejects unverified directories even if their files exist", async () => {
 		await createInstalledModel();
-		await fs.rm(path.join(directory(), "jshow-model.json"));
+		await fs.rm(path.join(directory(), "recordly-model.json"));
 		expect(await getParakeetModelStatus()).toEqual({
 			success: true,
 			exists: false,
@@ -93,7 +93,7 @@ describe("Parakeet model installation", () => {
 			"decoder.int8.onnx",
 		);
 		await fs.writeFile(
-			path.join(directory(), "jshow-model.json"),
+			path.join(directory(), "recordly-model.json"),
 			JSON.stringify({ revision: "old", verified: true }),
 		);
 		await expect(assertParakeetModelDirectory(directory())).rejects.toThrow("outdated");

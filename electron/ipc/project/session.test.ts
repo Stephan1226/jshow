@@ -57,3 +57,34 @@ it("removes the manifest when there is neither a webcam nor a capture kind", asy
 
 	await expect(fs.access(getRecordingSessionManifestPath(videoPath))).rejects.toThrow();
 });
+
+it("restores a legacy webcam with its exact time offset and source kind", async () => {
+	const webcamPath = path.join(directory, "camera.mp4");
+	await fs.writeFile(webcamPath, "");
+	await fs.writeFile(
+		path.join(directory, "recording-1.recordly-session.json"),
+		JSON.stringify({
+			version: 2,
+			videoFileName: path.basename(videoPath),
+			webcamFileName: "camera.mp4",
+			timeOffsetMs: -254,
+			captureSourceKind: "window",
+		}),
+	);
+	await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({
+		videoPath,
+		webcamPath,
+		timeOffsetMs: -254,
+		captureSourceKind: "window",
+	});
+	await persistRecordingSessionManifest({
+		videoPath,
+		webcamPath,
+		timeOffsetMs: 23,
+		captureSourceKind: "screen",
+	});
+	await expect(resolveRecordingSession(videoPath)).resolves.toMatchObject({
+		timeOffsetMs: 23,
+		captureSourceKind: "screen",
+	});
+});

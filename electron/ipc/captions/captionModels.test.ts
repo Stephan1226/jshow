@@ -77,7 +77,7 @@ async function installed(id: "whisper-base" | "whisper-small") {
 	await fs.mkdir(dir, { recursive: true });
 	const file = WHISPER_CAPTION_FILES[id];
 	await fs.writeFile(
-		path.join(dir, "jshow-model.json"),
+		path.join(dir, "recordly-model.json"),
 		JSON.stringify({ revision: WHISPER_MODEL_REVISION, sha256: file.sha256, verified: true }),
 	);
 	const handle = await fs.open(path.join(dir, file.name), "w");

@@ -245,3 +245,15 @@ it("counts a newly protected source once when another media deletion fails", asy
 	});
 	expect(mocks.trashSources).toHaveBeenCalledExactlyOnceWith([failedSource]);
 });
+
+it.each([
+	"recordly",
+	"openscreen",
+])("saves a trusted existing .%s project in place", async (extension) => {
+	const legacy = path.join(projectsDirectory, "legacy." + extension);
+	setCurrentProjectPath(legacy);
+	const result = await handlers.get("save-project-file")!(event, project, "legacy", legacy);
+	expect(result).toMatchObject({ success: true, path: legacy });
+	expect(mocks.write).toHaveBeenCalledWith(legacy, expect.any(String));
+	expect(mocks.saveDialog).not.toHaveBeenCalled();
+});

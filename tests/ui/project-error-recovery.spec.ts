@@ -15,12 +15,12 @@ async function failPreviewAsUnsupported(preview: Locator) {
 	});
 }
 
-test("a rejected local MP4 attaches the failed HTTP and file evidence to the submitted report", async ({
+test("a rejected local MP4 attaches the failed HTTP and file evidence to a locally copied report", async ({
 	page,
 }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
-		const filePath = "/recordings/private-source.mp4";
+		const filePath = "/recordings/비공개 private-source.mp4";
 		const url = new URL("http://127.0.0.1:43199/video");
 		url.searchParams.set("path", filePath);
 		url.searchParams.set("token", "a".repeat(64));
@@ -52,22 +52,26 @@ test("a rejected local MP4 attaches the failed HTTP and file evidence to the sub
 			body: "",
 		});
 	});
-	const reports: Record<string, unknown>[] = [];
-	await page.route("**/functions/v1/submit-export-error", async (route) => {
-		reports.push(route.request().postDataJSON());
-		await route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: '{"success":true}',
-		});
-	});
 	await page.goto("/?windowType=editor");
+	const reports: Record<string, unknown>[] = [];
+	await page.exposeFunction("captureDiagnostics", (value: string) => {
+		reports.push(JSON.parse(value));
+	});
+	await page.evaluate(() => {
+		window.electronAPI.writeClipboardText = async (value) => {
+			await (
+				window as unknown as { captureDiagnostics: (value: string) => Promise<void> }
+			).captureDiagnostics(value);
+			return { success: true };
+		};
+	});
 	const popup = page.getByRole("dialog", { name: "The recording couldn’t be played" });
 	await expect(popup).toBeVisible({ timeout: 20_000 });
-	await popup.getByRole("button", { name: "Report Error", exact: true }).click();
-	await expect(popup.getByRole("button", { name: "Report sent", exact: true })).toBeDisabled();
+	await popup.getByRole("button", { name: "Copy details", exact: true }).click();
+	await expect(popup.getByRole("button", { name: "Copied", exact: true })).toBeDisabled();
 	expect(reports).toHaveLength(1);
-	const { previewFailures } = JSON.parse(reports[0].logs as string);
+	expect(JSON.stringify(reports[0])).not.toMatch(/비공개|private-source\.mp4|a{64}/);
+	const { previewFailures } = reports[0].logs as { previewFailures: { loadId: string }[] };
 	expect(failedLoadIds.size).toBe(2);
 	expect(previewFailures.map((failure: { loadId: string }) => failure.loadId)).toEqual([
 		...failedLoadIds,
@@ -136,7 +140,8 @@ test("localized media errors recover once even when the refreshed URL is unchang
 		"请尝试重新打开录制文件。如果仍无法播放，请导入受支持的视频或录制文件的其他副本。",
 	);
 	await popup.getByText("技术详情", { exact: true }).click();
-	await expect(popup).toContainText("无法加载视频 — preview.mp4");
+	await expect(popup).toContainText("录制：preview.mp4");
+	await expect(popup.locator("details p")).toHaveText("无法加载视频");
 	await expect(page.locator("html")).toHaveAttribute("data-media-refreshes", "1");
 });
 
@@ -248,19 +253,22 @@ test("preview failures use a dismissible popup without replacing the editor", as
 		animations: "disabled",
 	});
 	const reports: Record<string, unknown>[] = [];
-	await page.route("**/functions/v1/submit-export-error", async (route) => {
-		reports.push(route.request().postDataJSON());
-		await route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: '{"success":true}',
-		});
+	await page.exposeFunction("captureDiagnostics", (value: string) => {
+		reports.push(JSON.parse(value));
 	});
-	await popup.getByRole("button", { name: "Report Error", exact: true }).click();
-	await expect(popup.getByRole("button", { name: "Report sent", exact: true })).toBeDisabled();
+	await page.evaluate(() => {
+		window.electronAPI.writeClipboardText = async (value) => {
+			await (
+				window as unknown as { captureDiagnostics: (value: string) => Promise<void> }
+			).captureDiagnostics(value);
+			return { success: true };
+		};
+	});
+	await popup.getByRole("button", { name: "Copy details", exact: true }).click();
+	await expect(popup.getByRole("button", { name: "Copied", exact: true })).toBeDisabled();
 	expect(reports).toHaveLength(1);
-	expect(reports[0]).toMatchObject({ schemaVersion: 2, context: "project-load" });
-	const diagnostics = JSON.parse(reports[0].logs as string);
+	expect(reports[0]).toMatchObject({ context: "project-load" });
+	const diagnostics = reports[0].logs as { logs: string[]; operationHistory: unknown[] };
 	const previewLogs = (diagnostics.logs as string[])
 		.filter((log) => log.includes("Video load error"))
 		.join("\n");

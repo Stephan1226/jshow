@@ -1,34 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-test("upgrade stays secondary and project titles open or select the recording", async ({
-	page,
-}) => {
+test("local project titles open or select the recording", async ({ page }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
-		window.electronAPI.cloudShareManage = async () => ({ success: true, videos: [] });
-		// Discounts are shown only when returned by a verified public catalog.
-		window.electronAPI.cloudBilling = async ({ action }) => {
-			if (action !== "catalog") return { success: false, httpStatus: 404 };
-			return {
-				success: true,
-				prices: [
-					{
-						interval: "monthly",
-						currency: "usd",
-						unitAmount: 900,
-						regularUnitAmount: 1500,
-						promotion: "early_bird",
-					},
-				],
-				limits: {
-					freeRecordingLimit: 5,
-					freeMaxRecordingBytes: 1_000_000_000,
-					plusMaxRecordingBytes: 10_000_000_000,
-					storageLimitBytes: null,
-				},
-			};
-		};
 		window.electronAPI.listProjectFiles = async () => ({
 			success: true,
 			entries: [
@@ -51,30 +26,19 @@ test("upgrade stays secondary and project titles open or select the recording", 
 	await expect(page.getByRole("button", { name: "Home", exact: true })).toBeVisible({
 		timeout: 30000,
 	});
-	const upgrade = page
-		.locator(".editor-header")
-		.getByRole("button", { name: "Upgrade, 40% off", exact: true });
-	await expect(upgrade).toHaveClass(/button--secondary/);
-	await expect(upgrade).not.toHaveClass(/plus-badge/);
-	await expect(upgrade.getByText("40% off", { exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: /Upgrade/ })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Export", exact: true })).toHaveClass(
 		/button--primary/,
 	);
 	await page.screenshot({
-		path: test.info().outputPath("editor-secondary-upgrade.png"),
+		path: test.info().outputPath("editor-local.png"),
 		animations: "disabled",
 	});
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
 	await expect(home.getByRole("heading", { name: "Your projects", exact: true })).toBeVisible();
 	await expect(home.getByText("1 project", { exact: true })).toBeVisible();
-	await expect(home.getByText("Local only", { exact: true })).toBeVisible();
-	await expect(home.getByRole("button", { name: "Shared links", exact: true })).toBeVisible();
-	await expect(home.getByRole("button", { name: "Open raw folder", exact: true })).toHaveCount(0);
-	await home.getByRole("button", { name: "jshow account", exact: true }).click();
-	const menu = page.getByRole("dialog", { name: "Account menu", exact: true });
-	await expect(menu.getByRole("button", { name: "Open raw folder", exact: true })).toBeVisible();
-	await page.keyboard.press("Escape");
+	await expect(home.getByRole("button", { name: "Shared links", exact: true })).toHaveCount(0);
 	const title = "A detailed product walkthrough with a title that needs more than one line";
 	const thumbnail = home.getByRole("button", { name: title, exact: true });
 	const beforeHover = await thumbnail.boundingBox();

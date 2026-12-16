@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 for (const width of [1440, 800]) {
-	test(`Home and editor share chrome, with the account button in Home at ${width}px`, async ({
+	test(`Home and editor share chrome, with local settings in Home at ${width}px`, async ({
 		page,
 	}) => {
 		test.setTimeout(60000);
@@ -66,7 +66,7 @@ for (const width of [1440, 800]) {
 		await expect(
 			home
 				.getByLabel("Library navigation")
-				.getByRole("button", { name: "Feedback", exact: true }),
+				.getByRole("button", { name: "Settings", exact: true }),
 		).toBeVisible();
 		const homeHeader = home.locator(".app-frame-header");
 		expect(await homeHeader.boundingBox()).toEqual(headerBounds);
@@ -74,7 +74,7 @@ for (const width of [1440, 800]) {
 			name: "jshow account",
 			exact: true,
 		});
-		await expect(homeAccount).toBeVisible();
+		await expect(homeAccount).toHaveCount(0);
 		expect(
 			await home.locator(".app-frame-surface").evaluate((element) => {
 				const style = getComputedStyle(element);
@@ -86,12 +86,6 @@ for (const width of [1440, 800]) {
 		await expect(
 			home.getByRole("button", { name: "Untitled Project", exact: true }),
 		).toHaveAttribute("aria-current", "true");
-		await homeAccount.click();
-		await expect(page.getByRole("dialog", { name: "Account menu", exact: true })).toBeVisible();
-		await page.keyboard.press("Escape");
-		await expect(page.getByRole("dialog", { name: "Account menu", exact: true })).toHaveCount(
-			0,
-		);
 		await expect(home).toBeVisible();
 		await home
 			.getByRole("textbox", { name: "Search projects", exact: true })

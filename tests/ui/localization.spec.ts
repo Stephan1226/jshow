@@ -26,22 +26,6 @@ const languageNames = [
 	"繁體中文",
 	"Türkçe",
 ];
-const expectedUpgradeLabels: Record<(typeof SUPPORTED_LOCALES)[number], string> = {
-	en: "Upgrade",
-	es: "Mejorar plan",
-	fr: "Changer d’offre",
-	de: "Upgrade",
-	it: "Passa al piano superiore",
-	nl: "Upgraden",
-	ko: "업그레이드",
-	ja: "アップグレード",
-	"pt-BR": "Fazer upgrade",
-	vi: "Nâng cấp",
-	"zh-CN": "升级",
-	"zh-TW": "升級",
-	tr: "Yükselt",
-};
-
 test("the language field keeps its box while the highlight slides between options", async ({
 	page,
 }) => {
@@ -102,14 +86,13 @@ test("language stays active when the native preference could not be saved", asyn
 });
 
 for (const [index, locale] of SUPPORTED_LOCALES.entries()) {
-	test(`language selection updates editor, settings, library and pricing in ${locale}`, async ({
+	test(`language selection updates editor, settings and library in ${locale}`, async ({
 		page,
 	}, info) => {
 		test.setTimeout(90000);
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		const settings = catalog(locale, "settings");
 		const ui = catalog(locale, "ui");
-		const billing = catalog(locale, "billing");
 		const common = catalog(locale, "common");
 		const editor = catalog(locale, "editor");
 		await installDesktopBridge(page);
@@ -198,28 +181,14 @@ for (const [index, locale] of SUPPORTED_LOCALES.entries()) {
 		await expect(
 			library.getByRole("complementary", { name: ui.libraryNavigation }),
 		).toBeVisible();
-		const upgradeLabel = expectedUpgradeLabels[locale];
-		expect(billing.upgradeButtonLabel).toBe(upgradeLabel);
-		const escapedUpgradeLabel = upgradeLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-		const upgrade = library.getByRole("banner").getByRole("button", {
-			name: new RegExp(`^${escapedUpgradeLabel}(?:, .+)?$`),
-		});
-		await expect(upgrade).toBeVisible();
-		await expect(upgrade.getByText(upgradeLabel, { exact: true })).toBeVisible();
-		await upgrade.click();
-		const pricing = page.getByRole("dialog", { name: "jshow Plus", exact: true });
-		await expect(pricing).toBeVisible();
-		const pricingHeading = pricing.getByRole("heading", { level: 2 });
-		await expect(pricingHeading).toBeVisible();
-		await expect(pricingHeading).toHaveText(billing.upgradeHeading.replace("{{plus}}", "Plus"));
-		await expect(pricing.getByText(billing.outcomeStorageTitle, { exact: true })).toBeVisible();
-		await expect(pricing).not.toContainText(/\b(?:ui|billing|settings)\.[a-zA-Z]/);
-		await page.setViewportSize({ width: 440, height: 820 });
-		await pricing.screenshot({
-			path: info.outputPath(`pricing-${locale}.png`),
+		await expect(library.getByRole("button", { name: ui.settings, exact: true })).toBeVisible();
+		await expect(library).not.toContainText(/\b(?:ui|settings)\.[a-zA-Z]/);
+		await page.setViewportSize({ width: 800, height: 820 });
+		await library.screenshot({
+			path: info.outputPath(`library-${locale}.png`),
 			animations: "disabled",
 		});
-		const overflow = await pricing.evaluate((element) => ({
+		const overflow = await library.evaluate((element) => ({
 			width: element.clientWidth,
 			scroll: element.scrollWidth,
 			nodes: [...element.querySelectorAll("*")]

@@ -1,9 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-test("unknown or empty shared content never displaces local projects, including focus refreshes", async ({
-	page,
-}) => {
+test("local projects keep their position on focus refreshes", async ({ page }) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.listProjectFiles = async () => ({
@@ -20,31 +18,15 @@ test("unknown or empty shared content never displaces local projects, including 
 				},
 			],
 		});
-		window.electronAPI.cloudShareManage = async () => {
-			document.documentElement.dataset.sharesPending = "true";
-			await new Promise<void>((resolve) =>
-				window.addEventListener("test-release-shares", () => resolve(), { once: true }),
-			);
-			delete document.documentElement.dataset.sharesPending;
-			return { success: true, videos: [] };
-		};
 	});
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
 	const card = home.getByRole("button", { name: "Stable demo", exact: true });
 	await expect(card).toBeVisible();
-	await expect(page.locator("html")).toHaveAttribute("data-shares-pending", "true");
-	await expect(home.getByRole("region", { name: "Recently shared videos" })).toHaveCount(0);
 	const before = await card.boundingBox();
-	await page.evaluate(() => window.dispatchEvent(new Event("test-release-shares")));
-	await expect(page.locator("html")).not.toHaveAttribute("data-shares-pending");
-	await expect.poll(async () => (await card.boundingBox())!.y).toBe(before!.y);
 	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-	await expect(page.locator("html")).toHaveAttribute("data-shares-pending", "true");
-	await expect(home.getByRole("region", { name: "Recently shared videos" })).toHaveCount(0);
 	expect((await card.boundingBox())!.y).toBe(before!.y);
-	await page.evaluate(() => window.dispatchEvent(new Event("test-release-shares")));
 });
 
 for (const empty of [false, true]) {
@@ -55,7 +37,6 @@ for (const empty of [false, true]) {
 		await installDesktopBridgeOverrides(
 			page,
 			(empty) => {
-				window.electronAPI.cloudShareManage = async () => ({ success: true, videos: [] });
 				const listProjectFiles = async () => ({
 					success: true as const,
 					entries: empty

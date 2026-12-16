@@ -88,6 +88,43 @@ import {
 const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
 const IS_SMOKE_EXPORT = process.env.JSHOW_SMOKE_EXPORT === "1";
 let startupWindowsReady = false;
+// Launch Services may deliver the document before app.whenReady or before React mounts.
+// Keep the path in the main process until the editor asks for it after loading.
+let pendingDocument: string | null = null;
+function showPendingDocument() {
+	if (
+		!startupWindowsReady ||
+		!pendingDocument ||
+		desktopRecordingActive ||
+		exportingRenderers.size
+	)
+		return;
+	closeOnboardingWindow();
+	const editor = createEditorWindowWrapper();
+	if (editor && isOwnedEditorWindow(editor)) editor.webContents.send("project-document-ready");
+}
+
+app.on("open-file", (event, filePath) => {
+	if (!path.isAbsolute(filePath) || path.extname(filePath).toLowerCase() !== ".jshow") return;
+	event.preventDefault();
+	pendingDocument = filePath;
+	showPendingDocument();
+});
+
+ipcMain.handle("take-project-document", (event) => {
+	const editor = BrowserWindow.fromWebContents(event.sender);
+	if (
+		!editor ||
+		!isOwnedEditorWindow(editor) ||
+		!isTrustedRenderer(event) ||
+		desktopRecordingActive ||
+		exportingRenderers.size
+	)
+		return null;
+	const document = pendingDocument;
+	pendingDocument = null;
+	return document;
+});
 let devOnboardingShown = false;
 initializeInstanceSession();
 
@@ -435,6 +472,7 @@ ipcMain.on("set-export-in-progress", (event, active: unknown) => {
 		exportingRenderers.add(id);
 	} else {
 		exportingRenderers.delete(id);
+		showPendingDocument();
 	}
 });
 
@@ -1181,7 +1219,7 @@ app.whenReady().then(async () => {
 			setDesktopPresenceRecording(recording);
 			if (recording) {
 				reassertHudOverlayMouseState();
-			}
+			} else if (pendingDocument) showPendingDocument();
 			// Idle updates also follow cancelled starts and discarded recordings.
 			// Only the explicit editor handoff should reveal/focus the editor.
 		},
@@ -1192,7 +1230,9 @@ app.whenReady().then(async () => {
 		app.on("browser-window-focus", () => void appLinks.markFocused());
 	}
 
-	if (IS_SMOKE_EXPORT || process.env.JSHOW_DEV_OPEN_RECORDING_INPUT) {
+	if (pendingDocument) {
+		showPendingDocument();
+	} else if (IS_SMOKE_EXPORT || process.env.JSHOW_DEV_OPEN_RECORDING_INPUT) {
 		await logSmokeExportGpuDiagnostics();
 		if (IS_SMOKE_EXPORT) {
 			const smokeSource =
@@ -1209,7 +1249,7 @@ app.whenReady().then(async () => {
 		return;
 	}
 
-	createWindow();
+	if (!getExistingEditorWindow() && !isCreatingEditorWindow && !mainWindow) createWindow();
 	if (app.isPackaged && readAppSetting("jshow.checkUpdates") !== false)
 		void checkForUpdates(false);
 

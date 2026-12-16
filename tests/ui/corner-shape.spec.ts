@@ -5,14 +5,14 @@ test("jshow uses squircle corners for surfaces and respects explicit round contr
 	page,
 }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
-	await installDesktopBridge(page, "preview.mp4", { signedIn: false, onboarded: false });
-	await page.goto("/?windowType=onboarding&onboardingPreview=1");
-	const popup = page.getByRole("dialog", { name: "Welcome to jshow" });
+	await installDesktopBridge(page);
+	await page.goto("/?windowType=onboarding");
+	const popup = page.getByRole("dialog", { name: "Permissions" });
 	await expect(popup).toBeVisible();
 	const artwork = popup.locator("[data-onboarding-artwork]");
 	await expect(artwork).toHaveCSS("corner-top-left-shape", /^(squircle|superellipse\(2\))$/);
 	await expect(artwork).toHaveCSS("border-bottom-left-radius", "0px");
-	await expect(popup.getByRole("button", { name: "Account", exact: true })).toHaveCSS(
+	await expect(popup.getByRole("button", { name: "Close", exact: true })).toHaveCSS(
 		"corner-top-left-shape",
 		/^(round|superellipse\(1\))$/,
 	);
@@ -22,7 +22,7 @@ test("jshow uses squircle corners for surfaces and respects explicit round contr
 		tile.className = "rounded-4xl";
 		tile.style.cssText =
 			"position:fixed;top:0;left:0;width:160px;height:160px;background:red;z-index:99999";
-		document.querySelector('[data-onboarding-state="login"]')?.append(tile);
+		document.querySelector("[data-recording-permissions]")?.append(tile);
 		const { left, top } = tile.getBoundingClientRect();
 		const measure = () => {
 			for (let offset = 0; offset < 20; offset += 0.25) {
@@ -52,7 +52,7 @@ test("jshow uses squircle corners for surfaces and respects explicit round contr
 			contents.style.cssText = "width:100%;height:100%;background:red";
 			tile.append(contents);
 			// Place the probe within the active dialog so its hit testing isn't inert.
-			document.querySelector('[data-onboarding-state="login"]')?.append(tile);
+			document.querySelector("[data-recording-permissions]")?.append(tile);
 			const containsCorner = () => document.elementFromPoint(8, 8) === contents;
 			tile.style.borderRadius = "32px";
 			const squircle = containsCorner();

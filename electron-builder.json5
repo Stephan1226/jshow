@@ -36,7 +36,7 @@
     // Speech model weights belong in userData after an explicit model download.
     "!**/ggml-*.bin",
     "!**/*.onnx",
-    "!**/jshow-model.json",
+    "!**/recordly-model.json",
     "!node_modules/ffmpeg-static/ffmpeg.sources/**",
     "!node_modules/ffmpeg-static/ffmpeg.exe.sources/**",
     "!windows-ffmpeg/**",

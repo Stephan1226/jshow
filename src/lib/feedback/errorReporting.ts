@@ -21,5 +21,6 @@ export async function reportError(
 	format: "mp4" | "gif" | "unknown" = "unknown",
 	prepareReport = () => buildErrorReport(error, context, format),
 ) {
-	await copyTextToClipboard(JSON.stringify(await prepareReport(), null, 2));
+	const { logs, ...report } = await prepareReport();
+	await copyTextToClipboard(JSON.stringify({ ...report, logs: JSON.parse(logs) }, null, 2));
 }

@@ -600,8 +600,12 @@ export function registerProjectHandlers() {
 				const preparedProject = ensureProjectDataHasProjectId(projectData);
 				const trustedExistingProjectPath =
 					existingProjectPath &&
-					path.extname(existingProjectPath).toLowerCase() ===
-						`.${PROJECT_FILE_EXTENSION}` &&
+					(path.extname(existingProjectPath).toLowerCase() ===
+						`.${PROJECT_FILE_EXTENSION}` ||
+						(isTrustedProjectPath(existingProjectPath) &&
+							LEGACY_PROJECT_FILE_EXTENSIONS.includes(
+								path.extname(existingProjectPath).slice(1).toLowerCase(),
+							))) &&
 					(isTrustedProjectPath(existingProjectPath) ||
 						isPathInsideDirectory(existingProjectPath, projectsDir))
 						? path.resolve(existingProjectPath)

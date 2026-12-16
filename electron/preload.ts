@@ -1078,6 +1078,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		hideWhileRecording?: boolean;
 		launchAtLogin?: boolean;
 	}) => invokeWithDiagnostics("set-application-preferences", patch),
+	takeProjectDocument: () => ipcRenderer.invoke("take-project-document"),
+	onProjectDocumentReady: (callback: () => void) => {
+		const listener = () => callback();
+		ipcRenderer.on("project-document-ready", listener);
+		return () => ipcRenderer.removeListener("project-document-ready", listener);
+	},
 	onMenuLoadProject: (callback: () => void) => {
 		const listener = () => callback();
 		ipcRenderer.on("menu-load-project", listener);

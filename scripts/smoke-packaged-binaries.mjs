@@ -177,7 +177,10 @@ function getExpectedNativeHelperFiles(archTag) {
 			{ name: "whisper-cli.exe", label: "Whisper CLI runtime", executable: true },
 			{ name: "whisper-runtime.json", label: "Whisper runtime manifest" },
 		];
-		if (archTag === "win32-x64") {
+		if (
+			archTag === "win32-x64" &&
+			(process.env.JSHOW_BUILD_CUDA === "1" || process.env.JSHOW_NVIDIA_VIDEO_CODEC_SDK_ROOT)
+		) {
 			helpers.push({
 				name: "jshow-nvidia-cuda-compositor.exe",
 				label: "NVIDIA CUDA compositor helper",

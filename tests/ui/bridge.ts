@@ -21,6 +21,8 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 			const folderKey = "jshow.project-folders.v1";
 			const nativeFolderKey = "test-native-project-folders";
 			const getAppSetting = (key: string) => {
+				if (key === "jshow.checkUpdates")
+					return JSON.parse(sessionStorage.getItem(key) ?? "null");
 				if (key === folderKey)
 					return JSON.parse(sessionStorage.getItem(nativeFolderKey) || "null");
 				if (key !== "jshow.editor.preferences.v2") return null;
@@ -80,6 +82,8 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 						error: "Unavailable",
 					}),
 					setAppSetting: (key: string, value: unknown) => {
+						if (key === "jshow.checkUpdates")
+							sessionStorage.setItem(key, JSON.stringify(value));
 						if (key === folderKey)
 							sessionStorage.setItem(nativeFolderKey, JSON.stringify(value));
 						return true;
@@ -216,8 +220,6 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 					setCurrentRecordingSession: success,
 					setHasUnsavedChanges: success,
 					onProjectThumbnailReady: subscribe,
-					getPendingAuthCallbackUrl: async () => null,
-					ackAuthCallbackUrl: success,
 					onMenuSaveProject: subscribe,
 					onMenuSaveProjectAs: subscribe,
 					onMenuLoadProject: subscribe,

@@ -54,7 +54,7 @@ for (const fails of [false, true]) {
 		);
 		const openRecordingSettings = async () => {
 			const home = await openDashboard(page);
-			await home.getByRole("button", {name: "Settings", exact: true}).click();
+			await home.getByRole("button", { name: "Settings", exact: true }).click();
 			await home.getByRole("tab", { name: "Recording", exact: true }).click();
 			return home.getByRole("switch", {
 				name: "Hide recording controls from captured video",
@@ -280,7 +280,7 @@ for (const failure of ["result", "error", "non-error"] as const) {
 			failure,
 		);
 		const home = await openDashboard(page);
-		await home.getByRole("button", {name: "Settings", exact: true}).click();
+		await home.getByRole("button", { name: "Settings", exact: true }).click();
 		await home.getByRole("tab", { name: "Recording", exact: true }).click();
 		const panel = home.getByRole("tabpanel", { name: /^Recording settings/ });
 		const retry = panel.getByRole("button", { name: "Try again", exact: true });
@@ -323,7 +323,7 @@ test("Settings uses compact themes and keyboard tabs, and persists appearance", 
 	test.setTimeout(90_000);
 	await installSettingsBridge(page);
 	const home = await openDashboard(page);
-	await home.getByRole("button", {name: "Settings", exact: true}).click();
+	await home.getByRole("button", { name: "Settings", exact: true }).click();
 	const sections = home.getByRole("tablist", { name: "Settings sections" });
 	await expect(sections).toBeVisible();
 	await expect(sections.getByRole("tab", { name: "General", exact: true })).toHaveAttribute(
@@ -349,7 +349,7 @@ test("Settings uses compact themes and keyboard tabs, and persists appearance", 
 	});
 	await page.reload();
 	await page.getByRole("button", { name: "Home", exact: true }).click();
-	await home.getByRole("button", {name: "Settings", exact: true}).click();
+	await home.getByRole("button", { name: "Settings", exact: true }).click();
 	await expect(home.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
 });
 

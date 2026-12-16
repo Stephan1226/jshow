@@ -145,7 +145,12 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 	const clipIds = new Set(sequenceClips.map(({ id }) => id));
 
 	return {
-		wallpaper: typeof editor.wallpaper === "string" ? editor.wallpaper : DEFAULT_WALLPAPER_PATH,
+		wallpaper:
+			editor.wallpaper === "/wallpapers/recordly-hero.png"
+				? "/wallpapers/jshow-hero.png"
+				: typeof editor.wallpaper === "string"
+					? editor.wallpaper
+					: DEFAULT_WALLPAPER_PATH,
 		shadowIntensity:
 			typeof editor.shadowIntensity === "number"
 				? editor.shadowIntensity

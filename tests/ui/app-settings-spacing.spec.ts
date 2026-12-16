@@ -23,26 +23,6 @@ for (const width of [1440, 760, 700, 420, 320]) {
 					preferences = { ...preferences, ...patch };
 					return preferences;
 				};
-				window.electronAPI.cloudBilling = async () => ({
-					success: true,
-					billing: {
-						plan: "pro",
-						subscriptionStatus: "active",
-						currentPeriodEnd: null,
-						cancelAtPeriodEnd: false,
-						checkoutAvailable: false,
-						checkoutIntervals: [],
-						portalAvailable: false,
-						prices: [],
-					},
-					usage: {
-						recordings: 2,
-						recordingLimit: null,
-						maxRecordingBytes: 1e10,
-						storageBytes: 1e8,
-						storageLimitBytes: 1e11,
-					},
-				});
 			});
 			await page.goto("/?windowType=editor");
 			await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -53,7 +33,6 @@ for (const width of [1440, 760, 700, 420, 320]) {
 			for (const category of [
 				"General",
 				"Shortcuts",
-				"Account",
 				"Recording",
 				"Motion",
 				...(process.env.JSHOW_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
@@ -126,19 +105,8 @@ for (const width of [1440, 760, 700, 420, 320]) {
 						`${category} card has rounded corners`,
 					).toBeGreaterThan(0);
 				}
-				if (category === "Account") {
-					for (const form of await panel.locator(".account-settings-form").all()) {
-						const title = (await form.locator("h3").boundingBox())!;
-						const field = (await form.locator(".textfield").boundingBox())!;
-						expect(Math.abs(field.y - title.y - title.height - 8)).toBeLessThan(1);
-					}
-				}
-				if (category === "Account" || category === "General") {
-					const fields = panel.locator(
-						category === "Account"
-							? ".account-settings-form input"
-							: ".settings-language-trigger",
-					);
+				if (category === "General") {
+					const fields = panel.locator(".settings-language-trigger");
 					for (const field of await fields.all()) {
 						const [color, groupColor] = await field.evaluate((element) => [
 							getComputedStyle(element).backgroundColor,
@@ -211,35 +179,6 @@ for (const width of [1440, 760, 700, 420, 320]) {
 					animations: "disabled",
 				});
 			}
-			await settings.getByRole("tab", { name: "Account", exact: true }).click();
-			const card = settings.locator(".account-settings-cloud .cloud-usage-card");
-			await expect(card.getByRole("heading", { name: "Cloud storage" })).toBeVisible();
-			const geometry = await card.evaluate((element) => {
-				const header = element.querySelector(".card__header")!.getBoundingClientRect();
-				const content = element.querySelector(".card__content")!.getBoundingClientRect();
-				return {
-					width: element.getBoundingClientRect().width,
-					headerBottom: header.bottom,
-					contentTop: content.top,
-				};
-			});
-			if (geometry.width <= 560)
-				expect(geometry.contentTop).toBeGreaterThan(geometry.headerBottom);
-			await card.scrollIntoViewIfNeeded();
-			await settings.screenshot({
-				path: `test-results/settings-spacing-${width}-${theme.toLowerCase()}-account-storage.png`,
-				animations: "disabled",
-			});
-			await settings.getByRole("tabpanel").evaluate((element) => {
-				element.scrollTop = element.scrollHeight;
-			});
-			await expect(
-				settings.getByRole("button", { name: "Sign out of all devices", exact: true }),
-			).toBeInViewport();
-			await settings.screenshot({
-				path: `test-results/settings-spacing-${width}-${theme.toLowerCase()}-account-bottom.png`,
-				animations: "disabled",
-			});
 		});
 	}
 }
@@ -262,8 +201,8 @@ test("permission recovery errors align with their row and retain error emphasis"
 		.getByRole("button", { name: "Open System Settings: Camera", exact: true })
 		.click();
 	const error = settings.getByRole("alert");
-	await expect(error).toHaveText("Could not open System Settings. Try again. Report Error");
-	await expect(error.getByRole("button", { name: "Report Error", exact: true })).toBeVisible();
+	await expect(error).toHaveText("Could not open System Settings. Try again. Copy details");
+	await expect(error.getByRole("button", { name: "Copy details", exact: true })).toBeVisible();
 	const style = await error.evaluate((element) => {
 		const description =
 			element.previousElementSibling!.querySelector(".settings-row-copy")!.lastElementChild!;

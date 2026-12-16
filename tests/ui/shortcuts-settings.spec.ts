@@ -17,11 +17,7 @@ test("Shortcuts has its own settings section with inline editing, save and reset
 	await page.goto("/?windowType=editor");
 	const dashboard = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
 	await expect(dashboard).toBeVisible({ timeout: 60000 });
-	await dashboard.getByRole("button", { name: "jshow account", exact: true }).click();
-	await page
-		.getByRole("dialog", { name: "Account menu", exact: true })
-		.getByRole("button", { name: "Settings", exact: true })
-		.click();
+	await dashboard.getByRole("button", { name: "Settings", exact: true }).click();
 	await expect(dashboard.getByRole("tab", { name: "General", exact: true })).toHaveAttribute(
 		"aria-selected",
 		"true",

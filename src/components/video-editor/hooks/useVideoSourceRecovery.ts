@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { beginAppOperation } from "@/lib/feedback/diagnostics";
 import { recordPreviewRecovery } from "@/lib/feedback/previewDiagnostics";
-import { errorSourceName } from "../project/projectLoadError";
 import { resolveVideoUrl } from "../projectPersistence";
 import type { useProjectState } from "../state/useProjectState";
 import type { VideoPlaybackProps, VideoSourceFailure } from "../videoPlayback/playbackTypes";
@@ -41,11 +40,9 @@ export function useVideoSourceRecovery(
 			const { project: current, attempt } = latest.current;
 			const { source } = attempt;
 			const showError = () => {
-				const details = source ? `${message} — ${errorSourceName(source)}` : message;
-				setReportedFailure(
-					failure ? { attempt, message: details, kind: failure.kind } : null,
-				);
-				current.setError(details);
+				setReportedFailure(failure ? { attempt, message, kind: failure.kind } : null);
+				// The dialog renders the file name separately. Keep it out of copied diagnostics.
+				current.setError(message);
 			};
 			if (!failure) {
 				showError();

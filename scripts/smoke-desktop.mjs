@@ -50,14 +50,52 @@ try {
 		),
 	);
 	assert.deepEqual(exposed, []);
+	assert.equal(
+		await page.evaluate(() => window.electronAPI.getAppSetting("jshow.checkUpdates")),
+		false,
+	);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	const launchUpdates = page.getByRole("switch", {
+		name: "Check for updates on launch",
+		exact: true,
+	});
+	await expect(launchUpdates).not.toBeChecked();
+	await launchUpdates.press("Space");
+	await expect(launchUpdates).toBeChecked();
+	await expect
+		.poll(() => page.evaluate(() => window.electronAPI.getAppSetting("jshow.checkUpdates")))
+		.toBe(true);
+	await launchUpdates.press("Space");
+	await expect(launchUpdates).not.toBeChecked();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
 	await page.getByRole("button", { name: "Export", exact: true }).click();
 	await expect(page.getByRole("grid", { name: "Format" })).toBeVisible();
 	await page.screenshot({ path: ".tmp/desktop-editor.png", animations: "disabled" });
+	await page.keyboard.press("Escape");
+	const project = path.join(profile, "Finder-test.jshow");
+	await writeFile(
+		project,
+		JSON.stringify({ version: 2, videoPath: media, editor: { wallpaper: "#145a62" } }),
+	);
+	await app.evaluate(({ app }, filePath) => {
+		app.emit("open-file", { preventDefault() {} }, filePath);
+	}, project);
+	await expect(page.locator(".editor-header-title")).toContainText("Finder-test", {
+		timeout: 10000,
+	});
+	await expect
+		.poll(() =>
+			page
+				.locator("video")
+				.evaluateAll((nodes) => nodes.some((node) => node.readyState >= 2)),
+		)
+		.toBe(true);
 	assert.deepEqual(failures, []);
 	console.log(
 		"PASS · Electron " +
 			runtime.version +
-			" loaded local media with no account or sharing bridge and opened the export menu",
+			" loaded local media with no account or sharing bridge and opened the export menu and a Finder document",
 	);
 } catch (error) {
 	for (const page of app?.windows() ?? []) {

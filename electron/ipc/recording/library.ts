@@ -114,6 +114,7 @@ function belongsToRecording(name: string, video: string) {
 				name,
 			)) ||
 		name === `${stem}.jshow-session.json` ||
+		name === `${stem}.recordly-session.json` ||
 		name === `${stem}.recording-session.json` ||
 		(name.startsWith(`${stem}-webcam.`) && /\.(?:mp4|webm|mov|mkv|avi)$/i.test(name))
 	);

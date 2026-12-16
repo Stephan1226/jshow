@@ -12,7 +12,9 @@ test("editor sections open at the top after scrolling another section", async ({
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(50);
 	await page.getByRole("radio", { name: "Cursor", exact: true }).click();
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
-	await expect(page.getByText("Cursor Size", { exact: true })).toBeInViewport();
+	await expect(
+		page.getByRole("slider", { name: "Cursor Size", exact: true }).locator("..").locator(".."),
+	).toBeInViewport();
 	await page.getByRole("radio", { name: "Scene", exact: true }).click();
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
 	await expect(page.getByRole("button", { name: "Add wallpaper", exact: true })).toBeInViewport();
@@ -36,12 +38,15 @@ for (const width of [1200, 420]) {
 		const panel = settings.getByRole("tabpanel");
 		const heading = settings.getByRole("heading", { name: "Settings", exact: true });
 		const navigation = settings.getByRole("tablist");
+		await panel.hover();
 		const headingBounds = await heading.boundingBox();
 		const navigationBounds = await navigation.boundingBox();
 		await panel.hover();
 		await page.mouse.wheel(0, 10000);
 		await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(50);
-		await expect(settings.getByText("Experimental updates", { exact: true })).toBeInViewport();
+		await expect(
+			settings.getByText("Check for updates on launch", { exact: true }),
+		).toBeInViewport();
 		expect(await heading.boundingBox()).toEqual(headingBounds);
 		expect(await navigation.boundingBox()).toEqual(navigationBounds);
 		await settings.screenshot({ path: test.info().outputPath("general-scrolled.png") });

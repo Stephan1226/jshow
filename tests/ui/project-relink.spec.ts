@@ -70,7 +70,7 @@ test("missing startup recording can be located without autosaving an empty edit"
 });
 
 test("Home can locate the unavailable recording of the startup project", async ({ page }) => {
-	await installDesktopBridge(page, undefined, { signedIn: false, onboarded: true });
+	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.loadCurrentProjectFile = async () => ({
 			success: false,

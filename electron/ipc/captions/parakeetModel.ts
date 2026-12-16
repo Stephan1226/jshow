@@ -31,7 +31,7 @@ export const PARAKEET_MODEL_FILES = [
 	},
 ] as const;
 const MODEL_URL = `https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/${PARAKEET_MODEL_REVISION}`;
-const READY_FILE = "jshow-model.json";
+const READY_FILE = "recordly-model.json";
 const totalBytes = PARAKEET_MODEL_FILES.reduce((sum, file) => sum + file.size, 0);
 
 type Progress = {

@@ -250,6 +250,42 @@ export function useProjectOpenActions({
 		latestOpen.current = handleOpenProjectFromLibrary;
 	}, [handleOpenProjectFromLibrary]);
 
+	// Use the library's unsaved-changes prompt and project validation for Finder opens.
+	useEffect(() => {
+		const api = window.electronAPI;
+		if (project.loading || !api?.takeProjectDocument) return;
+		let disposed = false;
+		let draining = false;
+		let requested = false;
+		const drain = async () => {
+			requested = true;
+			if (draining) return;
+			draining = true;
+			try {
+				while (requested && !disposed) {
+					requested = false;
+					if (opening.current) {
+						requested = true;
+						await new Promise((resolve) => setTimeout(resolve, 150));
+						continue;
+					}
+					const file = await api.takeProjectDocument();
+					if (file && mounted.current) await latestOpen.current(file);
+				}
+			} catch (error) {
+				recordAppDiagnostic("[project] Finder request failed", error);
+			} finally {
+				draining = false;
+			}
+		};
+		const unsubscribe = api.onProjectDocumentReady(() => void drain());
+		void drain();
+		return () => {
+			disposed = true;
+			unsubscribe();
+		};
+	}, [project.loading]);
+
 	const handleImportMediaOrProject = useCallback(async () => {
 		if (opening.current) return;
 		const operation = beginAppOperation("project.import");

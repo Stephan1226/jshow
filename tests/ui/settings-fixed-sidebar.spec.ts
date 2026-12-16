@@ -11,7 +11,7 @@ for (const height of [720, 600, 480, 360]) {
 		await expect(settings).not.toHaveAttribute("data-entering");
 		await page.setViewportSize({ width: 1000, height });
 		const navigation = settings.locator(".dashboard-settings-navigation");
-		const account = navigation.getByRole("button", { name: "Manage account", exact: true });
+		const shortcuts = navigation.getByRole("tab", { name: "Shortcuts", exact: true });
 		await test.info().attach("sidebar-layout", {
 			contentType: "application/json",
 			body: JSON.stringify(
@@ -42,14 +42,15 @@ for (const height of [720, 600, 480, 360]) {
 				}),
 			),
 		});
-		await expect(account).toBeInViewport({ ratio: 1 });
+		await expect(shortcuts).toBeInViewport({ ratio: 1 });
 		for (const tab of await navigation.getByRole("tab").all()) {
 			await expect(tab).toBeInViewport({ ratio: 1 });
 		}
+		// Wait for the resized dialog to settle before comparing wheel positions.
+		await navigation.hover();
 		const positions = await navigation
 			.getByRole("tab")
 			.evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().y));
-		await navigation.hover();
 		await page.mouse.wheel(0, 1000);
 		await expect
 			.poll(() =>
@@ -75,7 +76,7 @@ for (const height of [720, 600, 480, 360]) {
 					.evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().y)),
 			)
 			.toEqual(positions);
-		await expect(account).toBeInViewport({ ratio: 1 });
+		await expect(shortcuts).toBeInViewport({ ratio: 1 });
 		await settings.screenshot({ path: test.info().outputPath("fixed-sidebar.png") });
 	});
 }
@@ -126,14 +127,14 @@ for (const height of [600, 760]) {
 		const navigation = settings.locator(".dashboard-settings-navigation");
 		const panel = settings.getByRole("tabpanel");
 		const general = navigation.getByRole("tab", { name: "General", exact: true });
-		const account = navigation.getByRole("button", { name: "Manage account", exact: true });
+		const shortcuts = navigation.getByRole("tab", { name: "Shortcuts", exact: true });
 		await expect(general).toBeInViewport({ ratio: 1 });
-		await expect(account).toBeInViewport({ ratio: 1 });
+		await expect(shortcuts).toBeInViewport({ ratio: 1 });
 		const fixedBounds = async () => ({
 			settings: await settings.boundingBox(),
 			navigation: await navigation.boundingBox(),
 			general: await general.boundingBox(),
-			account: await account.boundingBox(),
+			shortcuts: await shortcuts.boundingBox(),
 			panel: await panel.boundingBox(),
 			ancestors: await panel.evaluate((element) => {
 				const offsets = [];
@@ -178,7 +179,9 @@ for (const height of [600, 760]) {
 			}),
 		});
 		await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(50);
-		await expect(settings.getByText("Experimental updates", { exact: true })).toBeInViewport();
+		await expect(
+			settings.getByText("Check for updates on launch", { exact: true }),
+		).toBeInViewport();
 		expect(await fixedBounds()).toEqual(before);
 		for (const target of [panel, navigation]) {
 			await target.hover();
@@ -193,77 +196,7 @@ for (const height of [600, 760]) {
 		await settleWheel();
 		expect(await fixedBounds()).toEqual(before);
 		await expect(general).toBeInViewport({ ratio: 1 });
-		await expect(account).toBeInViewport({ ratio: 1 });
+		await expect(shortcuts).toBeInViewport({ ratio: 1 });
 		await home.screenshot({ path: test.info().outputPath("home-settings-fixed.png") });
 	});
 }
-
-for (const { width, height, theme, signedIn } of [
-	{ width: 1000, height: 600, theme: "dark", signedIn: true },
-	{ width: 1280, height: 760, theme: "light", signedIn: true },
-	{ width: 1000, height: 600, theme: "light", signedIn: false },
-] as const) {
-	test(`Feedback keeps community links off the form (${theme}, ${width}×${height}, signedIn=${signedIn})`, async ({
-		page,
-	}) => {
-		test.setTimeout(60000);
-		await page.setViewportSize({ width, height });
-		await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
-		await installDesktopBridge(page, undefined, { signedIn });
-		await page.addInitScript((value) => localStorage.setItem("jshow.theme", value), theme);
-		await page.goto("/?windowType=editor");
-		await page.getByRole("button", { name: "Home", exact: true }).click();
-		const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
-		await expect(home.getByRole("button", { name: "Socials", exact: true })).toHaveCount(0);
-		await expect(home.getByRole("button", { name: "Contact", exact: true })).toHaveCount(0);
-		await home.getByRole("button", { name: "Feedback", exact: true }).click();
-		const feedback = page.getByRole("dialog", { name: "Send feedback", exact: true });
-		await expect(
-			feedback.getByRole("button", { name: /^(Contact|Socials|Join Discord)$/ }),
-		).toHaveCount(0);
-		const optIn = feedback.getByRole("checkbox", {
-			name: "Reply to my feedback (shares email)",
-		});
-		if (signedIn) {
-			const description = feedback.getByRole("textbox", { name: "Description" });
-			await description.fill("Keep my feedback draft");
-			await expect(
-				feedback.getByText("Reply to my feedback (shares email)", { exact: true }),
-			).toBeInViewport({ ratio: 1 });
-			await optIn.press("Space");
-			await expect(optIn).toBeChecked();
-			await page.keyboard.press("Escape");
-			await home.getByRole("button", { name: "Feedback", exact: true }).click();
-			await expect(description).toHaveValue("Keep my feedback draft");
-			await expect(optIn).not.toBeChecked();
-		} else {
-			await expect(optIn).toHaveCount(0);
-		}
-		await feedback.screenshot({ path: test.info().outputPath(`feedback-${theme}.png`) });
-	});
-}
-
-test("Japanese library keeps a single Upgrade action and localizes feedback consent", async ({
-	page,
-}) => {
-	test.setTimeout(60000);
-	await page.setViewportSize({ width: 1000, height: 600 });
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	await installDesktopBridge(page);
-	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ja"));
-	await page.goto("/?windowType=editor");
-	await page.getByRole("button", { name: "ホーム", exact: true }).click();
-	const home = page.getByRole("dialog", { name: "プロジェクト一覧", exact: true });
-	const header = home.locator(".app-frame-header");
-	const upgrade = home.getByRole("button", { name: "アップグレード", exact: true });
-	await expect(upgrade).toHaveCount(1);
-	await expect(upgrade).toBeInViewport({ ratio: 1 });
-	await expect(header.getByRole("button", { name: "アップグレード", exact: true })).toBeVisible();
-	await home.getByRole("button", { name: "フィードバック", exact: true }).click();
-	const feedback = page.getByRole("dialog", { name: "フィードバックを送信", exact: true });
-	await expect(
-		feedback.getByText("フィードバックへの返信を希望する（メールアドレスを共有）", {
-			exact: true,
-		}),
-	).toBeInViewport({ ratio: 1 });
-});

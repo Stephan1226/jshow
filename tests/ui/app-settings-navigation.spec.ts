@@ -21,12 +21,11 @@ test("Editor Settings opens General with wireframe previews and preserves the th
 		"Recording",
 		"Motion",
 		"Shortcuts",
-		"Account",
 		...(process.env.JSHOW_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
 	]);
 	await expect(settings.getByRole("radio")).toHaveCount(3);
 	await expect(
-		settings.getByRole("switch", { name: "Experimental updates", exact: true }),
+		settings.getByRole("switch", { name: "Check for updates on launch", exact: true }),
 	).toHaveCount(1);
 	await settings.getByText("Dark", { exact: true }).click();
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -83,34 +82,32 @@ test("Storage shows both locations, opens each folder and explains future-only c
 	await settings.screenshot({ path: "test-results/app-storage.png", animations: "disabled" });
 });
 
-test("Updates shows version, checks status and preserves channel on failure", async ({ page }) => {
+test("Updates checks the public fork on demand and remembers the launch setting", async ({
+	page,
+}) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
-		window.electronAPI.getUpdateStatusSummary = async () => ({
-			status: document.documentElement.dataset.checked ? "up-to-date" : "idle",
-			currentVersion: "1.4.0",
-			availableVersion: null,
-		});
+		let checks = 0;
 		window.electronAPI.checkForAppUpdates = async () => {
-			document.documentElement.dataset.checked = "true";
-			return { success: true, logPath: "/logs" };
+			document.documentElement.dataset.updateChecks = String(++checks);
 		};
-		window.electronAPI.setExperimentalUpdatesEnabled = async () => ({
-			success: false,
-			enabled: false,
-		});
 	});
 	await page.goto("/?windowType=editor");
 	const settings = await openSettings(page);
-	await settings.getByRole("tab", { name: "General", exact: true }).click();
-	await expect(settings.getByText("1.4.0", { exact: true })).toBeVisible();
-	await settings.getByRole("button", { name: "Check for updates", exact: true }).click();
-	await expect(settings.getByRole("status")).toHaveText("jshow is up to date.");
-	const toggle = settings.getByRole("switch", { name: "Experimental updates", exact: true });
-	await toggle.focus();
+	await expect(settings.getByText("jshow 3.0.0", { exact: true })).toBeVisible();
+	await settings.locator('.settings-info[aria-label="Check for updates on launch"]').hover();
+	await expect(page.getByText("GitHub · Stephan1226/jshow")).toBeVisible();
+	const toggle = settings.getByRole("switch", {
+		name: "Check for updates on launch",
+		exact: true,
+	});
+	await expect(toggle).toBeChecked();
 	await toggle.press("Space");
-	await expect(settings.getByRole("alert")).toContainText("Failed to change the update channel.");
-	await expect(settings.getByRole("button", { name: "Report Error", exact: true })).toBeVisible();
+	await expect(toggle).not.toBeChecked();
+	await settings.getByRole("button", { name: "Check for Updates…", exact: true }).click();
+	await expect(page.locator("html")).toHaveAttribute("data-update-checks", "1");
+	await page.reload();
+	await openSettings(page);
 	await expect(toggle).not.toBeChecked();
 	await settings.screenshot({ path: "test-results/app-updates.png", animations: "disabled" });
 });
@@ -136,68 +133,6 @@ test("Motion represents custom settings truthfully before applying a preset", as
 		settings.getByText("Custom · Your settings differ from these presets.", { exact: true }),
 	).toHaveCount(0);
 	await settings.screenshot({ path: "test-results/app-motion.png", animations: "disabled" });
-});
-
-test("dashboard profile deep links work repeatedly after internal category changes", async ({
-	page,
-}) => {
-	await installDesktopBridge(page);
-	await page.goto("/?windowType=editor");
-	await page.getByRole("button", { name: "Home", exact: true }).click();
-	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
-	const choose = async (entry: string) => {
-		await home.getByRole("button", { name: "jshow account", exact: true }).click();
-		await page
-			.getByRole("dialog", { name: "Account menu", exact: true })
-			.getByRole("button", { name: entry, exact: true })
-			.click();
-	};
-	await choose("Appearance");
-	await home.getByRole("tab", { name: "Motion", exact: true }).click();
-	await choose("Appearance");
-	await expect(home.getByRole("tab", { name: "General", exact: true })).toHaveAttribute(
-		"aria-selected",
-		"true",
-	);
-	await home.getByRole("tab", { name: "Account", exact: true }).click();
-	await choose("Settings");
-	await expect(home.getByRole("tab", { name: "General", exact: true })).toHaveAttribute(
-		"aria-selected",
-		"true",
-	);
-});
-
-test("Updates recovers from failed checks and failed channel loading", async ({ page }) => {
-	await installDesktopBridge(page);
-	await installDesktopBridgeOverrides(page, () => {
-		window.electronAPI.getExperimentalUpdatesEnabled = async () => {
-			if (document.documentElement.dataset.channelRetry !== "true")
-				throw Error("Unavailable");
-			return false;
-		};
-		window.electronAPI.checkForAppUpdates = async () => {
-			throw Error("Network unavailable");
-		};
-	});
-	await page.goto("/?windowType=editor");
-	const settings = await openSettings(page);
-	await settings.getByRole("tab", { name: "General", exact: true }).click();
-	const toggle = settings.getByRole("switch", { name: "Experimental updates", exact: true });
-	await expect(toggle).toBeDisabled();
-	await page.evaluate(() => {
-		document.documentElement.dataset.channelRetry = "true";
-	});
-	await settings.getByRole("button", { name: "Try again", exact: true }).click();
-	await expect(toggle).toBeEnabled();
-	const check = settings.getByRole("button", { name: "Check for updates", exact: true });
-	await check.click();
-	await expect(settings.getByRole("alert")).toContainText(
-		"Could not check for updates. Try again.",
-	);
-	await expect(settings.getByText("Network unavailable", { exact: true })).toBeHidden();
-	await settings.getByRole("button", { name: "Technical details", exact: true }).click();
-	await expect(settings.getByText("Network unavailable", { exact: true })).toBeVisible();
-	await expect(check).toBeEnabled();
 });
 
 test("Appearance and permission states use the selected application language", async ({ page }) => {
@@ -365,7 +300,7 @@ test("Settings sidebar slides the selection between distant categories", async (
 		".dashboard-settings-navigation .sliding-highlight[data-selection]",
 	);
 	await expect(selection).toHaveAttribute("data-visible", "");
-	await settings.getByRole("tab", { name: "Account", exact: true }).click();
+	await settings.getByRole("tab", { name: "Shortcuts", exact: true }).click();
 	await expect(selection).toHaveAttribute("data-test-motion", "highlight-slide");
 	await settings.getByRole("tab", { name: "General", exact: true }).click();
 	await expect(selection).toHaveAttribute("data-test-motion", "highlight-slide");

@@ -298,12 +298,7 @@ test("Home highlights follow borderless navigation, folders, and filters", async
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
-	const navigation = home.getByRole("navigation").filter({ hasText: "Shared links" });
-	await navigation.getByRole("button", { name: "Shared links" }).hover();
-	await expect(navigation.locator(".sliding-highlight[data-preview]")).toHaveAttribute(
-		"data-highlight-easing",
-		/^linear\(/,
-	);
+	const navigation = home.getByRole("navigation").filter({ hasText: "Home" });
 	await expect(navigation.getByRole("button", { name: "Home", exact: true })).toHaveAttribute(
 		"aria-current",
 		"page",

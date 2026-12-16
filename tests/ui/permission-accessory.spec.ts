@@ -46,13 +46,3 @@ for (const colorScheme of ["light", "dark"] as const) {
 		});
 	}
 }
-
-test("sign-in restores the divider between social providers and email", async ({ page }) => {
-	await page.setViewportSize({ width: 760, height: 760 });
-	await installDesktopBridge(page, "preview.mp4", { signedIn: false, onboarded: false });
-	await page.goto("/?windowType=onboarding&onboardingPreview=1");
-	const divider = page.locator("[data-signin-divider]");
-	await expect(divider).toBeVisible();
-	await expect(divider).toHaveText("or");
-	await expect(divider.getByRole("separator")).toHaveCount(2);
-});

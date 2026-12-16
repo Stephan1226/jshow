@@ -1145,6 +1145,8 @@ interface Window {
 			hideWhileRecording?: boolean;
 			launchAtLogin?: boolean;
 		}) => ReturnType<Window["electronAPI"]["getApplicationPreferences"]>;
+		takeProjectDocument: () => Promise<string | null>;
+		onProjectDocumentReady: (callback: () => void) => () => void;
 		onMenuLoadProject: (callback: () => void) => () => void;
 		onMenuSaveProject: (callback: () => void) => () => void;
 		onMenuSaveProjectAs: (callback: () => void) => () => void;
