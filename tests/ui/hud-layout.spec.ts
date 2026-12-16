@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installDesktopBridge } from "./bridge";
+import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 for (const reducedMotion of ["reduce", "no-preference"] as const) {
 	test(`HUD source label respects ${reducedMotion} motion preference on hover`, async ({
@@ -184,7 +184,15 @@ test("New recording mode starts the webcam with an editor still open and release
 
 test("floating webcam preview ignores a legacy saved resize preference", async ({ page }) => {
 	await installDesktopBridge(page);
-	await page.addInitScript(() => {
+	await installDesktopBridgeOverrides(page, () => {
+		navigator.mediaDevices.enumerateDevices = async () => [];
+		navigator.mediaDevices.getUserMedia = async () => {
+			const canvas = document.createElement("canvas");
+			canvas.width = canvas.height = 240;
+			const stream = canvas.captureStream(24);
+			canvas.getContext("2d")!.fillRect(0, 0, 240, 240);
+			return stream;
+		};
 		window.electronAPI.getMediaPermissionStatus = async () => ({
 			success: true,
 			microphone: "granted",

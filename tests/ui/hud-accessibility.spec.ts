@@ -117,3 +117,24 @@ test("Linux source list announces an empty result and describes the source type"
 		"Window",
 	);
 });
+
+test("Linux source enumeration can be retried after a failure", async ({ page }) => {
+	await installDesktopBridge(page);
+	await installDesktopBridgeOverrides(page, () => {
+		let calls = 0;
+		window.electronAPI.getPlatform = async () => "linux";
+		window.electronAPI.getSources = async () => {
+			calls += 1;
+			document.documentElement.dataset.requests = String(calls);
+			if (calls === 1) throw new Error("Test picker unavailable");
+			return [{ id: "screen:1:0", name: "Recovered display", display_id: "1" }];
+		};
+	});
+	await page.goto("/?windowType=source-selector");
+	await expect(page.getByRole("alert")).toContainText("Could not load recording sources.");
+	await expect(page.locator("html")).toHaveAttribute("data-requests", "1");
+	await page.getByRole("button", { name: "Refresh", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Recovered display" })).toBeVisible();
+	await expect(page.getByRole("alert")).toHaveCount(0);
+	await expect(page.locator("html")).toHaveAttribute("data-requests", "2");
+});

@@ -33,7 +33,12 @@ function LinuxSourceList() {
 	const [loading, setLoading] = useState(true);
 	const [selecting, setSelecting] = useState(false);
 	const [error, setError] = useState<string>();
+	const loadingSources = useRef(false);
 	const refresh = useCallback(async () => {
+		// Mount effects can replay while the operating system is still
+		// enumerating windows. Keep a single result and a single status.
+		if (loadingSources.current) return;
+		loadingSources.current = true;
 		setLoading(true);
 		setError(undefined);
 		try {
@@ -47,6 +52,7 @@ function LinuxSourceList() {
 		} catch {
 			setError(t("sourcesLoadError"));
 		} finally {
+			loadingSources.current = false;
 			setLoading(false);
 		}
 	}, [t]);

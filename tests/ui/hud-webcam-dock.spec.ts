@@ -1,7 +1,30 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-test("an unavailable camera replaces its preview and only sends a report on request", async ({
+async function watchLocalCopies(page: Page) {
+	const copies: unknown[] = [];
+	const uploads: string[] = [];
+	await page.exposeFunction("testCopyDiagnostics", (value: string) => {
+		copies.push(JSON.parse(value));
+	});
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.writeClipboardText = async (text) => {
+			await (
+				window as typeof window & { testCopyDiagnostics: (value: string) => Promise<void> }
+			).testCopyDiagnostics(text);
+			return { success: true };
+		};
+	});
+	await page.route("**/*", (route) => {
+		const request = route.request();
+		if (request.method() === "GET" || request.method() === "HEAD") return route.continue();
+		uploads.push(request.url());
+		return route.abort();
+	});
+	return { copies, uploads };
+}
+
+test("an unavailable camera replaces its preview and only copies details on request", async ({
 	page,
 }, testInfo) => {
 	await installDesktopBridge(page);
@@ -22,14 +45,10 @@ test("an unavailable camera replaces its preview and only sends a report on requ
 			throw new DOMException("Camera is already in use", "NotReadableError");
 		};
 	});
-	const reports: unknown[] = [];
-	await page.route("**/functions/v1/submit-export-error", async (route) => {
-		reports.push(route.request().postDataJSON());
-		await route.fulfill({ json: { success: true } });
-	});
+	const { copies, uploads } = await watchLocalCopies(page);
 	await page.goto("/?windowType=hud-overlay");
 	const preview = page.locator("[data-floating-webcam-preview]");
-	const report = preview.getByRole("button", { name: "Report Error" });
+	const report = preview.getByRole("button", { name: "Copy details" });
 	await expect(preview.getByText("Webcam unavailable", { exact: true })).toBeVisible();
 	await expect(preview.locator("[data-floating]")).not.toHaveCSS(
 		"background-color",
@@ -59,10 +78,11 @@ test("an unavailable camera replaces its preview and only sends a report on requ
 	await expect(report).toBeInViewport({ ratio: 1 });
 	await expect(bar).toBeInViewport({ ratio: 1 });
 	await capture("webcam-unavailable-compact.png");
-	expect(reports).toHaveLength(0);
+	expect(copies).toHaveLength(0);
 	await report.click();
-	await expect(preview.getByRole("button", { name: "Report sent" })).toBeDisabled();
-	expect(reports).toEqual([
+	await expect(preview.getByRole("button", { name: "Copied" })).toBeDisabled();
+	expect(uploads).toEqual([]);
+	expect(copies).toEqual([
 		expect.objectContaining({ context: "webcam", error: "Camera is already in use" }),
 	]);
 });
@@ -176,7 +196,7 @@ test("webcam and HUD stay docked across recording states and drag together withi
 	expect(narrowBar.y + narrowBar.height).toBeLessThanOrEqual(700);
 });
 
-test("a full disk during webcam recording explains the cause and keeps the code for reports", async ({
+test("a full disk during webcam recording explains the cause and keeps the code in local details", async ({
 	page,
 }, testInfo) => {
 	await installDesktopBridge(page);
@@ -230,11 +250,7 @@ test("a full disk during webcam recording explains the cause and keeps the code 
 			}),
 		});
 	});
-	const reports: unknown[] = [];
-	await page.route("**/functions/v1/submit-export-error", async (route) => {
-		reports.push(route.request().postDataJSON());
-		await route.fulfill({ json: { success: true } });
-	});
+	const { copies, uploads } = await watchLocalCopies(page);
 	await page.goto("/?windowType=hud-overlay");
 	await page.getByRole("button", { name: "Record", exact: true }).click();
 	const message =
@@ -250,7 +266,9 @@ test("a full disk during webcam recording explains the cause and keeps the code 
 		path: testInfo.outputPath("webcam-disk-full.png"),
 		animations: "disabled",
 	});
-	await preview.getByRole("button", { name: "Report Error" }).click();
-	await expect(preview.getByRole("button", { name: "Report sent" })).toBeDisabled();
-	expect(reports).toEqual([expect.objectContaining({ context: "webcam", error: message })]);
+	expect(copies).toHaveLength(0);
+	await preview.getByRole("button", { name: "Copy details" }).click();
+	await expect(preview.getByRole("button", { name: "Copied" })).toBeDisabled();
+	expect(uploads).toEqual([]);
+	expect(copies).toEqual([expect.objectContaining({ context: "webcam", error: message })]);
 });

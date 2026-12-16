@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installDesktopBridge } from "./bridge";
+import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 test("HUD close requests a native hide immediately", async ({ page }) => {
 	await installDesktopBridge(page);
@@ -24,7 +24,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 	}) => {
 		await page.emulateMedia({ reducedMotion });
 		await installDesktopBridge(page);
-		await page.addInitScript(() => {
+		await installDesktopBridgeOverrides(page, () => {
 			window.electronAPI.onRecordingStateChanged = (callback) => {
 				const listener = (event: Event) =>
 					callback({
@@ -39,28 +39,26 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 		await expect(
 			page.getByRole("group", { name: "Recording setup", exact: true }),
 		).toBeVisible();
-		const result = await page.evaluate(() => {
+		const result = await page.evaluate(async () => {
 			window.dispatchEvent(new CustomEvent("test-recording", { detail: true }));
-			return new Promise<{
-				animations: number;
-				from: string | number | null | undefined;
-				to: string | number | null | undefined;
-			}>((resolve) =>
-				requestAnimationFrame(() => {
-					const bar = document.querySelector<HTMLElement>(
-						"[data-recording-state=recording]",
-					)!;
-					const animations = bar.getAnimations();
-					const frames = (
-						animations[0]?.effect as KeyframeEffect | undefined
-					)?.getKeyframes();
-					resolve({
-						animations: animations.length,
-						from: frames?.[0]?.width,
-						to: frames?.[1]?.width,
-					});
-				}),
-			);
+			// The first animation frame can precede the React commit. Sample the
+			// first recording frame and report failure if no transition occurs.
+			const end = performance.now() + 5000;
+			while (performance.now() < end) {
+				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				const bar = document.querySelector<HTMLElement>("[data-recording-state=recording]");
+				if (!bar) continue;
+				const animations = bar.getAnimations();
+				const frames = (
+					animations[0]?.effect as KeyframeEffect | undefined
+				)?.getKeyframes();
+				return {
+					animations: animations.length,
+					from: frames?.[0]?.width,
+					to: frames?.[1]?.width,
+				};
+			}
+			throw new Error("Recording state did not reach the HUD");
 		});
 		if (reducedMotion === "reduce") expect(result.animations).toBe(0);
 		else {
