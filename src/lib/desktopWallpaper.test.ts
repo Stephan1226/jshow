@@ -115,7 +115,7 @@ describe("desktop wallpaper", () => {
 		expect(await getDesktopWallpaperPath()).toBeNull();
 		expect((await getAvailableWallpapers())[0]).toMatchObject({
 			id: "golden-gate-day-no-vignette",
-			label: "Golden Gate Day",
+			label: "Morning Harbor",
 			publicPath: "/wallpapers/golden-gate-day-no-vignette.png",
 		});
 		vi.stubGlobal("window", { electronAPI: {} });

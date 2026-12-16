@@ -27,14 +27,19 @@ test("wallpapers display ready cached thumbnails without waiting for a slow imag
 }) => {
 	test.setTimeout(60000);
 	await page.goto("/tests/ui/thumbnail-cache.html?wallpapers");
-	const ready = page
-		.getByRole("button", { name: "Windows 11 Bloom", exact: true })
-		.locator("img");
+	const ready = page.getByRole("button", { name: "Cobalt Shell", exact: true }).locator("img");
 	await expect(ready).toHaveAttribute("src", /^data:image\/jpeg;base64,/, { timeout: 20000 });
 	await expect
 		.poll(() => ready.evaluate((element: HTMLImageElement) => element.naturalWidth))
 		.toBeGreaterThan(0);
-	await expect(
-		page.getByRole("button", { name: "Golden Gate Day", exact: true }).locator("img"),
-	).not.toHaveAttribute("src");
+	const slow = page.getByRole("button", { name: "Morning Harbor", exact: true });
+	await expect(page.locator("html")).toHaveAttribute("data-waiting-for-harbor", "true");
+	await expect(slow).toBeVisible();
+	await expect(slow.locator("img")).toHaveCount(0);
+	await page.evaluate(() => window.dispatchEvent(new Event("complete-harbor-thumbnail")));
+	await expect(slow.locator("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+	await expect
+		.poll(() => slow.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
+		.toBeGreaterThan(0);
+	await expect(ready).toBeVisible();
 });
