@@ -1,4 +1,3 @@
-import { BrowserWindow } from "electron";
 import { showCursor } from "../../../cursorHider";
 import { hideAreaRecordingBorder, showAreaRecordingBorder } from "../../../windows";
 import { startWindowBoundsCapture, stopWindowBoundsCapture } from "../../cursor/bounds";
@@ -23,6 +22,7 @@ import {
 	setPendingCursorSamples,
 	windowsNativeCaptureActive,
 } from "../../state";
+import { emitRecordingState } from "../events";
 import { recordingFocus } from "../focus";
 import { isLinuxPortalCaptureActive } from "../linuxPortal";
 import { setRecordingZoomShortcutActive } from "../zoomShortcut";
@@ -99,14 +99,7 @@ export function applyRecordingState(
 	} else {
 		hideAreaRecordingBorder();
 	}
-	BrowserWindow.getAllWindows().forEach((window) => {
-		if (!window.isDestroyed()) {
-			window.webContents.send("recording-state-changed", {
-				recording,
-				sourceName: source.name,
-			});
-		}
-	});
+	emitRecordingState(recording, source.name);
 
 	if (onRecordingStateChange) {
 		onRecordingStateChange(recording, source.name);

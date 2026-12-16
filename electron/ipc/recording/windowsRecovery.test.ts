@@ -28,7 +28,11 @@ const { report, send, validate } = vi.hoisted(() => ({
 }));
 vi.mock("electron", () => ({
 	app: { getPath: () => os.tmpdir() },
-	BrowserWindow: { getAllWindows: () => [{ isDestroyed: () => false, webContents: { send } }] },
+	BrowserWindow: {
+		getAllWindows: () => [
+			{ isDestroyed: () => false, webContents: { isDestroyed: () => false, send } },
+		],
+	},
 }));
 vi.mock("./diagnostics", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./diagnostics")>()),

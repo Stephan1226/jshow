@@ -1,7 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
-import { BrowserWindow } from "electron";
 import { readWindowsCaptureHelperStages } from "../../../src/lib/feedback/nativeCaptureDiagnostics";
 import { getWindowsCaptureExePath } from "../paths/binaries";
 import {
@@ -28,7 +27,7 @@ import {
 import type { AudioSyncAdjustment, NativeCaptureDiagnostics } from "../types";
 import { moveFileWithOverwrite } from "../utils";
 import { recordNativeCaptureDiagnostics, validateRecordedVideo } from "./diagnostics";
-import { emitRecordingInterrupted } from "./events";
+import { emitRecordingInterrupted, emitRecordingState } from "./events";
 import { parseNativeCaptureInterruption } from "./interruption";
 import { attachNativeCaptureStdinLifecycle } from "./nativeCaptureCommand";
 import type { CaptureStopResult } from "./ownerRecovery";
@@ -302,14 +301,7 @@ export function attachWindowsCaptureLifecycle(
 		}
 
 		const sourceName = selectedSource?.name ?? "Screen";
-		BrowserWindow.getAllWindows().forEach((window) => {
-			if (!window.isDestroyed()) {
-				window.webContents.send("recording-state-changed", {
-					recording: false,
-					sourceName,
-				});
-			}
-		});
+		emitRecordingState(false, sourceName);
 
 		emitRecordingInterrupted("capture-stopped", message);
 	});

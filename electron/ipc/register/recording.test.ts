@@ -30,7 +30,12 @@ vi.mock("electron", () => ({
 			mocks.listeners.set(channel, listener),
 	},
 	BrowserWindow: {
-		getAllWindows: () => [{ isDestroyed: () => false, webContents: { send: mocks.broadcast } }],
+		getAllWindows: () => [
+			{
+				isDestroyed: () => false,
+				webContents: { isDestroyed: () => false, send: mocks.broadcast },
+			},
+		],
 	},
 	dialog: { showMessageBox: vi.fn() },
 	shell: { showItemInFolder: vi.fn(), openExternal: vi.fn() },
