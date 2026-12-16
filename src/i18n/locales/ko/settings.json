@@ -308,7 +308,9 @@
 			"previous": "이전 페이지",
 			"next": "다음 페이지",
 			"limit": "자막 전체는 50만 자, 10만 단어까지 가능합니다."
-		}
+		},
+		"spokenLanguage": "음성 언어",
+		"detectLanguage": "자동 감지"
 	},
 	"crop": {
 		"title": "비디오 자르기",

@@ -9,8 +9,10 @@ import {
 	loadEditorPreferences,
 	loadEditorPresets,
 	normalizeEditorPreferences,
+	normalizeEditorPresetSnapshot,
 	saveEditorPreferences,
 	saveEditorPresets,
+	serializeEditorPresetSnapshot,
 } from "./editorPreferences";
 import {
 	DEFAULT_AUTO_CAPTION_SETTINGS,
@@ -917,4 +919,14 @@ describe("camera shape preferences", () => {
 			}).webcam,
 		).toMatchObject({ shape: "rectangle", roundness: 0 });
 	});
+});
+
+it("ignores spoken language in visual preset signatures and legacy snapshots", () => {
+	const current = getDefaultEditorPresetSnapshot(null, "#ffffff");
+	const korean = {
+		...current,
+		autoCaptionSettings: { ...current.autoCaptionSettings, language: "ko" },
+	};
+	expect(serializeEditorPresetSnapshot(korean)).toBe(serializeEditorPresetSnapshot(current));
+	expect(normalizeEditorPresetSnapshot(korean).autoCaptionSettings.language).toBe("auto");
 });

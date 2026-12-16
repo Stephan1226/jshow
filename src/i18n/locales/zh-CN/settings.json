@@ -308,7 +308,9 @@
 			"previous": "上一页",
 			"next": "下一页",
 			"limit": "字幕总长度不得超过 50 万个字符和 10 万个单词。"
-		}
+		},
+		"spokenLanguage": "语音语言",
+		"detectLanguage": "自动检测"
 	},
 	"crop": {
 		"title": "裁剪视频",

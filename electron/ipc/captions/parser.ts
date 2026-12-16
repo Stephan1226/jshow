@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import type {
 	CaptionCuePayload,
 	CaptionWordPayload,
@@ -86,7 +87,7 @@ export function parseWhisperJsonWords(tokens: unknown): CaptionWordPayload[] {
 					text: part,
 					startMs: tokenStartMs,
 					endMs: tokenEndMs,
-					...(words.length > 0 && nextLeadingSpace ? { leadingSpace: true } : {}),
+					...(words.length > 0 ? { leadingSpace: nextLeadingSpace } : {}),
 				});
 			} else {
 				previousWord.text += part;
@@ -100,9 +101,48 @@ export function parseWhisperJsonWords(tokens: unknown): CaptionWordPayload[] {
 	return words.filter((word) => word.text.trim().length > 0);
 }
 
-export function parseWhisperJsonCues(content: string): CaptionCuePayload[] {
+/**
+ * whisper.cpp can divide the UTF-8 bytes of one character between JSON
+ * strings. In a byte-preserving (latin1) parse, collect adjacent fragments
+ * before decoding. A joined token spans only its actual first/last timestamps.
+ * Use the complete segment instead if the original text cannot be recovered.
+ */
+function restoreSplitTokens(tokens: unknown, segmentText: string): WhisperJsonToken[] {
+	if (!Array.isArray(tokens) || !segmentText) return [];
+	const groups: WhisperJsonToken[] = [];
+	const pieces: string[] = [];
+	let first: WhisperJsonToken | undefined;
+	const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 	try {
-		const parsed = JSON.parse(content) as {
+		for (let i = 0; i < tokens.length; i++) {
+			const token = tokens[i] as WhisperJsonToken;
+			if (typeof token?.text !== "string" || /[\u0100-\uffff]/.test(token.text)) return [];
+			first ??= token;
+			pieces.push(token.text);
+			const next = tokens[i + 1]?.text;
+			if (typeof next === "string" && (next.charCodeAt(0) & 0xc0) === 0x80) continue;
+			const text = decoder.decode(Buffer.from(pieces.join(""), "latin1"));
+			groups.push({ text, offsets: { from: first.offsets?.from, to: token.offsets?.to } });
+			pieces.length = 0;
+			first = undefined;
+		}
+	} catch {
+		return [];
+	}
+	const restored = groups
+		.map(({ text }) => (typeof text === "string" && !/^\[_[^\]]+\]$/.test(text) ? text : ""))
+		.join("")
+		.trim();
+	return restored === segmentText ? groups : [];
+}
+
+export function parseWhisperJsonCues(
+	content: string | Buffer,
+	damagedIds = new Set<string>(),
+): CaptionCuePayload[] {
+	try {
+		const decoded = content.toString();
+		const parsed = JSON.parse(decoded) as {
 			transcription?: unknown;
 		};
 
@@ -110,7 +150,13 @@ export function parseWhisperJsonCues(content: string): CaptionCuePayload[] {
 			return [];
 		}
 
-		return parsed.transcription
+		// The normal, valid UTF-8 case parses just once. Keep the ordinary
+		// decoded segment text as an independent check on recovered token bytes.
+		const raw =
+			Buffer.isBuffer(content) && !isUtf8(content)
+				? JSON.parse(content.toString("latin1")).transcription
+				: undefined;
+		const cues = parsed.transcription
 			.map((segment, index) => {
 				if (!segment || typeof segment !== "object") {
 					return null;
@@ -130,22 +176,33 @@ export function parseWhisperJsonCues(content: string): CaptionCuePayload[] {
 					return null;
 				}
 
-				const words = parseWhisperJsonWords(segmentData.tokens);
+				const damaged =
+					raw &&
+					Array.isArray(segmentData.tokens) &&
+					segmentData.tokens.some(
+						(token) => typeof token?.text === "string" && token.text.includes("\uFFFD"),
+					);
+				const rawText = raw?.[index]?.text;
+				const invalidSegment =
+					segmentText.includes("\uFFFD") &&
+					typeof rawText === "string" &&
+					!isUtf8(Buffer.from(rawText, "latin1"));
+				const words = parseWhisperJsonWords(
+					damaged
+						? restoreSplitTokens(raw?.[index]?.tokens, segmentText)
+						: segmentData.tokens,
+				);
 				const text = words.length > 0 ? buildCaptionTextFromWords(words) : segmentText;
+				const id = `caption-${index + 1}`;
+				// A legitimate U+FFFD from a valid UTF-8 string is still transcript text.
+				if (!words.length && (invalidSegment || (!segmentText && damaged)))
+					damagedIds.add(id);
 
-				if (!text) {
-					return null;
-				}
-
-				return {
-					id: `caption-${index + 1}`,
-					startMs,
-					endMs,
-					text,
-					...(words.length > 0 ? { words } : {}),
-				};
+				if (!text && !damagedIds.has(id)) return null;
+				return { id, startMs, endMs, text, ...(words.length > 0 ? { words } : {}) };
 			})
 			.filter((cue): cue is CaptionCuePayload => cue != null);
+		return cues;
 	} catch (error) {
 		console.warn("[auto-captions] Failed to parse Whisper JSON output:", error);
 		return [];

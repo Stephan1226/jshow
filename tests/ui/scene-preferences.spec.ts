@@ -160,6 +160,7 @@ test("saved presets keep distinct backgrounds through switching and reload", asy
 			"true",
 		);
 		await page.keyboard.press("Escape");
+		await expect(page.getByRole("dialog", { name: "Presets", exact: true })).toBeHidden();
 	};
 
 	await page.getByRole("button", { name: "Tahoe Dark", exact: true }).click();
@@ -367,5 +368,36 @@ test("image, video, solid color and gradient selections survive creating another
 			"true",
 		);
 		expect((await storedPreferences(page)).wallpaper).toBe(wallpaper);
+	}
+});
+
+test("saved and default appearance presets leave the project's spoken language intact", async ({
+	page,
+}) => {
+	await installSceneBridge(page);
+	await page.addInitScript(() => {
+		localStorage.setItem("jshow.captions.model", JSON.stringify("whisper-base"));
+		localStorage.setItem(
+			"jshow.editor.presets",
+			JSON.stringify([
+				{
+					id: "old",
+					name: "Legacy theme",
+					snapshot: { padding: 31, autoCaptionSettings: { language: "ja" } },
+				},
+			]),
+		);
+	});
+	await openScene(page, "/?windowType=editor");
+	const button = (name: string) => page.getByRole("button", { name, exact: true });
+	await page.getByRole("radio", { name: "Captions", exact: true }).click();
+	const language = page.getByRole("button", { name: /Spoken language/ });
+	await language.click();
+	await page.getByRole("option", { name: "Korean", exact: true }).click();
+	for (const name of ["Legacy theme", "Default"]) {
+		await button("Open presets").click();
+		await button(name).click();
+		await expect(page.getByRole("dialog", { name: "Presets", exact: true })).toBeHidden();
+		await expect(language).toContainText("Korean");
 	}
 });

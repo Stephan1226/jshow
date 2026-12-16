@@ -326,7 +326,9 @@
 			"previous": "前のページ",
 			"next": "次のページ",
 			"limit": "字幕全体の上限は 50 万文字、10 万語です。"
-		}
+		},
+		"spokenLanguage": "音声の言語",
+		"detectLanguage": "自動検出"
 	},
 	"crop": {
 		"title": "動画を切り抜き",

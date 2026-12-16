@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { app } from "electron";
+import { whisperLanguage } from "../../../src/shared/captionLanguages";
 import type { CaptionModelId } from "../../../src/shared/captionModels";
 import { getFfmpegBinaryPath } from "../ffmpeg/binary";
 import { getBundledWhisperExecutableCandidates } from "../paths/binaries";
@@ -355,8 +356,7 @@ async function generateCaptionsForSource(
 		if (useParakeet) {
 			cues = await transcribeParakeetAudio(wavPath, parakeetModelPath!);
 		} else {
-			const language =
-				options.language && options.language.trim() ? options.language.trim() : "auto";
+			const language = whisperLanguage(options.language);
 			const whisperBaseArgs = [
 				"-m",
 				whisperModelPath!,

@@ -7,7 +7,8 @@ import {
 	useState,
 } from "react";
 import { toast } from "@/components/ui/toast";
-import { useScopedT } from "@/contexts/I18nContext";
+import { useI18n, useScopedT } from "@/contexts/I18nContext";
+import { initialCaptionModel, whisperLanguage } from "@/shared/captionLanguages";
 import { type CaptionModelId, getCaptionModel, isCaptionModelId } from "@/shared/captionModels";
 import { resolveAutoCaptionSourcePath } from "../autoCaptionSource";
 import { type CaptionEditTarget, updateCaptionCuesForEditedTarget } from "../captionEditing";
@@ -25,6 +26,7 @@ type Translator = (
 ) => string;
 
 interface UseAutoCaptionControllerParams {
+	projectActivationRef: { current: number };
 	t: Translator;
 	videoPath: string | null;
 	setVideoPath: Dispatch<SetStateAction<string | null>>;
@@ -49,6 +51,7 @@ interface UseAutoCaptionControllerParams {
 }
 
 export function useAutoCaptionController({
+	projectActivationRef,
 	t,
 	videoPath,
 	setVideoPath,
@@ -65,25 +68,33 @@ export function useAutoCaptionController({
 	setWhisperModelDownloadProgress,
 	isGeneratingCaptions,
 	setIsGeneratingCaptions,
+	autoCaptionSettings,
 	setAutoCaptionSettings,
 	setAutoCaptions,
 	syncActiveVideoSource,
 }: UseAutoCaptionControllerParams) {
 	const te = useScopedT("editing");
+	const { locale } = useI18n();
 	const captionGenerationInFlightRef = useRef(false);
 	const activeSourceRef = useRef({ videoSourcePath, videoPath });
 	activeSourceRef.current = { videoSourcePath, videoPath };
 
-	const [captionModelId, setCaptionModelId] = useState<CaptionModelId>(() => {
+	const [pickedModel, setCaptionModelId] = useState<CaptionModelId | null>(() => {
 		const saved = window.electronAPI.getAppSetting?.("jshow.captions.model");
-		return isCaptionModelId(saved) ? saved : "parakeet-v3";
+		return isCaptionModelId(saved) ? saved : null;
 	});
-	const selectedModelRef = useRef(captionModelId);
-	selectedModelRef.current = captionModelId;
 	const modelOperationRef = useRef(false);
 	const [captionModelLoading, setCaptionModelLoading] = useState(true);
 	const [modelOperationActive, setModelOperationActive] = useState(false);
-
+	const suggested = initialCaptionModel(pickedModel, locale);
+	const selectedModelRef = useRef(suggested);
+	// Follow language changes until the user makes a choice. A pending
+	// download, deletion or generation must keep using its original model.
+	const captionModelId =
+		modelOperationActive || isGeneratingCaptions || whisperModelDownloadStatus === "downloading"
+			? selectedModelRef.current
+			: suggested;
+	selectedModelRef.current = captionModelId;
 	// Legacy path/state names remain compatible with saved editor preferences.
 	// Every selection is resolved against a verified managed installation.
 	useEffect(() => {
@@ -275,7 +286,9 @@ export function useAutoCaptionController({
 		captionGenerationInFlightRef.current = true;
 		setIsGeneratingCaptions(true);
 		try {
+			const activation = projectActivationRef.current;
 			const sourceAtStart = resolveAutoCaptionSourcePath(activeSourceRef.current);
+			const switchedProject = () => projectActivationRef.current !== activation;
 			let sourcePath = resolveAutoCaptionSourcePath({ videoSourcePath, videoPath });
 			if (!sourcePath) {
 				const sessionResult = await window.electronAPI.getCurrentRecordingSession?.();
@@ -294,6 +307,7 @@ export function useAutoCaptionController({
 				toast.error(te("noSourceVideo", "No source video is loaded"), captionFailureToast);
 				return;
 			}
+			if (switchedProject()) return;
 			let managedModelPath = downloadedWhisperModelPath;
 			if (!managedModelPath || whisperModelDownloadStatus !== "downloaded") {
 				managedModelPath = await downloadSelectedModel();
@@ -301,7 +315,10 @@ export function useAutoCaptionController({
 			}
 			// A first-use download can take minutes. Keep its original recording
 			// selected before syncing sources or starting transcription.
-			if (resolveAutoCaptionSourcePath(activeSourceRef.current) !== sourceAtStart) {
+			if (
+				switchedProject() ||
+				resolveAutoCaptionSourcePath(activeSourceRef.current) !== sourceAtStart
+			) {
 				toast.info(
 					te(
 						"captionSourceChanged",
@@ -313,8 +330,11 @@ export function useAutoCaptionController({
 			// Refreshing an unchanged session revokes active companion-audio URLs.
 			if (sourcePath !== videoSourcePath) {
 				await syncActiveVideoSource(sourcePath, webcamSourcePath);
+				if (switchedProject()) return;
+				const videoUrl = await resolveVideoUrl(sourcePath);
+				if (switchedProject()) return;
 				setVideoSourcePath(sourcePath);
-				setVideoPath(await resolveVideoUrl(sourcePath));
+				setVideoPath(videoUrl);
 			}
 			const result = await window.electronAPI.generateAutoCaptions({
 				videoPath: sourcePath,
@@ -326,9 +346,15 @@ export function useAutoCaptionController({
 							whisperModelPath: managedModelPath,
 							whisperExecutablePath: whisperExecutablePath ?? undefined,
 						}),
-				language: "auto",
+				language:
+					getCaptionModel(captionModelId).engine === "whisper"
+						? whisperLanguage(autoCaptionSettings.language)
+						: "auto",
 			});
-			if (resolveAutoCaptionSourcePath(activeSourceRef.current) !== sourcePath) {
+			if (
+				switchedProject() ||
+				resolveAutoCaptionSourcePath(activeSourceRef.current) !== sourcePath
+			) {
 				toast.info(
 					te(
 						"captionSourceChanged",
@@ -367,6 +393,8 @@ export function useAutoCaptionController({
 	}, [
 		te,
 		downloadSelectedModel,
+		autoCaptionSettings.language,
+		projectActivationRef,
 		captionModelId,
 		whisperExecutablePath,
 		isGeneratingCaptions,

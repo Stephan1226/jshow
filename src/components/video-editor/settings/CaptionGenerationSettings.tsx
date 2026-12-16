@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
+import { whisperLanguage, whisperLanguageOptions } from "@/shared/captionLanguages";
 import {
 	CAPTION_MODELS,
 	type CaptionModelId,
@@ -87,6 +88,7 @@ export function CaptionGenerationSettings({
 	const modelReady = Boolean(whisperModelPath) && whisperModelDownloadStatus === "downloaded";
 	const isBusy = isGeneratingCaptions || isDownloading || captionModelLoading;
 	const model = getCaptionModel(captionModelId);
+	const languages = model.engine === "whisper" ? whisperLanguageOptions(locale) : [];
 
 	return (
 		<section className="flex flex-col gap-5">
@@ -138,7 +140,7 @@ export function CaptionGenerationSettings({
 								value={option.id}
 								textValue={option.label}
 								aria-label={option.label}
-								aria-description={`${option.languageDescription} · ${Math.round(option.downloadBytes / 1_000_000)} MB`}
+								aria-description={`${tSettings(`captions.modelLanguages.${option.id}`, option.languageDescription)} · ${Math.round(option.downloadBytes / 1_000_000)} MB`}
 							>
 								<div className="flex flex-col gap-0.5 py-1">
 									<span className="text-xs font-medium">{option.label}</span>
@@ -161,6 +163,39 @@ export function CaptionGenerationSettings({
 					{" · "}
 					{tSettings("captions.wordTiming", "Word timing")}
 				</p>
+				{model.engine === "whisper" && (
+					<Select
+						aria-label={tSettings("captions.spokenLanguage", "Spoken language")}
+						value={whisperLanguage(autoCaptionSettings.language)}
+						disabled={isBusy || !onAutoCaptionSettingsChange}
+						onValueChange={(value) => {
+							if (value)
+								updateAutoCaptionSettings({ language: whisperLanguage(value) });
+						}}
+					>
+						<SelectTrigger className="h-9 w-full min-w-0 gap-2 text-xs">
+							<span className="shrink-0 text-muted-foreground">
+								{tSettings("captions.spokenLanguage", "Spoken language")}
+							</span>
+							<SelectValue className="min-w-0 truncate text-end" />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="auto">
+								{tSettings("captions.detectLanguage", "Auto-detect")}
+							</SelectItem>
+							{languages.map(({ code, label }) => (
+								<SelectItem
+									key={code}
+									value={code}
+									textValue={label}
+									aria-label={label}
+								>
+									{label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				)}
 				<div className="flex items-center gap-2">
 					<Button
 						type="button"

@@ -20,10 +20,22 @@ function IconRailTooltip({ label, children }: { label: string; children: ReactNo
 			<span
 				ref={triggerRef}
 				className="inline-flex"
-				onMouseEnter={() => setOpen(true)}
+				onMouseEnter={(event) =>
+					setOpen(
+						event.currentTarget.contains(event.target as Node) &&
+							!event.currentTarget.querySelector('[aria-expanded="true"]'),
+					)
+				}
 				onMouseLeave={() => setOpen(false)}
 				onFocus={(event) => {
-					if (event.target.matches(":focus-visible")) setOpen(true);
+					// Portalled preset controls bubble focus through this React
+					// wrapper but are not part of its DOM trigger. A stray tooltip
+					// would consume Escape before the menu can dismiss.
+					setOpen(
+						event.currentTarget.contains(event.target) &&
+							event.target.matches(":focus-visible") &&
+							!event.target.matches('[aria-expanded="true"]'),
+					);
 				}}
 				onBlur={() => setOpen(false)}
 				onPointerDown={() => setOpen(false)}

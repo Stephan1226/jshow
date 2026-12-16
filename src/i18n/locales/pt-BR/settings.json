@@ -308,7 +308,9 @@
 			"previous": "Página anterior",
 			"next": "Próxima página",
 			"limit": "O texto pode conter até 500.000 caracteres e 100.000 palavras."
-		}
+		},
+		"spokenLanguage": "Idioma do áudio",
+		"detectLanguage": "Detectar idioma"
 	},
 	"crop": {
 		"title": "Cortar vídeo",
