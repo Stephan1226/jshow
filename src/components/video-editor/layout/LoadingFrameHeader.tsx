@@ -1,7 +1,7 @@
 import { Skeleton } from "@heroui/react";
 import { AppFrameHeader } from "./AppFrameHeader";
 
-/** Reserve the same breadcrumb, actions and account space as the app header. */
+/** Reserve the same breadcrumb, actions and spacing as the app header. */
 export function LoadingFrameHeader({ home = false }: { home?: boolean }) {
 	return (
 		<AppFrameHeader>

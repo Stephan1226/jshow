@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "模擬權限",
 	"skipOnboarding": "略過初始設定",
-	"account": "帳戶",
 	"permissions": "權限",
-	"pages": "入門導覽頁面",
 	"welcomeTitle": "歡迎使用 {{brand}}",
 	"continue": "繼續",
 	"welcomeLabel": "歡迎使用 jshow",
@@ -29,7 +27,6 @@
 	"allow": "允許",
 	"permissionHelp": "變更權限後，可能需要重新啟動 jshow。",
 	"checkAgain": "重新檢查",
-	"backToAccount": "返回帳戶",
 	"back": "返回",
 	"startRecording": "開始錄影"
 }

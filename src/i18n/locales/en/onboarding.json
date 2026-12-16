@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "Simulate permissions",
 	"skipOnboarding": "Skip onboarding",
-	"account": "Account",
 	"permissions": "Permissions",
-	"pages": "Onboarding pages",
 	"welcomeTitle": "Welcome to {{brand}}",
 	"continue": "Continue",
 	"welcomeLabel": "Welcome to jshow",
@@ -29,7 +27,6 @@
 	"allow": "Allow",
 	"permissionHelp": "Permission changes may require restarting jshow.",
 	"checkAgain": "Check again",
-	"backToAccount": "Back to account",
 	"back": "Back",
 	"startRecording": "Start recording"
 }

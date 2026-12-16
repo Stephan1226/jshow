@@ -15,7 +15,9 @@ const dynamicKeys = [
 	...["classic", "editor", "strong", "typewriter", "deco", "simple", "modern", "clean"].map(
 		(key) => `editor.fontStyles.${key}`,
 	),
-	...["loving", "neutral", "angry"].map((key) => `common.feedback.${key}`),
+	...["screen", "accessibility", "otherDescription", "startRecording"].map(
+		(key) => `onboarding.${key}`,
+	),
 ];
 
 describe("computed translation keys", () => {

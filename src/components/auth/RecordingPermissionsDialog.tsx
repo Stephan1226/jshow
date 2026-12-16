@@ -46,10 +46,6 @@ export function RecordingPermissionsDialog({
 							/>
 						)}
 						<OnboardingLayout
-							stage="permissions"
-							canViewPermissions
-							showNavigation={false}
-							carousel
 							footer={
 								<OnboardingFooter>
 									<div aria-hidden="true" />

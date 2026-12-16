@@ -1,5 +1,5 @@
 import { Button } from "@heroui/react";
-import { ArrowLeft, Check } from "@phosphor-icons/react";
+import { Check } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ErrorReportButton } from "@/components/feedback/ErrorReportButton";
@@ -17,14 +17,12 @@ import { PermissionsConfetti } from "./PermissionsConfetti";
 type Permission = "screen" | "accessibility";
 
 export function OnboardingPermissions({
-	onBack,
 	onFinish,
 	preview = false,
 	persistRequest = true,
 	showFooter = true,
 	onReadyChange,
 }: {
-	onBack?: () => void;
 	onFinish?: () => void;
 	preview?: boolean;
 	persistRequest?: boolean;
@@ -174,14 +172,7 @@ export function OnboardingPermissions({
 
 	const footer = showFooter && onFinish && (
 		<OnboardingFooter>
-			{onBack ? (
-				<Button variant="ghost" aria-label={t("backToAccount")} onPress={onBack}>
-					<ArrowLeft size={16} />
-					{t("back")}
-				</Button>
-			) : (
-				<div />
-			)}
+			<div aria-hidden="true" />
 			<OnboardingPrimaryAction isDisabled={!canFinish} onPress={onFinish}>
 				{t("startRecording")}
 			</OnboardingPrimaryAction>
@@ -196,7 +187,7 @@ export function OnboardingPermissions({
 					<OnboardingHeader
 						centered
 						title={<OnboardingTitle text={t("welcomeTitle")} />}
-						description={t(preview ? "otherDescription" : "signedIn")}
+						description={t("otherDescription")}
 					/>
 				</OnboardingBody>
 				{footer}

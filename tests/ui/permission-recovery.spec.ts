@@ -122,3 +122,67 @@ test("permission recovery enables recording only after both grants", async ({ pa
 	await start.click();
 	await expect(page.locator("html")).toHaveAttribute("data-onboarding-closed", "true");
 });
+
+test("a Korean non-macOS permission dialog explains recording instead of a missing login label", async ({
+	page,
+}) => {
+	await installDesktopBridge(page);
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.getPlatform = async () => "win32";
+	});
+	await page.goto("/?windowType=onboarding");
+	const permissions = page.getByRole("dialog", { name: "권한", exact: true });
+	await expect(permissions).toContainText("화면은 녹화를 시작할 때만 캡처됩니다.", {
+		timeout: 15000,
+	});
+	await expect(permissions).not.toContainText(/로그인|계정|signedIn/);
+	const finish = permissions.getByRole("button", { name: "녹화 시작", exact: true });
+	await expect(finish).toBeEnabled();
+	await finish.click();
+	await expect(page.locator("html")).toHaveAttribute("data-onboarding-closed", "true");
+});
+
+test("the compact macOS permission window keeps the Korean button visible and waits for both grants", async ({
+	page,
+}) => {
+	await installDesktopBridge(page);
+	await page.setViewportSize({ width: 390, height: 568 });
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.resolveStartupOnboarding = async (action) => {
+			document.documentElement.dataset.permissionAction = action;
+			return true;
+		};
+		window.electronAPI.getScreenRecordingPermissionStatus = async () => ({
+			success: true,
+			status: "granted",
+		});
+		window.electronAPI.getAccessibilityPermissionStatus = async () => ({
+			success: true,
+			trusted: false,
+		});
+	});
+	await page.goto("/?windowType=onboarding&startup=1");
+	const permissions = page.getByRole("dialog", { name: "권한", exact: true });
+	await expect(permissions.getByText("화면 기록", { exact: true })).toBeVisible({
+		timeout: 15000,
+	});
+	await expect(permissions.getByText("손쉬운 사용", { exact: true })).toBeVisible();
+	const start = permissions.getByRole("button", { name: "녹화 시작", exact: true });
+	await expect(page.locator("html")).toHaveAttribute("data-permission-action", "show");
+	await expect(start).toBeDisabled();
+	await expect(start).toBeInViewport({ ratio: 1 });
+	await expect(permissions).not.toContainText(/로그인|계정|signedIn/);
+	await page.evaluate(() => {
+		window.electronAPI.getAccessibilityPermissionStatus = async () => ({
+			success: true,
+			trusted: true,
+		});
+		window.dispatchEvent(new Event("focus"));
+	});
+	await expect(start).toBeEnabled();
+	await expect(start).toBeInViewport({ ratio: 1 });
+	await start.click();
+	await expect(page.locator("html")).toHaveAttribute("data-permission-action", "continue");
+});

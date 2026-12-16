@@ -3,42 +3,12 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { JshowMark } from "@/components/ui/JshowMark";
-import { SlidingHighlight } from "@/components/ui/sliding-highlight";
-import { useScopedT } from "@/contexts/I18nContext";
 import "./Onboarding.css";
 
-export type OnboardingStage = "account" | "permissions";
-
-export function OnboardingLayout({
-	stage,
-	onStageChange,
-	canViewPermissions,
-	showPermissions = true,
-	showNavigation = true,
-	carousel = Boolean(onStageChange),
-	footer,
-	children,
-}: {
-	stage: OnboardingStage;
-	onStageChange?: (stage: OnboardingStage) => void;
-	canViewPermissions: boolean;
-	showPermissions?: boolean;
-	showNavigation?: boolean;
-	carousel?: boolean;
-	footer?: ReactNode;
-	children: ReactNode;
-}) {
-	const t = useScopedT("onboarding");
-	const stages = [
-		{ key: "account", label: t("account") },
-		...(showPermissions ? [{ key: "permissions" as const, label: t("permissions") }] : []),
-	] as const;
-	const reduceMotion = useReducedMotion();
-	const transition = { duration: reduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] as const };
+export function OnboardingLayout({ footer, children }: { footer: ReactNode; children: ReactNode }) {
 	return (
 		<div
-			data-onboarding-stage={stage}
-			data-onboarding-carousel={carousel ? "true" : undefined}
+			data-onboarding-stage="permissions"
 			className="onboarding-layout flex h-full min-h-0 flex-col"
 		>
 			<div className="onboarding-ambience" aria-hidden="true">
@@ -46,11 +16,8 @@ export function OnboardingLayout({
 				<span className="onboarding-blob onboarding-blob-two" />
 				<span className="onboarding-blob onboarding-blob-three" />
 			</div>
-			<motion.div
+			<div
 				data-onboarding-artwork
-				layout={reduceMotion || carousel ? false : "size"}
-				layoutDependency={stage}
-				transition={transition}
 				className="onboarding-artwork relative m-2 overflow-hidden rounded-t-2xl"
 			>
 				<div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#074958] to-[#021d2b] text-white">
@@ -62,45 +29,13 @@ export function OnboardingLayout({
 					<div className="text-3xl font-bold tracking-tight">jshow</div>
 					<div className="mt-1 text-sm tracking-wide text-white/70">just showing</div>
 				</div>
-			</motion.div>
-			<motion.div
-				layout={reduceMotion || carousel ? false : "position"}
-				layoutDependency={stage}
-				transition={transition}
-				className={`onboarding-stage-content relative grid min-h-0 ${stage === "account" ? "shrink-0" : "shrink overflow-hidden"}`}
-			>
+			</div>
+			<div className="onboarding-stage-content relative grid min-h-0 shrink overflow-hidden">
 				{children}
-			</motion.div>
-			{(onStageChange || footer) && (
-				<div className="onboarding-carousel-footer flex shrink-0 flex-col justify-end">
-					{footer}
-				</div>
-			)}
-			{showNavigation && (
-				<nav
-					aria-label={t("pages")}
-					className="onboarding-navigation sliding-highlight-group flex shrink-0 justify-center gap-1 px-6 pb-4 pt-2"
-				>
-					<SlidingHighlight selection previewSelection />
-					{stages.map(({ key, label }) => (
-						<Button
-							key={key}
-							type="button"
-							variant="ghost"
-							aria-label={label}
-							aria-current={stage === key ? "page" : undefined}
-							isDisabled={key === "permissions" && !canViewPermissions}
-							onPress={() => onStageChange?.(key)}
-							className="size-8 min-w-0 rounded-full p-0"
-						>
-							<span
-								aria-hidden="true"
-								className="onboarding-page-dot size-2 rounded-full bg-foreground/25"
-							/>
-						</Button>
-					))}
-				</nav>
-			)}
+			</div>
+			<div className="onboarding-carousel-footer flex shrink-0 flex-col justify-end">
+				{footer}
+			</div>
 		</div>
 	);
 }
@@ -170,14 +105,6 @@ export function OnboardingTitleBrand() {
 	);
 }
 
-export function OnboardingHeroTitle({ text }: { text: string }) {
-	return (
-		<span className="jshow-signin-hero">
-			<OnboardingTitle text={text} />
-		</span>
-	);
-}
-
 /** Keep the wordmark while allowing each language to place the product name. */
 export function OnboardingTitle({ text }: { text: string }) {
 	const parts = text.split("{{brand}}");
@@ -194,8 +121,7 @@ export function OnboardingFooter({ children }: { children: ReactNode }) {
 	return (
 		<div className="shrink-0">
 			<Modal.Footer className="onboarding-footer mt-0">
-				<div className="sliding-highlight-group mx-auto flex w-full max-w-[560px] items-end justify-between gap-3 [&_.button]:h-11 [&_.button]:rounded-xl">
-					<SlidingHighlight items="button.button--ghost" />
+				<div className="mx-auto flex w-full max-w-[560px] items-end justify-between gap-3 [&_.button]:h-11 [&_.button]:rounded-xl">
 					{children}
 				</div>
 			</Modal.Footer>

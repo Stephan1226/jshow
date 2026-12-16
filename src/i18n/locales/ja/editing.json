@@ -30,7 +30,7 @@
 	"linkPaddingSides": "各辺の余白を連動",
 	"downloadingCaptionModel": "字幕モデルをダウンロード中",
 	"onboarding": "初期設定",
-	"reviewSigninAndRecordingPermissions": "ログインと録画の権限を確認します。",
+	"reviewRecordingPermissions": "録画の権限を確認します。",
 	"showOnboarding": "初期設定を表示",
 	"zoomMode": "ズームモード",
 	"zoomLevel": "ズーム倍率",

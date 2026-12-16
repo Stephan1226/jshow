@@ -30,7 +30,7 @@
 	"linkPaddingSides": "안쪽 여백 연결",
 	"downloadingCaptionModel": "자막 모델 다운로드 중",
 	"onboarding": "시작 안내",
-	"reviewSigninAndRecordingPermissions": "로그인 및 녹화 권한을 확인하세요.",
+	"reviewRecordingPermissions": "녹화 권한을 확인하세요.",
 	"showOnboarding": "시작 안내 보기",
 	"zoomMode": "확대 모드",
 	"zoomLevel": "확대 수준",

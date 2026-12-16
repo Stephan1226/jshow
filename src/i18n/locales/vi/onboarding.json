@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "Mô phỏng quyền truy cập",
 	"skipOnboarding": "Bỏ qua hướng dẫn",
-	"account": "Tài khoản",
 	"permissions": "Quyền truy cập",
-	"pages": "Các trang hướng dẫn bắt đầu",
 	"welcomeTitle": "Chào mừng đến với {{brand}}",
 	"continue": "Tiếp tục",
 	"welcomeLabel": "Chào mừng đến với jshow",
@@ -29,7 +27,6 @@
 	"allow": "Cho phép",
 	"permissionHelp": "Bạn có thể cần khởi động lại jshow sau khi đổi quyền.",
 	"checkAgain": "Kiểm tra lại",
-	"backToAccount": "Quay lại phần tài khoản",
 	"back": "Quay lại",
 	"startRecording": "Bắt đầu ghi"
 }

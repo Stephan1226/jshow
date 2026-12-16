@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "Simula autorizzazioni",
 	"skipOnboarding": "Salta la configurazione",
-	"account": "Account",
 	"permissions": "Autorizzazioni",
-	"pages": "Pagine introduttive",
 	"welcomeTitle": "Benvenuto in {{brand}}",
 	"continue": "Continua",
 	"welcomeLabel": "Benvenuto in jshow",
@@ -29,7 +27,6 @@
 	"allow": "Consenti",
 	"permissionHelp": "Le modifiche alle autorizzazioni potrebbero richiedere il riavvio di jshow.",
 	"checkAgain": "Verifica di nuovo",
-	"backToAccount": "Torna all’account",
 	"back": "Indietro",
 	"startRecording": "Avvia registrazione"
 }

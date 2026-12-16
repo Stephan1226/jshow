@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "模拟权限",
 	"skipOnboarding": "跳过初始设置",
-	"account": "账户",
 	"permissions": "权限",
-	"pages": "入门引导页面",
 	"welcomeTitle": "欢迎使用 {{brand}}",
 	"continue": "继续",
 	"welcomeLabel": "欢迎使用 jshow",
@@ -29,7 +27,6 @@
 	"allow": "允许",
 	"permissionHelp": "更改权限后，可能需要重新启动 jshow。",
 	"checkAgain": "重新检查",
-	"backToAccount": "返回账户",
 	"back": "返回",
 	"startRecording": "开始录制"
 }

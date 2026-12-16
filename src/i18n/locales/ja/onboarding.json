@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "アクセス権限をシミュレート",
 	"skipOnboarding": "初期設定をスキップ",
-	"account": "アカウント",
 	"permissions": "権限",
-	"pages": "初期設定のページ",
 	"welcomeTitle": "{{brand}}へようこそ",
 	"continue": "続ける",
 	"welcomeLabel": "jshowへようこそ",
@@ -29,7 +27,6 @@
 	"allow": "許可",
 	"permissionHelp": "権限の変更後、jshowの再起動が必要になる場合があります。",
 	"checkAgain": "もう一度確認",
-	"backToAccount": "アカウントに戻る",
 	"back": "戻る",
 	"startRecording": "録画を開始"
 }

@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "İzinleri simüle et",
 	"skipOnboarding": "Başlangıç turunu atla",
-	"account": "Hesap",
 	"permissions": "İzinler",
-	"pages": "Başlangıç sayfaları",
 	"welcomeTitle": "{{brand}} uygulamasına hoş geldiniz",
 	"continue": "Devam Et",
 	"welcomeLabel": "jshow'ye Hoş Geldiniz",
@@ -29,7 +27,6 @@
 	"allow": "İzin Ver",
 	"permissionHelp": "İzin değişiklikleri jshow'yi yeniden başlatmayı gerektirebilir.",
 	"checkAgain": "Tekrar kontrol et",
-	"backToAccount": "Hesaba geri dön",
 	"back": "Geri",
 	"startRecording": "Kaydı başlat"
 }

@@ -146,7 +146,7 @@ it.each([
 	expect(checking.some((node) => node.type === "header")).toBe(false);
 	await flush();
 	const ready = render(onFinish);
-	expect(ready.find((node) => node.type === "header")?.props.description).toBe("signedIn");
+	expect(ready.find((node) => node.type === "header")?.props.description).toBe("otherDescription");
 	const start = ready.find((node) => node.type === "primary");
 	expect(start?.props.children).toBe("startRecording");
 	expect(start?.props.isDisabled).toBe(false);

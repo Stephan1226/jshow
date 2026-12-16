@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "Machtigingen simuleren",
 	"skipOnboarding": "Introductie overslaan",
-	"account": "Account",
 	"permissions": "Machtigingen",
-	"pages": "Introductiepagina’s",
 	"welcomeTitle": "Welkom bij {{brand}}",
 	"continue": "Doorgaan",
 	"welcomeLabel": "Welkom bij jshow",
@@ -29,7 +27,6 @@
 	"allow": "Toestaan",
 	"permissionHelp": "Na wijzigingen in machtigingen moet je jshow mogelijk opnieuw starten.",
 	"checkAgain": "Opnieuw controleren",
-	"backToAccount": "Terug naar account",
 	"back": "Terug",
 	"startRecording": "Opname starten"
 }

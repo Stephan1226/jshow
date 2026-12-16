@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "Simular permisos",
 	"skipOnboarding": "Omitir introducción",
-	"account": "Cuenta",
 	"permissions": "Permisos",
-	"pages": "Páginas de bienvenida",
 	"welcomeTitle": "Te damos la bienvenida a {{brand}}",
 	"continue": "Continuar",
 	"welcomeLabel": "Te damos la bienvenida a jshow",
@@ -29,7 +27,6 @@
 	"allow": "Permitir",
 	"permissionHelp": "Los cambios de permisos pueden requerir reiniciar jshow.",
 	"checkAgain": "Comprobar de nuevo",
-	"backToAccount": "Volver a la cuenta",
 	"back": "Atrás",
 	"startRecording": "Empezar a grabar"
 }
