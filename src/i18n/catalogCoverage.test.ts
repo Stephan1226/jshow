@@ -15,7 +15,7 @@ const dynamicKeys = [
 	...["classic", "editor", "strong", "typewriter", "deco", "simple", "modern", "clean"].map(
 		(key) => `editor.fontStyles.${key}`,
 	),
-	...["screen", "accessibility", "otherDescription", "startRecording"].map(
+	...["screen", "accessibility", "otherDescription", "continue"].map(
 		(key) => `onboarding.${key}`,
 	),
 ];

@@ -55,7 +55,7 @@ export function RecordingPermissionsDialog({
 											if (canFinish) onFinish();
 										}}
 									>
-										{t("startRecording")}
+										{t("continue")}
 									</OnboardingPrimaryAction>
 								</OnboardingFooter>
 							}

@@ -13,7 +13,7 @@
 	"allowTitle": "{{brand}}의 녹화를 허용하세요",
 	"checkingDescription": "녹화에 필요한 접근 권한을 확인하는 중입니다.",
 	"macDescription": "macOS 시스템 설정에서 이 권한을 활성화하세요.",
-	"otherDescription": "화면은 녹화를 시작할 때만 캡처됩니다. 마이크와 카메라 접근 권한은 해당 기능을 사용할 때 요청합니다.",
+	"otherDescription": "화면이나 창을 고를 때 미리보기가 표시될 수 있습니다. 녹화 버튼을 누르면 녹화가 시작됩니다. 마이크와 카메라 접근 권한은 해당 기능을 사용할 때 요청합니다.",
 	"screen": "화면 기록",
 	"screenDescription": "화면, 창 또는 선택한 영역을 캡처합니다.",
 	"accessibility": "손쉬운 사용",
@@ -27,6 +27,5 @@
 	"allow": "허용",
 	"permissionHelp": "권한 변경 후 jshow를 다시 시작해야 할 수 있습니다.",
 	"checkAgain": "다시 확인",
-	"back": "뒤로",
-	"startRecording": "녹화 시작"
+	"back": "뒤로"
 }

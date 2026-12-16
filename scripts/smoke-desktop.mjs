@@ -152,24 +152,55 @@ try {
 				trusted: globalThis.accessibilityReady,
 			}));
 		});
-		const [permissions] = await Promise.all([
-			app.waitForEvent("window", { timeout: 15000 }),
-			page.evaluate(() => window.electronAPI.showOnboardingWindow()),
-		]);
-		const dialog = permissions.getByRole("dialog", { name: "Permissions", exact: true });
-		await expect(dialog).toBeVisible({ timeout: 15000 });
-		await expect(dialog).not.toContainText(/sign in|signedIn|account/i);
-		const ready = dialog.getByRole("button", { name: "Start recording", exact: true });
-		await expect(ready).toBeDisabled();
-		await expect(ready).toBeInViewport({ ratio: 1 });
-		await app.evaluate(() => {
-			globalThis.accessibilityReady = true;
-		});
-		await permissions.evaluate(() => window.dispatchEvent(new Event("focus")));
-		await expect(ready).toBeEnabled();
-		await Promise.all([permissions.waitForEvent("close", { timeout: 10000 }), ready.click()]);
+		const editorWindow = await app.browserWindow(page);
+		const editorVisible = () => editorWindow.evaluate((win) => win.isVisible());
+		await expect.poll(editorVisible).toBe(true);
+		for (const action of ["finish", "cancel"]) {
+			// macOS may also open helper windows for dragging the app to Settings.
+			const findDialog = () =>
+				app.windows().find((win) => /[?&]windowType=onboarding(?:&|$)/.test(win.url()));
+			await page.evaluate(() => window.electronAPI.showRecordingPermissions());
+			await expect.poll(() => Boolean(findDialog()), { timeout: 15000 }).toBe(true);
+			const permissions = findDialog();
+			permissions.on("pageerror", (error) => failures.push(error.message));
+			const dialog = permissions.getByRole("dialog", { name: "Permissions", exact: true });
+			await expect(dialog).toBeVisible({ timeout: 15000 });
+			assert.equal(new URL(permissions.url()).searchParams.get("permissionsOnly"), "1");
+			await expect.poll(editorVisible).toBe(false);
+			await expect(
+				dialog.getByRole("status", { name: "Screen Recording: Allowed" }),
+			).toBeVisible();
+			await expect(dialog).not.toContainText(/sign in|signedIn|account/i);
+			const ready = dialog.getByRole("button", { name: "Continue", exact: true });
+			await expect(ready).toBeInViewport({ ratio: 1 });
+			if (action === "finish") {
+				await expect(
+					dialog.getByRole("button", { name: "Allow Accessibility", exact: true }),
+				).toBeVisible();
+				await expect(ready).toBeDisabled();
+				await app.evaluate(() => {
+					globalThis.accessibilityReady = true;
+				});
+				await permissions.evaluate(() => window.dispatchEvent(new Event("focus")));
+				await expect(
+					dialog.getByRole("status", { name: "Accessibility: Allowed" }),
+				).toBeVisible();
+				await expect(ready).toBeEnabled();
+			}
+			const button =
+				action === "finish"
+					? ready
+					: dialog.getByRole("button", { name: "Close", exact: true });
+			await Promise.all([
+				permissions.waitForEvent("close", { timeout: 10000 }),
+				button.click(),
+			]);
+			await expect.poll(editorVisible).toBe(true);
+			await expect(original).toBeVisible();
+		}
+		await editorWindow.dispose();
 		console.log(
-			"PASS · permission dialog waited for both simulated grants and closed without starting capture",
+			"PASS · recording permissions waited for both simulated grants and restored the editor after completion and cancellation",
 		);
 	}
 	assert.deepEqual(failures, []);

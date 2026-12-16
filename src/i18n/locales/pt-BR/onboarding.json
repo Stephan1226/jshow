@@ -13,7 +13,7 @@
 	"allowTitle": "Permita que o {{brand}} grave",
 	"checkingDescription": "Verificando o acesso necessário para gravar.",
 	"macDescription": "Ative estas permissões nos Ajustes do Sistema do macOS.",
-	"otherDescription": "Sua tela só é capturada quando você inicia uma gravação. O acesso ao microfone e à câmera é solicitado quando você os usa.",
+	"otherDescription": "Ao escolher uma tela ou janela, você pode ver uma prévia. A gravação começa quando você clica em Gravar. O acesso ao microfone e à câmera é solicitado quando você os usa.",
 	"screen": "Gravação de Tela",
 	"screenDescription": "Capture uma tela, janela ou área selecionada.",
 	"accessibility": "Acessibilidade",
@@ -27,6 +27,5 @@
 	"allow": "Permitir",
 	"permissionHelp": "Alterações nas permissões podem exigir reiniciar o jshow.",
 	"checkAgain": "Verificar novamente",
-	"back": "Voltar",
-	"startRecording": "Iniciar gravação"
+	"back": "Voltar"
 }

@@ -13,7 +13,7 @@
 	"allowTitle": "Geef {{brand}} toestemming om op te nemen",
 	"checkingDescription": "Benodigde toegang voor opnemen controleren.",
 	"macDescription": "Schakel deze machtigingen in via Systeeminstellingen van macOS.",
-	"otherDescription": "Je scherm wordt alleen vastgelegd wanneer je een opname start. Toegang tot microfoon en camera wordt gevraagd wanneer je ze gebruikt.",
+	"otherDescription": "Bij het kiezen van een bron kun je voorbeelden van schermen en vensters zien. De opname begint wanneer je op Opnemen klikt. Toegang tot microfoon en camera wordt gevraagd wanneer je ze gebruikt.",
 	"screen": "Schermopname",
 	"screenDescription": "Leg een scherm, venster of geselecteerd gebied vast.",
 	"accessibility": "Toegankelijkheid",
@@ -27,6 +27,5 @@
 	"allow": "Toestaan",
 	"permissionHelp": "Na wijzigingen in machtigingen moet je jshow mogelijk opnieuw starten.",
 	"checkAgain": "Opnieuw controleren",
-	"back": "Terug",
-	"startRecording": "Opname starten"
+	"back": "Terug"
 }

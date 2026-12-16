@@ -13,7 +13,7 @@
 	"allowTitle": "Consenti a {{brand}} di registrare",
 	"checkingDescription": "Verifica dell’accesso necessario per registrare.",
 	"macDescription": "Abilita queste autorizzazioni in Impostazioni di Sistema di macOS.",
-	"otherDescription": "Lo schermo viene acquisito solo quando avvii una registrazione. L’accesso a microfono e videocamera viene richiesto quando li usi.",
+	"otherDescription": "Quando scegli una sorgente, potresti vedere anteprime di schermi e finestre. La registrazione inizia quando selezioni Registra. L’accesso a microfono e videocamera viene richiesto quando li usi.",
 	"screen": "Registrazione schermo",
 	"screenDescription": "Acquisisci uno schermo, una finestra o un’area selezionata.",
 	"accessibility": "Accessibilità",
@@ -27,6 +27,5 @@
 	"allow": "Consenti",
 	"permissionHelp": "Le modifiche alle autorizzazioni potrebbero richiedere il riavvio di jshow.",
 	"checkAgain": "Verifica di nuovo",
-	"back": "Indietro",
-	"startRecording": "Avvia registrazione"
+	"back": "Indietro"
 }

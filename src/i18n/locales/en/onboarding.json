@@ -13,7 +13,7 @@
 	"allowTitle": "Allow {{brand}} to record",
 	"checkingDescription": "Checking the access needed to record.",
 	"macDescription": "Enable these permissions in macOS System Settings.",
-	"otherDescription": "Your screen is captured only when you start a recording. Microphone and camera access are requested when you use them.",
+	"otherDescription": "The source picker may show previews of screens and windows. Recording starts when you choose Record. Microphone and camera access are requested when you use them.",
 	"screen": "Screen Recording",
 	"screenDescription": "Capture a screen, window or selected area.",
 	"accessibility": "Accessibility",
@@ -27,6 +27,5 @@
 	"allow": "Allow",
 	"permissionHelp": "Permission changes may require restarting jshow.",
 	"checkAgain": "Check again",
-	"back": "Back",
-	"startRecording": "Start recording"
+	"back": "Back"
 }

@@ -2,7 +2,6 @@ import { Button, Description, Modal } from "@heroui/react";
 import { ArrowRight } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
-import { JshowMark } from "@/components/ui/JshowMark";
 import "./Onboarding.css";
 
 export function OnboardingLayout({ footer, children }: { footer: ReactNode; children: ReactNode }) {
@@ -16,26 +15,19 @@ export function OnboardingLayout({ footer, children }: { footer: ReactNode; chil
 				<span className="onboarding-blob onboarding-blob-two" />
 				<span className="onboarding-blob onboarding-blob-three" />
 			</div>
-			<div
-				data-onboarding-artwork
-				className="onboarding-artwork relative m-2 overflow-hidden rounded-t-2xl"
-			>
-				<div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#074958] to-[#021d2b] text-white">
-					<img
-						className="size-24"
-						alt=""
-						src={`${import.meta.env.BASE_URL}app-icons/jshow-256.png`}
-					/>
-					<div className="text-3xl font-bold tracking-tight">jshow</div>
-					<div className="mt-1 text-sm tracking-wide text-white/70">just showing</div>
+			<div data-onboarding-artwork aria-hidden="true" className="onboarding-artwork">
+				<div className="onboarding-identity">
+					<img alt="" src={`${import.meta.env.BASE_URL}app-icons/jshow-512.png`} />
+					<div>
+						<div className="onboarding-name">jshow</div>
+						<div className="onboarding-tagline">just showing</div>
+					</div>
 				</div>
 			</div>
-			<div className="onboarding-stage-content relative grid min-h-0 shrink overflow-hidden">
+			<div className="onboarding-stage-content relative flex min-h-0 shrink flex-col">
 				{children}
 			</div>
-			<div className="onboarding-carousel-footer flex shrink-0 flex-col justify-end">
-				{footer}
-			</div>
+			<div className="shrink-0">{footer}</div>
 		</div>
 	);
 }
@@ -89,17 +81,9 @@ export function OnboardingHeader({
 	);
 }
 
-function OnboardingTitleLogo() {
-	return <JshowMark className="onboarding-title-logo" />;
-}
-
-export function OnboardingTitleBrand() {
+function OnboardingTitleBrand() {
 	return (
-		<span
-			data-onboarding-title-brand
-			className="inline-flex items-center gap-2 whitespace-nowrap align-bottom"
-		>
-			<OnboardingTitleLogo />
+		<span data-onboarding-title-brand className="whitespace-nowrap">
 			jshow
 		</span>
 	);

@@ -174,7 +174,7 @@ export function OnboardingPermissions({
 		<OnboardingFooter>
 			<div aria-hidden="true" />
 			<OnboardingPrimaryAction isDisabled={!canFinish} onPress={onFinish}>
-				{t("startRecording")}
+				{t("continue")}
 			</OnboardingPrimaryAction>
 		</OnboardingFooter>
 	);
@@ -196,7 +196,7 @@ export function OnboardingPermissions({
 
 	return (
 		<div
-			className="onboarding-permissions relative flex h-full min-h-0 flex-col"
+			className="onboarding-permissions relative flex min-h-0 flex-col"
 			aria-busy={Boolean(busy)}
 		>
 			<PermissionsConfetti ready={canFinish} />

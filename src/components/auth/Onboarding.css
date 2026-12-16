@@ -13,10 +13,6 @@
 	overflow: hidden;
 }
 
-.onboarding-layout {
-	--onboarding-banner-overlap: clamp(48px, 10vh, 96px);
-}
-
 .onboarding-ambience {
 	position: absolute;
 	inset: 0;
@@ -58,31 +54,86 @@
 	animation: onboarding-blob-three 10s ease-in-out infinite alternate;
 }
 
+/* The permission rows take their natural height. Only the banner expands,
+   and the body remains independently scrollable on the smallest windows. */
 .onboarding-artwork {
-	flex-basis: clamp(112px, 30vh, 320px);
-	min-height: 64px;
-	margin-bottom: calc(-1 * var(--onboarding-banner-overlap));
-	/* Fade the logo into the animated background. */
-	mask-image: linear-gradient(
-		to bottom,
-		#000 0%,
-		rgb(0 0 0 / 80%) 38%,
-		rgb(0 0 0 / 20%) 76%,
-		transparent 100%
-	);
-	-webkit-mask-image: linear-gradient(
-		to bottom,
-		#000 0%,
-		rgb(0 0 0 / 80%) 38%,
-		rgb(0 0 0 / 20%) 76%,
-		transparent 100%
-	);
+	container-type: size;
+	flex: 1 0 64px;
+	display: grid;
+	place-items: center;
+	isolation: isolate;
+	position: relative;
+	overflow: hidden;
+	margin: 8px 8px 0;
+	border-radius: 18px;
+	color: #10393e;
+	background: linear-gradient(122deg, #ceece3 0%, #f2f3dd 60%, #ffe1bd 100%);
+}
+.onboarding-artwork::before,
+.onboarding-artwork::after {
+	content: "";
+	z-index: -1;
+	position: absolute;
+	width: 112%;
+	height: 180%;
+	border-radius: 50%;
+	box-shadow:
+		inset 0 2px 4px #ffffffa6,
+		0 -12px 32px #123a4117;
+}
+.onboarding-artwork::before {
+	bottom: -144%;
+	left: -37%;
+	transform: rotate(16deg);
+	background: linear-gradient(180deg, #76ccbc, #11868a 33%, #124954 80%);
+}
+.onboarding-artwork::after {
+	top: -152%;
+	right: -51%;
+	transform: rotate(26deg);
+	background: linear-gradient(20deg, #fd8657, #ffc99c 42%, #ffe3cb);
+}
+.onboarding-identity {
+	display: flex;
+	align-items: center;
+	gap: clamp(6px, 1.4cqw, 24px);
+}
+.onboarding-identity img {
+	width: min(30cqw, 75cqh, 220px);
+	filter: drop-shadow(0 4px 6px #08455120);
+}
+.onboarding-name {
+	font:
+		700 min(12cqw, 33cqh, 90px) / 1 "Helvetica Neue",
+		system-ui,
+		sans-serif;
+	letter-spacing: -0.07em;
+}
+.onboarding-tagline {
+	color: #366464;
+	font-size: min(4cqw, 11cqh, 26px);
+	font-weight: 500;
+	letter-spacing: 0.045em;
+	margin: 0.25em 0 0 0.12em;
+}
+[data-theme="dark"] .onboarding-artwork {
+	color: #f7f5e8;
+	background: linear-gradient(122deg, #24555e, #163440 56%, #372f38);
+}
+[data-theme="dark"] .onboarding-artwork::before {
+	background: linear-gradient(175deg, #229d95, #054858 38%, #112933);
+}
+[data-theme="dark"] .onboarding-artwork::after {
+	background: linear-gradient(8deg, #f5885e, #a5493b 38%, #553245);
+}
+[data-theme="dark"] .onboarding-tagline {
+	color: #a2d4ca;
 }
 
-.onboarding-artwork {
-	/* Let artwork fill any height the onboarding controls leave available. */
-	flex-grow: 1;
-	z-index: -1;
+@container (height < 104px) {
+	.onboarding-tagline {
+		display: none;
+	}
 }
 
 .onboarding-body {
@@ -95,21 +146,8 @@
 	gap: 8px;
 }
 
-.onboarding-title-logo {
-	width: 1.05em;
-	height: 1.05em;
-	flex-shrink: 0;
-	background: var(--accent);
-	mask-size: contain;
-	mask-repeat: no-repeat;
-	mask-position: center;
-	-webkit-mask-size: contain;
-	-webkit-mask-repeat: no-repeat;
-	-webkit-mask-position: center;
-}
-
 .onboarding-footer {
-	padding: 12px clamp(20px, 5vw, 40px) 8px;
+	padding: 12px clamp(20px, 5vw, 40px);
 }
 
 .onboarding-footer > div {
@@ -194,42 +232,16 @@
 	}
 }
 
-.onboarding-layout .onboarding-stage-content {
-	grid-template-rows: minmax(0, 1fr);
-	min-height: 0;
-}
-
-[data-recording-permissions] .onboarding-layout .onboarding-stage-content {
-	flex: 0 1 min(65%, 380px);
-}
-
-.onboarding-layout .onboarding-stage-content > * {
-	height: 100%;
-}
-
 .onboarding-layout .onboarding-body {
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow-y: auto;
-	scrollbar-gutter: stable;
-}
-
-.onboarding-layout[data-onboarding-stage="permissions"] .onboarding-body {
 	scrollbar-gutter: stable both-edges;
 }
 
-.onboarding-carousel-footer {
-	min-height: 64px;
-}
-
-[data-recording-permissions] .onboarding-carousel-footer {
-	/* Leave space beneath the recording button in the standalone dialog. */
-	padding-bottom: 40px;
-}
-
-@media (max-width: 520px) {
-	[data-recording-permissions] .onboarding-layout .onboarding-stage-content {
-		flex-basis: min(70%, 420px);
+@media (prefers-reduced-motion: reduce) {
+	.onboarding-blob {
+		animation: none;
 	}
 }
 

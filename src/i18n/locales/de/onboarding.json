@@ -13,7 +13,7 @@
 	"allowTitle": "Erlaube {{brand}} die Aufnahme",
 	"checkingDescription": "Erforderliche Aufnahmeberechtigungen werden geprüft.",
 	"macDescription": "Aktiviere diese Berechtigungen in den macOS-Systemeinstellungen.",
-	"otherDescription": "Dein Bildschirm wird erst beim Start einer Aufnahme erfasst. Mikrofon- und Kamerazugriff werden bei Verwendung angefordert.",
+	"otherDescription": "Bei der Auswahl können Vorschaubilder von Bildschirmen und Fenstern erscheinen. Die Aufnahme beginnt, wenn du auf „Aufnehmen“ klickst. Mikrofon- und Kamerazugriff werden bei Verwendung angefordert.",
 	"screen": "Bildschirmaufnahme",
 	"screenDescription": "Erfasse einen Bildschirm, ein Fenster oder einen ausgewählten Bereich.",
 	"accessibility": "Bedienungshilfen",
@@ -27,6 +27,5 @@
 	"allow": "Erlauben",
 	"permissionHelp": "Nach Berechtigungsänderungen musst du jshow möglicherweise neu starten.",
 	"checkAgain": "Erneut prüfen",
-	"back": "Zurück",
-	"startRecording": "Aufnahme starten"
+	"back": "Zurück"
 }
