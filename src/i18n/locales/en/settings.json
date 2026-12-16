@@ -424,7 +424,8 @@
 			"fast": "Fast",
 			"balanced": "Balanced",
 			"quality": "Quality"
-		}
+		},
+		"video": "Video"
 	},
 	"audio": {
 		"title": "Audio",

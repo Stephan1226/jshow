@@ -406,7 +406,8 @@
 			"fast": "快速",
 			"balanced": "平衡",
 			"quality": "畫質"
-		}
+		},
+		"video": "影片"
 	},
 	"audio": {
 		"title": "音訊",

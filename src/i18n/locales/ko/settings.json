@@ -406,7 +406,8 @@
 			"fast": "빠르게",
 			"balanced": "균형",
 			"quality": "품질"
-		}
+		},
+		"video": "동영상"
 	},
 	"audio": {
 		"title": "오디오",
