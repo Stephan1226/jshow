@@ -90,6 +90,28 @@ export function alignParakeetWord(
 	return startMs === word.startMs && endMs === word.endMs ? word : { ...word, startMs, endMs };
 }
 
+/** Only adjust a word separated from every other estimate. A new
+ * decode can start before several of the preceding words at a seam,
+ * so checking just the immediate neighbors can change their order. */
+export function applyParakeetAlignments(
+	words: CaptionWordPayload[],
+	aligned: WeakMap<CaptionWordPayload, CaptionWordPayload>,
+): CaptionWordPayload[] {
+	let latestEnd = -Infinity;
+	const result = words.map((word) => {
+		const followsPrevious = word.startMs >= latestEnd;
+		latestEnd = Math.max(latestEnd, word.endMs);
+		return followsPrevious ? (aligned.get(word) ?? word) : word;
+	});
+	let earliestStart = Infinity;
+	for (let i = words.length - 1; i >= 0; i--) {
+		const word = words[i];
+		if (word.endMs > earliestStart) result[i] = word;
+		earliestStart = Math.min(earliestStart, word.startMs);
+	}
+	return result;
+}
+
 /** Reconcile overlapping decodes by a shared spoken word, rather than independent
  * timestamp cutoffs: estimates can move across a window boundary between decodes. */
 export function mergeParakeetWindows(
@@ -246,19 +268,14 @@ export async function transcribeParakeetAudio(
 			}
 			words = mergeParakeetWindows(words, chunkWords, core / 16);
 		}
-		words = words
-			.filter((word) => word.startMs < pcm.samples / 16)
-			.map((word, i, all) => {
-				// A shared interval could contain the other word's signal.
-				if (all[i - 1]?.endMs > word.startMs || all[i + 1]?.startMs < word.endMs)
-					return word;
-				return aligned.get(word) ?? word;
-			})
-			.map((word, index) => ({
-				...word,
-				endMs: Math.min(word.endMs, pcm.samples / 16),
-				...(index > 0 ? { leadingSpace: true } : {}),
-			}));
+		words = applyParakeetAlignments(
+			words.filter((word) => word.startMs < pcm.samples / 16),
+			aligned,
+		).map((word, index) => ({
+			...word,
+			endMs: Math.min(word.endMs, pcm.samples / 16),
+			...(index > 0 ? { leadingSpace: true } : {}),
+		}));
 		if (!words.length) return [];
 		return [
 			{

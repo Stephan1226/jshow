@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./parakeetModel", () => ({ assertParakeetModelDirectory: vi.fn() }));
 
-import { alignParakeetWord, mergeParakeetWindows, parseParakeetWords } from "./parakeet";
+import {
+	alignParakeetWord,
+	applyParakeetAlignments,
+	mergeParakeetWindows,
+	parseParakeetWords,
+} from "./parakeet";
 
 describe("Parakeet word timestamps", () => {
 	it("joins SentencePiece tokens and punctuation, preserving acoustic pauses and durations", () => {
@@ -135,6 +140,31 @@ describe("Parakeet padding inside a word", () => {
 
 describe("Parakeet overlapping audio windows", () => {
 	const word = (text: string, startMs: number, endMs: number) => ({ text, startMs, endMs });
+	it("leaves all conflicting raw intervals unchanged even if the seam jumps back several words", () => {
+		const left = [
+			word("before", 28000, 28700),
+			word("a", 29200, 29400),
+			word("b", 29400, 29760),
+			word("shared", 29760, 30000),
+		];
+		const right = [
+			word("shared", 29200, 29280),
+			word("d", 29280, 29680),
+			word("e", 29680, 30000),
+			word("after", 30000, 30400),
+		];
+		const merged = mergeParakeetWindows(left, right, 30000);
+		expect(merged).toEqual([...left.slice(0, 3), ...right]);
+		const aligned = new WeakMap(
+			merged.map((w) => [w, { ...w, startMs: w.startMs + 20, endMs: w.endMs - 20 }]),
+		);
+		expect(applyParakeetAlignments(merged, aligned)).toEqual([
+			aligned.get(merged[0]),
+			...merged.slice(1, -1),
+			aligned.get(merged[merged.length - 1]),
+		]);
+	});
+
 	it("uses neighboring words to align a repeated word despite shifted estimates", () => {
 		const previous = [
 			word("go", 29000, 29080),

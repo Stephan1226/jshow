@@ -16,9 +16,11 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
 import electron from "electron";
-import ffmpeg from "ffmpeg-static";
+
+const ffmpeg = fileURLToPath(import.meta.resolve("ffmpeg-static/ffmpeg"));
 
 function devTools(child) {
 	return new Promise((resolve, reject) => {
@@ -41,15 +43,25 @@ function devTools(child) {
 }
 
 async function stop(child) {
-	if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
-	await new Promise((resolve) => {
-		const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
-		child.once("exit", () => {
-			clearTimeout(timer);
-			resolve();
-		});
-		child.kill("SIGTERM");
-	});
+	if (!child?.pid || child.pid <= 1) return;
+	// The detached app owns its process group. Include its FFmpeg
+	// and Whisper children if interrupted during extraction or decoding.
+	const signal = (value) => {
+		try {
+			process.kill(-child.pid, value);
+			return true;
+		} catch (error) {
+			if (error.code === "ESRCH") return false;
+			if (value === 0 && error.code === "EPERM") return true;
+			throw error;
+		}
+	};
+	if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+	for (let i = 0; i < 140 && signal(0); i++) {
+		if (i === 100) signal("SIGKILL");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	assert(!signal(0), "Speech test group did not stop");
 }
 
 const parakeet = process.argv.includes("--parakeet");
@@ -70,6 +82,22 @@ const modelDir = path.join(
 const english = "Welcome to the screen recording. We can edit the video and add subtitles.";
 let browser;
 let child;
+let stopping;
+let aborted;
+function interrupt(signal) {
+	if (aborted) return;
+	aborted = new Error("Speech check interrupted by " + signal);
+	process.exitCode = signal === "SIGINT" ? 130 : 143;
+	if (child) {
+		stopping ??= stop(child);
+		void stopping.catch(() => undefined); // Awaited in finally after disconnecting the browser.
+	}
+}
+function checkInterrupted() {
+	if (aborted) throw aborted;
+}
+process.on("SIGINT", interrupt);
+process.on("SIGTERM", interrupt);
 try {
 	await mkdir(path.dirname(media));
 	await writeFile(
@@ -85,9 +113,11 @@ try {
 			"decoder.int8.onnx",
 			"joiner.int8.onnx",
 		]) {
+			checkInterrupted();
 			await copyFile(path.join(cachedModel, file), path.join(modelDir, file));
 		}
 	}
+	checkInterrupted();
 	execFileSync(
 		"/usr/bin/say",
 		[
@@ -167,9 +197,16 @@ try {
 	}
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(
-			([k]) => !k.startsWith("JSHOW_") && k !== "ELECTRON_RUN_AS_NODE",
+			([k]) =>
+				!k.startsWith("JSHOW_") &&
+				k !== "FFMPEG_BIN" &&
+				k !== "FFPROBE_BIN" &&
+				k !== "WHISPER_CPP_PATH" &&
+				k !== "ELECTRON_RUN_AS_NODE" &&
+				k !== "VITE_DEV_SERVER_URL",
 		),
 	);
+	checkInterrupted();
 	child = spawn(
 		packaged || electron,
 		[
@@ -179,7 +216,8 @@ try {
 			"--remote-debugging-port=0",
 		],
 		{
-			env: { ...env, JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+			env: { ...env, TMPDIR: profile + "/", JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+			detached: true,
 			stdio: ["ignore", "ignore", "pipe"],
 		},
 	);
@@ -292,23 +330,31 @@ try {
 					word.endMs > word.startMs && (!i || words[i - 1].startMs <= word.startMs),
 			),
 		);
-		// The installed voice can change slightly between macOS releases.
+		// Compare against the PCM decoded from the same AAC input as
+		// the editor. Both the installed voice and codec padding vary.
 		const pcm = execFileSync(
 			ffmpeg,
-			["-v", "error", "-i", wav, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
-			{ timeout: 10000 },
+			["-v", "error", "-i", media, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+			{ timeout: 10000, maxBuffer: 3 * 1024 * 1024 },
 		);
-		const durationMs = pcm.length / 32;
-		assert(
-			durationMs > 3000 && durationMs < 9000,
-			"Speech must span each seam without truncation",
-		);
-		const timings = [27000, 57000].map((onset, i) => {
+		const timings = [30000, 60000].map((seam, i) => {
+			const start = i === 0 ? 0 : 45000 * 16;
+			const end = i === 0 ? 45000 * 16 : pcm.length / 2;
+			let low = start;
+			let high = end;
+			while (low < end && pcm.readInt16LE(low * 2) === 0) low++;
+			while (high > low && pcm.readInt16LE((high - 1) * 2) === 0) high--;
+			const onset = low / 16;
+			const finish = high / 16;
 			const first = words[i * phrase.length].startMs;
 			const last = words[(i + 1) * phrase.length - 1].endMs;
-			console.log("Parakeet timing", { onset, durationMs, first, last });
+			console.log("Parakeet timing", { onset, finish, first, last });
+			assert(
+				onset < seam && finish > seam && finish < end / 16,
+				"Speech must cross each seam without truncation",
+			);
 			assert(Math.abs(first - onset) <= 180);
-			assert(Math.abs(last - onset - durationMs) <= 300);
+			assert(Math.abs(last - finish) <= 300);
 			return { first, last };
 		});
 		assert(
@@ -347,7 +393,12 @@ try {
 			.toBe(replacement);
 	}
 
+	checkInterrupted();
 	assert.deepEqual(errors, []);
+	assert.deepEqual(
+		(await readdir(profile)).filter((name) => name.startsWith("jshow-captions-")),
+		[],
+	);
 	console.log(
 		parakeet
 			? "PASS · English Parakeet v3, two window boundaries, local transcription, saved timings"
@@ -360,8 +411,17 @@ try {
 			separateMic,
 		},
 	);
+} catch (error) {
+	if (!aborted) throw error;
+	console.error(aborted.message);
 } finally {
-	await browser?.close().catch(() => undefined);
-	await stop(child);
-	await rm(profile, { recursive: true, force: true });
+	try {
+		await browser?.close().catch(() => undefined);
+		stopping ??= stop(child);
+		await stopping;
+		await rm(profile, { recursive: true, force: true });
+	} finally {
+		process.off("SIGINT", interrupt);
+		process.off("SIGTERM", interrupt);
+	}
 }

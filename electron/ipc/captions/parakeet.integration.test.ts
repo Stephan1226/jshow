@@ -20,6 +20,15 @@ it.skipIf(!model || !sample)(
 			wave.sampleRate,
 			"Smoke fixture must be PCM16 mono at 16 kHz (like the extraction pipeline)",
 		).toBe(16000);
+		const data = wave.samples as Float32Array;
+		const active = (v: number) => Math.round(v * 32767) !== 0;
+		expect(data.length, "Speak across the 30 s and 60 s seams").toBeGreaterThan(3 * 16000);
+		expect(data.length, "Both utterances must fit within 66 s").toBeLessThan(9 * 16000);
+		const onset = data.findIndex(active) / 16;
+		const finish = (data.findLastIndex(active) + 1) / 16;
+		expect(onset).toBeGreaterThanOrEqual(0);
+		expect(onset).toBeLessThan(3000);
+		expect(finish).toBeGreaterThan(3000);
 		const seconds = 66;
 		const pcm = Buffer.alloc(seconds * 16000 * 2);
 		for (const start of [27, 57]) {
@@ -64,11 +73,12 @@ it.skipIf(!model || !sample)(
 			expect(words.map((word) => normalize(word.text))).toEqual([...expected, ...expected]);
 			expect(words.every((word) => word.endMs > word.startMs)).toBe(true);
 			// Acoustic estimates vary slightly with context; bound alignment error.
-			expect(Math.abs(words[0].startMs - 27000)).toBeLessThanOrEqual(400);
-			expect(Math.abs(words[expected.length].startMs - 57000)).toBeLessThanOrEqual(400);
+			expect(expected.length).toBeGreaterThan(0);
 			for (const [i, startMs] of [27000, 57000].entries()) {
+				const first = words[i * expected.length];
 				const last = words[(i + 1) * expected.length - 1];
-				expect(last.endMs).toBeLessThanOrEqual(startMs + wave.samples.length / 16 + 400);
+				expect(Math.abs(first.startMs - startMs - onset)).toBeLessThanOrEqual(400);
+				expect(Math.abs(last.endMs - startMs - finish)).toBeLessThanOrEqual(400);
 			}
 		} finally {
 			await fs.rm(directory, { recursive: true, force: true });
