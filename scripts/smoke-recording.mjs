@@ -7,12 +7,10 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
-import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { fixtureFfmpeg as ffmpeg, fixtureEnvironment } from "./fixtures/environment.mjs";
 import { armFixtureTimeout, checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 import { exportRecordingWithCaptions } from "./fixtures/recording-export.mjs";
-
-const ffmpeg = path.resolve("node_modules/ffmpeg-static/ffmpeg");
 
 if (process.platform !== "darwin") {
 	console.log("SKIP · Requires macOS and Swift");

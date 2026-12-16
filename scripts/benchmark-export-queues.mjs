@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import electron from "electron";
-import ffmpegStatic from "ffmpeg-static";
+import { fixtureFfmpeg as ffmpegStatic, fixtureEnvironment } from "./fixtures/environment.mjs";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -56,9 +56,7 @@ const exportBackend = parseExportBackend(process.env.JSHOW_BENCH_EXPORT_BACKEND 
 const exportRenderBackend = parseRenderBackend(
 	process.env.JSHOW_BENCH_EXPORT_RENDER_BACKEND ?? null,
 );
-const exportBackendList = parseExportBackendList(
-	process.env.JSHOW_BENCH_EXPORT_BACKENDS ?? null,
-);
+const exportBackendList = parseExportBackendList(process.env.JSHOW_BENCH_EXPORT_BACKENDS ?? null);
 
 const VARIANT_PRESETS = {
 	adaptive: { name: "adaptive" },
@@ -66,9 +64,7 @@ const VARIANT_PRESETS = {
 	tuned: { name: "tuned", maxEncodeQueue: 240, maxDecodeQueue: 12, maxPendingFrames: 32 },
 };
 
-const variantNameList = parseBenchmarkVariantList(
-	process.env.JSHOW_BENCH_EXPORT_VARIANTS ?? null,
-);
+const variantNameList = parseBenchmarkVariantList(process.env.JSHOW_BENCH_EXPORT_VARIANTS ?? null);
 
 const variants = variantNameList
 	? variantNameList.map((variantName) => VARIANT_PRESETS[variantName])
@@ -692,17 +688,17 @@ async function runVariant(
 	);
 	const startedAt = performance.now();
 	const runLabel = `${benchmarkRequest.label}/${variant.name}#${runIndex + 1}`;
-	const child = spawn(electron, [repoRoot], {
+	const profile = path.join(path.dirname(inputPath), "profile");
+	await fs.mkdir(profile, { recursive: true });
+	const child = spawn(electron, [repoRoot, "--user-data-dir=" + profile], {
 		cwd: repoRoot,
 		env: {
-			...process.env,
+			...fixtureEnvironment(profile),
 			JSHOW_SMOKE_EXPORT: "1",
 			JSHOW_SMOKE_EXPORT_INPUT: inputPath,
 			JSHOW_SMOKE_EXPORT_OUTPUT: outputPath,
 			...(useNativeExport ? { JSHOW_SMOKE_EXPORT_USE_NATIVE: "1" } : {}),
-			...(exportEncodingMode
-				? { JSHOW_SMOKE_EXPORT_ENCODING_MODE: exportEncodingMode }
-				: {}),
+			...(exportEncodingMode ? { JSHOW_SMOKE_EXPORT_ENCODING_MODE: exportEncodingMode } : {}),
 			...(exportQuality ? { JSHOW_SMOKE_EXPORT_QUALITY: exportQuality } : {}),
 			...(exportShadowIntensity !== null
 				? { JSHOW_SMOKE_EXPORT_SHADOW_INTENSITY: String(exportShadowIntensity) }
@@ -711,9 +707,7 @@ async function runVariant(
 			...(webcamShadowIntensity !== null
 				? { JSHOW_SMOKE_EXPORT_WEBCAM_SHADOW: String(webcamShadowIntensity) }
 				: {}),
-			...(webcamSize !== null
-				? { JSHOW_SMOKE_EXPORT_WEBCAM_SIZE: String(webcamSize) }
-				: {}),
+			...(webcamSize !== null ? { JSHOW_SMOKE_EXPORT_WEBCAM_SIZE: String(webcamSize) } : {}),
 			...(benchmarkRequest.pipeline
 				? { JSHOW_SMOKE_EXPORT_PIPELINE: benchmarkRequest.pipeline }
 				: {}),
@@ -894,7 +888,9 @@ async function main() {
 	await ensureBuildArtifacts();
 	const benchmarkRequests = buildBenchmarkRequests();
 
-	const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "jshow-export-queue-bench-"));
+	const tempDir = await fs.mkdtemp(
+		path.join(await fs.realpath(os.tmpdir()), "jshow-export-queue-bench-"),
+	);
 	const inputExtension = providedInputPath ? path.extname(providedInputPath) || ".mp4" : ".mp4";
 	const inputPath = path.join(tempDir, `input${inputExtension}`);
 	const webcamExtension = providedWebcamInputPath

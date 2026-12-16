@@ -4,8 +4,7 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
-import ffmpeg from "ffmpeg-static";
-import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { fixtureFfmpeg as ffmpeg, fixtureEnvironment } from "./fixtures/environment.mjs";
 import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 await mkdir(".tmp", { recursive: true });

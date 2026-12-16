@@ -18,14 +18,13 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium, expect } from "@playwright/test";
 import electron from "electron";
+import { fixtureFfmpeg as ffmpeg, fixtureEnvironment } from "./fixtures/environment.mjs";
 
 const run = promisify(execFile);
 const fixture = new AbortController();
-const ffmpeg = fileURLToPath(import.meta.resolve("ffmpeg-static/ffmpeg"));
 
 function devTools(child) {
 	return new Promise((resolve, reject) => {
@@ -249,17 +248,7 @@ try {
 		await rename(mic, originalMic);
 		await symlink(originalMic, mic);
 	}
-	const env = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([k]) =>
-				!k.startsWith("JSHOW_") &&
-				k !== "FFMPEG_BIN" &&
-				k !== "FFPROBE_BIN" &&
-				k !== "WHISPER_CPP_PATH" &&
-				k !== "ELECTRON_RUN_AS_NODE" &&
-				k !== "VITE_DEV_SERVER_URL",
-		),
-	);
+	const env = fixtureEnvironment(profile);
 	const errors = [];
 	async function launch() {
 		checkInterrupted();
@@ -272,7 +261,7 @@ try {
 				"--remote-debugging-port=0",
 			],
 			{
-				env: { ...env, TMPDIR: profile + "/", JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+				env: { ...env, JSHOW_DEV_OPEN_RECORDING_INPUT: media },
 				detached: true,
 				stdio: ["ignore", "pipe", "pipe"],
 			},

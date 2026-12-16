@@ -1,7 +1,8 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { fixtureEnvironment } from "../scripts/fixtures/environment.mjs";
 import { checkFixtureProfile, quitElectron } from "../scripts/fixtures/quit-electron.mjs";
@@ -66,3 +67,20 @@ it.skipIf(process.platform === "win32")(
 		}
 	},
 );
+
+it("resolves the prepared media tool even under a shell override and a different working directory", () => {
+	const moduleUrl = new URL("../scripts/fixtures/environment.mjs", import.meta.url);
+	const command =
+		"import {fixtureFfmpeg} from " +
+		JSON.stringify(moduleUrl.href) +
+		";process.stdout.write(fixtureFfmpeg)";
+	const actual = execFileSync(process.execPath, ["--input-type=module", "-e", command], {
+		cwd: os.tmpdir(),
+		env: { ...fixtureEnvironment(os.tmpdir()), FFMPEG_BIN: "wrong" },
+		encoding: "utf8",
+	});
+	const file = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+	expect(actual).toEqual(
+		fileURLToPath(new URL("../../node_modules/ffmpeg-static/" + file, moduleUrl)),
+	);
+});

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import ffmpeg from "ffmpeg-static";
+import { fixtureFfmpeg as ffmpeg } from "./fixtures/environment.mjs";
 import { verifyWallpaperSet } from "./wallpaper-assets.mjs";
 
 const dir = path.resolve(process.argv[2] || "public/wallpapers");

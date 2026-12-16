@@ -1,4 +1,14 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Resolve only the copy prepared by this checkout's install step.
+// ffmpeg-static's default export also accepts an ambient FFMPEG_BIN.
+export const fixtureFfmpeg = fileURLToPath(
+	new URL(
+		"../../node_modules/ffmpeg-static/ffmpeg" + (process.platform === "win32" ? ".exe" : ""),
+		import.meta.url,
+	),
+);
 
 // Do not let the shell redirect the editor to a live Vite developer
 // profile, choose a different tool, or trigger an unrelated export.

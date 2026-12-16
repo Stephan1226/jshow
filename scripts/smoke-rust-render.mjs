@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
-import ffmpeg from "ffmpeg-static";
+import { fixtureFfmpeg as ffmpeg } from "./fixtures/environment.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {
 	console.log("SKIP · Apple Silicon is required for the native rendering smoke test");
