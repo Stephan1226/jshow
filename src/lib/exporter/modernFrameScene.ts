@@ -36,7 +36,13 @@ export class FrameScene {
 	constructor(
 		private readonly context: Pick<
 			FrameRenderContext,
-			"config" | "shadows" | "background" | "webcamMedia" | "annotations" | "captions"
+			| "mediaSignal"
+			| "config"
+			| "shadows"
+			| "background"
+			| "webcamMedia"
+			| "annotations"
+			| "captions"
 		>,
 	) {}
 
@@ -97,7 +103,10 @@ export class FrameScene {
 	}
 
 	async initialize(): Promise<void> {
-		await ensureCaptionRasterFont(this.context.config);
+		const captionFont = await ensureCaptionRasterFont(
+			this.context.config,
+			this.context.mediaSignal,
+		);
 		const cursorOverlayEnabled = await prepareExportCursorAssets(this.context.config);
 
 		const canvas = document.createElement("canvas");
@@ -175,7 +184,7 @@ export class FrameScene {
 		this.context.annotations.annotationAssets = await preloadAnnotationAssets(
 			this.context.config.annotationRegions ?? [],
 		);
-		this.context.captions.setupCaptionResources();
+		this.context.captions.setupCaptionResources(captionFont);
 
 		if (this.shouldUseZoomMotionBlur()) {
 			const blurFilters = createVideoBlurFilters();

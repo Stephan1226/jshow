@@ -114,12 +114,18 @@ export async function initialize(
 		| "motionBlurFilter"
 		| "compositeCanvas"
 		| "compositeCtx"
+		| "captionFontOverride"
+		| "mediaSignal"
 		| "shadowCanvas"
 		| "shadowCtx"
 		| "maskGraphics"
 	>,
 ): Promise<void> {
-	await ensureCaptionRasterFont(context.config);
+	context.captionFontOverride = await ensureCaptionRasterFont(
+		context.config,
+		context.mediaSignal,
+		true,
+	);
 	const cursorOverlayEnabled = await prepareExportCursorAssets(context.config);
 
 	// Create canvas for rendering

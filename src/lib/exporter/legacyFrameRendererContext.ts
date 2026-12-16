@@ -194,6 +194,7 @@ export interface LegacyFrameRendererContext {
 	shadowCtx: CanvasRenderingContext2D | null;
 	compositeCanvas: HTMLCanvasElement | null;
 	compositeCtx: CanvasRenderingContext2D | null;
+	captionFontOverride?: string;
 	drawCaptions?: (timeMs: number) => void;
 	pendingMediaCancellations: Set<() => void>;
 	mediaCancelled: boolean;

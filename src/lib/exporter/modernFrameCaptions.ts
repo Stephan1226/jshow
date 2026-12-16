@@ -42,7 +42,7 @@ export class FrameCaptions {
 		context.restore();
 	}
 
-	setupCaptionResources(): void {
+	setupCaptionResources(fontFamily?: string): void {
 		if (!this.context.config.autoCaptions?.length || !this.context.config.autoCaptionSettings) {
 			return;
 		}
@@ -54,7 +54,9 @@ export class FrameCaptions {
 			this.captionMeasureCanvas.getContext("2d"),
 		);
 		if (!this.captionMeasureCtx) throw new Error("Failed to create caption measurement canvas");
-		this.sampleCaption = prepareCaptionRaster(this.context.config, this.captionMeasureCtx);
+		this.sampleCaption = prepareCaptionRaster(this.context.config, this.captionMeasureCtx, {
+			fontFamily,
+		});
 	}
 
 	sampleCaption: ReturnType<typeof prepareCaptionRaster> | null = null;

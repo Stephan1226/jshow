@@ -17,6 +17,7 @@ export async function renderFrame(
 		| "cameraContainer"
 		| "compositeCtx"
 		| "drawCaptions"
+		| "captionFontOverride"
 		| "currentVideoTime"
 		| "webcamMotionBlur"
 		| "updateAnimationState"
@@ -210,6 +211,7 @@ export async function renderFrame(
 			context.config.autoCaptionSettings,
 			context.config.width,
 			context.config.height,
+			context.captionFontOverride,
 		);
 		context.drawCaptions(timestamp / 1000);
 	}

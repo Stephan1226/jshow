@@ -18,8 +18,10 @@ import {
 	getCaptionScaledRadius,
 	getCaptionTextMaxWidth,
 } from "@/components/video-editor/captionStyle";
+import { getDefaultCaptionFontFamily } from "@/components/video-editor/types";
 import { drawSquircleOnCanvas, SQUIRCLE_RADIUS_SCALE } from "@/lib/geometry/squircle";
 import { drawCaptionLine } from "./captionText";
+import { withMediaDeadline } from "./mediaDeadline";
 import type { CaptionRenderState, FrameRenderConfig } from "./modernFrameTypes";
 
 type CaptionConfig = Pick<
@@ -28,37 +30,54 @@ type CaptionConfig = Pick<
 >;
 type CaptionSettings = NonNullable<CaptionConfig["autoCaptionSettings"]>;
 
-function captionFont(settings: CaptionSettings, width: number) {
-	const family = getCaptionFontFamily(settings);
+function captionFont(
+	settings: CaptionSettings,
+	width: number,
+	family = getCaptionFontFamily(settings),
+) {
 	const size = getCaptionScaledFontSize(settings.fontSize, width, settings.maxWidth);
 	const preset = getCaptionPreset(settings.style);
-	return {
-		family,
-		size,
-		descriptor: `${preset.italic ? "italic " : ""}${preset.fontWeight} ${size}px ${family}`,
-	};
+	const upright = `${preset.fontWeight} ${size}px ${family}`;
+	return { family, size, upright, descriptor: preset.italic ? "italic " + upright : upright };
 }
 
 /** Wait for the selected face and unicode ranges before caching line breaks.
  * The project can open on a gap, before any preview glyph has been drawn. */
-export async function ensureCaptionRasterFont(config: CaptionConfig) {
+export async function ensureCaptionRasterFont(
+	config: CaptionConfig,
+	signal?: AbortSignal,
+	direct = false,
+): Promise<string | undefined> {
 	const { autoCaptions: cues, autoCaptionSettings: settings } = config;
 	if (!settings?.enabled || !cues?.length) return;
-	await ensureCaptionFontLoaded(settings);
-	if (typeof document === "undefined" || !document.fonts?.load) return;
-	const glyphs = new Set("Hg ");
-	for (const cue of cues) {
-		const text = cue.words?.length ? cue.words.map((word) => word.text).join(" ") : cue.text;
-		for (const glyph of getCaptionDisplayText(text, settings.style)) glyphs.add(glyph);
-	}
 	try {
-		await document.fonts.load(
-			captionFont(settings, config.width).descriptor,
-			[...glyphs].join(""),
+		await withMediaDeadline(
+			async (attempt) => {
+				await ensureCaptionFontLoaded(settings);
+				attempt.throwIfAborted();
+				if (typeof document === "undefined" || !document.fonts?.load) return;
+				const glyphs = new Set("Hg ");
+				for (const cue of cues) {
+					const text = cue.words?.length
+						? cue.words.map((word) => word.text).join(" ")
+						: cue.text;
+					for (const glyph of getCaptionDisplayText(text, settings.style))
+						glyphs.add(glyph);
+				}
+				const sample = [...glyphs].join("");
+				const { descriptor, upright } = captionFont(settings, config.width);
+				const fonts =
+					direct && descriptor !== upright ? [descriptor, upright] : [descriptor];
+				await Promise.all(fonts.map((font) => document.fonts.load(font, sample)));
+			},
+			{ signal, timeoutMs: 8000, message: "Caption font load timed out" },
 		);
-	} catch {
-		// A missing optional web font should still allow an offline export.
-		console.warn("Caption font unavailable, using the browser fallback");
+	} catch (error) {
+		signal?.throwIfAborted();
+		if (settings.style === "tiktok") throw error;
+		// Pin a local fallback so a slow web font cannot change halfway through a clip.
+		console.warn("Caption font unavailable, using a local fallback for this export");
+		return getDefaultCaptionFontFamily();
 	}
 }
 
@@ -67,13 +86,22 @@ export async function ensureCaptionRasterFont(config: CaptionConfig) {
 export function prepareCaptionRaster(
 	config: CaptionConfig,
 	measureCtx: CanvasRenderingContext2D,
+	{ direct, fontFamily: override }: { direct?: boolean; fontFamily?: string } = {},
 ): (timeMs: number) => CaptionRenderState | null {
 	const { autoCaptions: cues, autoCaptionSettings: settings } = config;
 	if (!settings?.enabled || !cues?.length) return () => null;
-	const { family: fontFamily, size: fontSize, descriptor } = captionFont(settings, config.width);
-	measureCtx.font = descriptor;
+	const {
+		family: fontFamily,
+		size: fontSize,
+		descriptor,
+		upright,
+	} = captionFont(settings, config.width, override);
+	// Legacy MP4 and GIF use upright wrapping (as in preview) but paint in
+	// italics. Preserve both their page boundaries and their text positions.
+	const separatePaintMetrics = direct && descriptor !== upright;
+	measureCtx.font = separatePaintMetrics ? upright : descriptor;
 	const widths = new Map<string, number>([[" ", measureCtx.measureText(" ").width]]);
-	const metrics = { baseline: measureCtx.measureText("Hg"), widths };
+
 	const sample = prepareCaptionLayout({
 		cues,
 		settings,
@@ -92,6 +120,11 @@ export function prepareCaptionRaster(
 			return width;
 		},
 	});
+	if (separatePaintMetrics) {
+		measureCtx.font = descriptor;
+		for (const text of widths.keys()) widths.set(text, measureCtx.measureText(text).width);
+	}
+	const metrics = { baseline: measureCtx.measureText("Hg"), widths };
 	return (timeMs: number) => {
 		const layout = sample(timeMs);
 		if (!layout) {

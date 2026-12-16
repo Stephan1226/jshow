@@ -9,11 +9,13 @@ export function prepareDirectCaptions(
 	settings: AutoCaptionSettings,
 	width: number,
 	height: number,
+	fontFamily?: string,
 ) {
 	ctx.save();
 	const sample = prepareCaptionRaster(
 		{ width, height, autoCaptions: cues, autoCaptionSettings: settings },
 		ctx,
+		{ direct: true, fontFamily },
 	);
 	ctx.restore();
 	return (timeMs: number) => {

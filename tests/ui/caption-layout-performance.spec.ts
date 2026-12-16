@@ -227,7 +227,8 @@ test("prepared and fresh captions match during fades, emphasis, gaps and backwar
 		};
 		const a = makeCanvas(),
 			b = makeCanvas(),
-			sprite = makeCanvas();
+			sprite = makeCanvas(),
+			uncachedSprite = makeCanvas();
 		const cues = [
 			{
 				id: "intro",
@@ -251,7 +252,15 @@ test("prepared and fresh captions match during fades, emphasis, gaps and backwar
 		let measures = 0,
 			drawn = 0,
 			states = 0;
-		for (const style of ["reveal", "classic", "aliAbdaal", "tiktok", "serif"]) {
+		for (const style of [
+			"reveal",
+			"classic",
+			"aliAbdaal",
+			"tiktok",
+			"serif",
+			"dreamy",
+			"imanLuxury",
+		]) {
 			const settings = {
 				...applyCaptionPreset(DEFAULT_AUTO_CAPTION_SETTINGS, style),
 				enabled: true,
@@ -265,7 +274,8 @@ test("prepared and fresh captions match during fades, emphasis, gaps and backwar
 			for (const ms of [
 				100, 175, 330, 1400, 1550, 590, 1350, 60, 2100, 2700, 725, 120, 2600, 0,
 			]) {
-				for (const ctx of [a, b, sprite]) ctx.clearRect(0, 0, width, height);
+				for (const ctx of [a, b, sprite, uncachedSprite])
+					ctx.clearRect(0, 0, width, height);
 				const measure = CanvasRenderingContext2D.prototype.measureText;
 				CanvasRenderingContext2D.prototype.measureText = function (text) {
 					measures++;
@@ -282,6 +292,14 @@ test("prepared and fresh captions match during fades, emphasis, gaps and backwar
 				const fresh = prepareCaptionRaster(config, b)(ms);
 				if (JSON.stringify(cached) !== JSON.stringify(fresh))
 					throw new Error(style + " at " + ms + "ms layout differs");
+				// Compare cached metrics with an independent canvas measurement at paint time.
+				if (fresh)
+					paintCaptionRaster(uncachedSprite, settings, { ...fresh, metrics: undefined });
+				const raster = sprite.getImageData(0, 0, width, height).data,
+					baseline = uncachedSprite.getImageData(0, 0, width, height).data;
+				for (let i = 0; i < raster.length; i++)
+					if (raster[i] !== baseline[i])
+						throw new Error(style + " at " + ms + "ms painted with different metrics");
 				states++;
 				renderCaptions(b, cues, settings, width, height, ms);
 				const original = a.getImageData(0, 0, width, height).data,
@@ -303,5 +321,5 @@ test("prepared and fresh captions match during fades, emphasis, gaps and backwar
 	});
 	expect(result.measures).toBe(0);
 	expect(result.drawn).toBeGreaterThan(40);
-	expect(result.states).toBe(70);
+	expect(result.states).toBe(98);
 });
