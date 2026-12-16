@@ -8,7 +8,7 @@ test("returning to the permission window does not require an account", async ({ 
 	const permissions = page.getByRole("dialog", { name: "Permissions", exact: true });
 	await expect(permissions).toBeVisible({ timeout: 15000 });
 	await expect(page.getByPlaceholder("you@example.com")).toHaveCount(0);
-	await permissions.getByRole("button", { name: "Start recording", exact: true }).click();
+	await permissions.getByRole("button", { name: "Continue", exact: true }).click();
 	await expect(page.locator("html")).toHaveAttribute("data-onboarding-closed", "true");
 });
 
@@ -57,12 +57,11 @@ test("a recording permission request opens recovery and can be closed and reopen
 		await expect(permissions).toBeVisible({ timeout: 15000 });
 		await expect(permissions.getByRole("navigation")).toHaveCount(0);
 		await expect(permissions.getByRole("button", { name: "Back to account" })).toHaveCount(0);
-		await expect(permissions.locator(".onboarding-carousel-footer")).toHaveCSS(
-			"padding-bottom",
-			"40px",
-		);
+		const footer = permissions.getByRole("button", { name: "Continue", exact: true });
+		const action = (await footer.boundingBox())!;
+		expect(650 - action.y - action.height).toBeLessThanOrEqual(16);
 		await expect(
-			permissions.getByRole("button", { name: "Start recording", exact: true }),
+			permissions.getByRole("button", { name: "Continue", exact: true }),
 		).toBeInViewport({ ratio: 1 });
 		await permissions.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(page).toHaveURL(/windowType=hud-overlay$/);
@@ -103,7 +102,7 @@ test("permission recovery enables recording only after both grants", async ({ pa
 	await expect(permissions.getByRole("button", { name: "Back to account" })).toHaveCount(0);
 	await expect(permissions.getByPlaceholder("you@example.com")).toHaveCount(0);
 	await expect(permissions.getByRole("button", { name: "Mute welcome music" })).toHaveCount(0);
-	const start = permissions.getByRole("button", { name: "Start recording", exact: true });
+	const start = permissions.getByRole("button", { name: "Continue", exact: true });
 	await expect(start).toBeDisabled();
 	expect((await start.boundingBox())!.height).toBe(44);
 	expect(
@@ -121,4 +120,71 @@ test("permission recovery enables recording only after both grants", async ({ pa
 	await permissions.screenshot({ path: test.info().outputPath("permission-recovery.png") });
 	await start.click();
 	await expect(page.locator("html")).toHaveAttribute("data-onboarding-closed", "true");
+});
+
+test("Korean permission text distinguishes screen previews from starting a recording", async ({
+	page,
+}) => {
+	await installDesktopBridge(page);
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.getPlatform = async () => "linux";
+	});
+	await page.goto("/?windowType=onboarding");
+	const permissions = page.getByRole("dialog", { name: "권한", exact: true });
+	await expect(permissions).toContainText(
+		"화면이나 창을 고를 때 미리보기가 표시될 수 있습니다.",
+		{
+			timeout: 15000,
+		},
+	);
+	await expect(permissions).not.toContainText(/로그인|계정|signedIn/);
+	const finish = permissions.getByRole("button", { name: "계속", exact: true });
+	await expect(finish).toBeEnabled();
+	await finish.click();
+	await expect(page.locator("html")).toHaveAttribute("data-onboarding-closed", "true");
+});
+
+test("the compact macOS permission window keeps the Korean button visible and waits for both grants", async ({
+	page,
+}) => {
+	await installDesktopBridge(page);
+	await page.setViewportSize({ width: 390, height: 568 });
+	await page.addInitScript(() => localStorage.setItem("jshow.locale", "ko"));
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.resolveStartupOnboarding = async (action) => {
+			document.documentElement.dataset.permissionAction = action;
+			return true;
+		};
+		window.electronAPI.getScreenRecordingPermissionStatus = async () => ({
+			success: true,
+			status: "granted",
+		});
+		window.electronAPI.getAccessibilityPermissionStatus = async () => ({
+			success: true,
+			trusted: false,
+		});
+	});
+	await page.goto("/?windowType=onboarding&startup=1");
+	const permissions = page.getByRole("dialog", { name: "권한", exact: true });
+	await expect(permissions.getByText("화면 기록", { exact: true })).toBeVisible({
+		timeout: 15000,
+	});
+	await expect(permissions.getByText("손쉬운 사용", { exact: true })).toBeVisible();
+	const start = permissions.getByRole("button", { name: "계속", exact: true });
+	await expect(page.locator("html")).toHaveAttribute("data-permission-action", "show");
+	await expect(start).toBeDisabled();
+	await expect(start).toBeInViewport({ ratio: 1 });
+	await expect(permissions).not.toContainText(/로그인|계정|signedIn/);
+	await page.evaluate(() => {
+		window.electronAPI.getAccessibilityPermissionStatus = async () => ({
+			success: true,
+			trusted: true,
+		});
+		window.dispatchEvent(new Event("focus"));
+	});
+	await expect(start).toBeEnabled();
+	await expect(start).toBeInViewport({ ratio: 1 });
+	await start.click();
+	await expect(page.locator("html")).toHaveAttribute("data-permission-action", "continue");
 });

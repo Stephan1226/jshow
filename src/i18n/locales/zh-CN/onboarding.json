@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "模拟权限",
 	"skipOnboarding": "跳过初始设置",
-	"account": "账户",
 	"permissions": "权限",
-	"pages": "入门引导页面",
 	"welcomeTitle": "欢迎使用 {{brand}}",
 	"continue": "继续",
 	"welcomeLabel": "欢迎使用 jshow",
@@ -15,7 +13,7 @@
 	"allowTitle": "允许 {{brand}} 录制",
 	"checkingDescription": "正在检查录制所需的权限。",
 	"macDescription": "请在 macOS 系统设置中启用这些权限。",
-	"otherDescription": "仅在开始录制时采集屏幕。使用麦克风和摄像头时才会请求相应权限。",
+	"otherDescription": "选择屏幕或窗口时，可能会显示预览。使用麦克风和摄像头时才会请求相应权限。",
 	"screen": "屏幕录制",
 	"screenDescription": "采集屏幕、窗口或选定区域。",
 	"accessibility": "辅助功能",
@@ -29,7 +27,5 @@
 	"allow": "允许",
 	"permissionHelp": "更改权限后，可能需要重新启动 jshow。",
 	"checkAgain": "重新检查",
-	"backToAccount": "返回账户",
-	"back": "返回",
-	"startRecording": "开始录制"
+	"back": "返回"
 }

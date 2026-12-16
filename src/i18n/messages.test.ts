@@ -28,10 +28,10 @@ describe("translation lookup", () => {
 	});
 	it.each(SUPPORTED_LOCALES)("preserves interpolation in %s", (locale) => {
 		expect(
-			translateForLocale(locale, "common.feedback.removeFile", undefined, {
-				name: "demo.mov",
+			translateForLocale(locale, "settings.export.captionSidecar.saved", undefined, {
+				name: "lecture.srt",
 			}),
-		).toContain("demo.mov");
+		).toContain("lecture.srt");
 	});
 	it("uses explicit fallbacks and safely ignores inherited object properties", () => {
 		expect(

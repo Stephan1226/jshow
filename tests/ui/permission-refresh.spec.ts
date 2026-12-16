@@ -22,7 +22,7 @@ productionTest(
 		});
 		await page.goto("/?windowType=onboarding");
 		const panel = page.getByRole("dialog", { name: "Permissions", exact: true });
-		const start = panel.getByRole("button", { name: "Start recording", exact: true });
+		const start = panel.getByRole("button", { name: "Continue", exact: true });
 		await expect(start).toBeDisabled();
 		await expect(
 			panel.getByRole("button", { name: "Allow Screen Recording", exact: true }),

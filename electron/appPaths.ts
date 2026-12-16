@@ -19,7 +19,7 @@ export function usesPrimaryInstanceSession(): boolean {
 }
 
 // Reuse existing Chromium storage for the primary process and durable isolated
-// slots for additional processes. Projects and account storage remain shared.
+// slots for additional processes. Projects and settings remain shared.
 export function initializeInstanceSession() {
 	if (instanceSession) return;
 	const primarySessionPath = app.getPath("sessionData");

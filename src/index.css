@@ -171,7 +171,7 @@
 	}
 }
 
-/* Reusable display heading for Cloud, sign-in, and onboarding screens. */
+/* Display heading for permission and welcome screens. */
 .heading-display {
 	font-size: 33px;
 	font-weight: 500;

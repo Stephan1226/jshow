@@ -30,7 +30,7 @@
 	"linkPaddingSides": "关联各侧边距",
 	"downloadingCaptionModel": "正在下载字幕模型",
 	"onboarding": "入门引导",
-	"reviewSigninAndRecordingPermissions": "检查登录和录制权限。",
+	"reviewRecordingPermissions": "查看录制权限。",
 	"showOnboarding": "显示入门引导",
 	"zoomMode": "缩放模式",
 	"zoomLevel": "缩放级别",

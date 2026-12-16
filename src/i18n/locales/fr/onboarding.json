@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "Simuler les autorisations",
 	"skipOnboarding": "Passer la configuration",
-	"account": "Compte",
 	"permissions": "Autorisations",
-	"pages": "Pages de bienvenue",
 	"welcomeTitle": "Bienvenue dans {{brand}}",
 	"continue": "Continuer",
 	"welcomeLabel": "Bienvenue dans jshow",
@@ -15,7 +13,7 @@
 	"allowTitle": "Autorisez {{brand}} à enregistrer",
 	"checkingDescription": "Vérification des accès nécessaires pour enregistrer.",
 	"macDescription": "Activez ces autorisations dans les Réglages Système de macOS.",
-	"otherDescription": "Votre écran n’est capturé que lorsque vous démarrez un enregistrement. L’accès au microphone et à la caméra est demandé lorsque vous les utilisez.",
+	"otherDescription": "Vous pouvez voir un aperçu des écrans et des fenêtres lors de la sélection. L’accès au microphone et à la caméra est demandé lorsque vous les utilisez.",
 	"screen": "Enregistrement de l’écran",
 	"screenDescription": "Capturez un écran, une fenêtre ou une zone sélectionnée.",
 	"accessibility": "Accessibilité",
@@ -29,7 +27,5 @@
 	"allow": "Autoriser",
 	"permissionHelp": "Les changements d’autorisations peuvent nécessiter un redémarrage de jshow.",
 	"checkAgain": "Vérifier à nouveau",
-	"backToAccount": "Retour au compte",
-	"back": "Retour",
-	"startRecording": "Commencer l’enregistrement"
+	"back": "Retour"
 }

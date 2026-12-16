@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "Simulate permissions",
 	"skipOnboarding": "Skip onboarding",
-	"account": "Account",
 	"permissions": "Permissions",
-	"pages": "Onboarding pages",
 	"welcomeTitle": "Welcome to {{brand}}",
 	"continue": "Continue",
 	"welcomeLabel": "Welcome to jshow",
@@ -15,7 +13,7 @@
 	"allowTitle": "Allow {{brand}} to record",
 	"checkingDescription": "Checking the access needed to record.",
 	"macDescription": "Enable these permissions in macOS System Settings.",
-	"otherDescription": "Your screen is captured only when you start a recording. Microphone and camera access are requested when you use them.",
+	"otherDescription": "The source picker may show previews of screens and windows. Microphone and camera access are requested when you use them.",
 	"screen": "Screen Recording",
 	"screenDescription": "Capture a screen, window or selected area.",
 	"accessibility": "Accessibility",
@@ -29,7 +27,5 @@
 	"allow": "Allow",
 	"permissionHelp": "Permission changes may require restarting jshow.",
 	"checkAgain": "Check again",
-	"backToAccount": "Back to account",
-	"back": "Back",
-	"startRecording": "Start recording"
+	"back": "Back"
 }

@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "アクセス権限をシミュレート",
 	"skipOnboarding": "初期設定をスキップ",
-	"account": "アカウント",
 	"permissions": "権限",
-	"pages": "初期設定のページ",
 	"welcomeTitle": "{{brand}}へようこそ",
 	"continue": "続ける",
 	"welcomeLabel": "jshowへようこそ",
@@ -15,7 +13,7 @@
 	"allowTitle": "{{brand}}による録画を許可",
 	"checkingDescription": "録画に必要な権限を確認しています。",
 	"macDescription": "macOSのシステム設定で、次の権限を有効にしてください。",
-	"otherDescription": "画面は録画を開始したときにのみ収録されます。マイクとカメラへのアクセスは、使用時に確認します。",
+	"otherDescription": "画面やウインドウを選ぶ際にプレビューが表示されることがあります。マイクとカメラへのアクセスは、使用時に確認します。",
 	"screen": "画面収録",
 	"screenDescription": "画面、ウインドウ、選択した範囲を録画します。",
 	"accessibility": "アクセシビリティ",
@@ -29,7 +27,5 @@
 	"allow": "許可",
 	"permissionHelp": "権限の変更後、jshowの再起動が必要になる場合があります。",
 	"checkAgain": "もう一度確認",
-	"backToAccount": "アカウントに戻る",
-	"back": "戻る",
-	"startRecording": "録画を開始"
+	"back": "戻る"
 }

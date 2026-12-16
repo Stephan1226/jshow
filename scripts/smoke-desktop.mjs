@@ -96,7 +96,7 @@ try {
 		JSON.stringify({ version: 2, videoPath: second, editor: { wallpaper: "#145a62" } }),
 	);
 	await app.evaluate(({ app }, filePath) => {
-		app.emit("open-file", { preventDefault() {} }, filePath);
+		app.emit("open-file", { preventDefault: () => undefined }, filePath);
 	}, project);
 	await expect(page.locator(".editor-header-title")).toContainText("Finder-test", {
 		timeout: 10000,
@@ -136,6 +136,78 @@ try {
 	await expect
 		.poll(() => app.evaluate(() => globalThis.revealedSource))
 		.toContain(".jshow-media");
+	if (process.platform === "darwin") {
+		// Exercise the real window and IPC with simulated grants. Never request
+		// system permissions, start capture or launch System Settings in QA.
+		await app.evaluate(({ ipcMain }) => {
+			globalThis.accessibilityReady = false;
+			ipcMain.removeHandler("get-screen-recording-permission-status");
+			ipcMain.removeHandler("get-accessibility-permission-status");
+			ipcMain.handle("get-screen-recording-permission-status", () => ({
+				success: true,
+				status: "granted",
+			}));
+			ipcMain.handle("get-accessibility-permission-status", () => ({
+				success: true,
+				trusted: globalThis.accessibilityReady,
+			}));
+		});
+		const editorWindow = await app.browserWindow(page);
+		const editorVisible = () => editorWindow.evaluate((win) => win.isVisible());
+		await expect.poll(editorVisible).toBe(true);
+		for (const action of ["finish", "cancel"]) {
+			// macOS may also open helper windows for dragging the app to Settings.
+			const findDialog = () =>
+				app.windows().find((win) => /[?&]windowType=onboarding(?:&|$)/.test(win.url()));
+			await page.evaluate(() => window.electronAPI.showRecordingPermissions());
+			await expect.poll(() => Boolean(findDialog()), { timeout: 15000 }).toBe(true);
+			const permissions = findDialog();
+			const permissionWindow = await app.browserWindow(permissions);
+			await expect
+				.poll(() => permissionWindow.evaluate((win) => win.isVisible()), { timeout: 15000 })
+				.toBe(true);
+			await permissionWindow.dispose();
+			permissions.on("pageerror", (error) => failures.push(error.message));
+			const dialog = permissions.getByRole("dialog", { name: "Permissions", exact: true });
+			await expect(dialog).toBeVisible({ timeout: 15000 });
+			assert.equal(new URL(permissions.url()).searchParams.get("permissionsOnly"), "1");
+			await expect.poll(editorVisible).toBe(false);
+			await expect(
+				dialog.getByRole("status", { name: "Screen Recording: Allowed" }),
+			).toBeVisible();
+			await expect(dialog).not.toContainText(/sign in|signedIn|account/i);
+			const ready = dialog.getByRole("button", { name: "Continue", exact: true });
+			await expect(ready).toBeInViewport({ ratio: 1 });
+			if (action === "finish") {
+				await expect(
+					dialog.getByRole("button", { name: "Allow Accessibility", exact: true }),
+				).toBeVisible();
+				await expect(ready).toBeDisabled();
+				await app.evaluate(() => {
+					globalThis.accessibilityReady = true;
+				});
+				await permissions.evaluate(() => window.dispatchEvent(new Event("focus")));
+				await expect(
+					dialog.getByRole("status", { name: "Accessibility: Allowed" }),
+				).toBeVisible();
+				await expect(ready).toBeEnabled();
+			}
+			const button =
+				action === "finish"
+					? ready
+					: dialog.getByRole("button", { name: "Close", exact: true });
+			await Promise.all([
+				permissions.waitForEvent("close", { timeout: 10000 }),
+				button.click(),
+			]);
+			await expect.poll(editorVisible).toBe(true);
+			await expect(original).toBeVisible();
+		}
+		await editorWindow.dispose();
+		console.log(
+			"PASS · recording permissions waited for both simulated grants and restored the editor after completion and cancellation",
+		);
+	}
 	assert.deepEqual(failures, []);
 	console.log(
 		"PASS · Electron " +
@@ -152,7 +224,9 @@ try {
 					.catch(() => "")
 			).slice(0, 600),
 		);
-		await page.screenshot({ path: ".tmp/desktop-failure.png", timeout: 4000 }).catch(() => {});
+		await page
+			.screenshot({ path: ".tmp/desktop-failure.png", timeout: 4000 })
+			.catch(() => undefined);
 	}
 	throw error;
 } finally {

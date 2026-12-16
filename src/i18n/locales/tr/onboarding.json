@@ -1,9 +1,7 @@
 {
 	"simulatePermissions": "İzinleri simüle et",
 	"skipOnboarding": "Başlangıç turunu atla",
-	"account": "Hesap",
 	"permissions": "İzinler",
-	"pages": "Başlangıç sayfaları",
 	"welcomeTitle": "{{brand}} uygulamasına hoş geldiniz",
 	"continue": "Devam Et",
 	"welcomeLabel": "jshow'ye Hoş Geldiniz",
@@ -15,7 +13,7 @@
 	"allowTitle": "{{brand}} uygulamasının kayıt yapmasına izin verin",
 	"checkingDescription": "Kayıt yapmak için gereken erişim kontrol ediliyor.",
 	"macDescription": "Bu izinleri macOS Sistem Ayarlarından etkinleştirin.",
-	"otherDescription": "Ekranınız yalnızca bir kayıt başlattığınızda yakalanır. Mikrofon ve kamera erişimi bunları kullandığınızda istenir.",
+	"otherDescription": "Ekran veya pencere seçerken önizlemeler görebilirsiniz. Mikrofon ve kamera erişimi bunları kullandığınızda istenir.",
 	"screen": "Ekran Kaydı",
 	"screenDescription": "Bir ekranı, pencereyi veya seçilen alanı yakalayın.",
 	"accessibility": "Erişilebilirlik",
@@ -29,7 +27,5 @@
 	"allow": "İzin Ver",
 	"permissionHelp": "İzin değişiklikleri jshow'yi yeniden başlatmayı gerektirebilir.",
 	"checkAgain": "Tekrar kontrol et",
-	"backToAccount": "Hesaba geri dön",
-	"back": "Geri",
-	"startRecording": "Kaydı başlat"
+	"back": "Geri"
 }

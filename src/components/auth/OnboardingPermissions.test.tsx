@@ -139,16 +139,16 @@ afterEach(() => {
 it.each([
 	"win32",
 	"linux",
-])("waits for Start recording on %s without requesting permissions", async (platform) => {
+])("waits for Continue on %s without requesting permissions", async (platform) => {
 	vi.mocked(window.electronAPI.getPlatform).mockResolvedValue(platform);
 	const onFinish = vi.fn();
 	const checking = render(onFinish);
 	expect(checking.some((node) => node.type === "header")).toBe(false);
 	await flush();
 	const ready = render(onFinish);
-	expect(ready.find((node) => node.type === "header")?.props.description).toBe("signedIn");
+	expect(ready.find((node) => node.type === "header")?.props.description).toBe("otherDescription");
 	const start = ready.find((node) => node.type === "primary");
-	expect(start?.props.children).toBe("startRecording");
+	expect(start?.props.children).toBe("continue");
 	expect(start?.props.isDisabled).toBe(false);
 	expect(onFinish).not.toHaveBeenCalled();
 	start?.props.onPress();

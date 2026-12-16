@@ -59,8 +59,8 @@ export function DeveloperMotionSettings(props: Props) {
 					<SettingsRow
 						title={te("onboarding", "Onboarding")}
 						description={te(
-							"reviewSigninAndRecordingPermissions",
-							"Review sign-in and recording permissions.",
+							"reviewRecordingPermissions",
+							"Review recording permissions.",
 						)}
 					>
 						<Button variant="secondary" size="sm" onClick={() => onShowOnboarding()}>
