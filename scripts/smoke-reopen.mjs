@@ -5,7 +5,8 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
-import { quitElectron } from "./fixtures/quit-electron.mjs";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { armFixtureTimeout, checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 async function check(mode) {
 	const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-reopen-"));
@@ -35,30 +36,17 @@ async function check(mode) {
 				},
 			}),
 		);
-		const env = Object.fromEntries(
-			Object.entries(process.env).filter(
-				([k]) =>
-					!k.startsWith("JSHOW_") &&
-					![
-						"VITE_DEV_SERVER_URL",
-						"ELECTRON_RUN_AS_NODE",
-						"FFMPEG_BIN",
-						"FFPROBE_BIN",
-					].includes(k),
-			),
-		);
 		app = await electron.launch({
 			args: [".", "--user-data-dir=" + profile],
-			env: { ...env, TMPDIR: profile + path.sep, JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+			env: { ...fixtureEnvironment(profile), JSHOW_DEV_OPEN_RECORDING_INPUT: media },
 			timeout: 30000,
 		});
+		const appPid = await checkFixtureProfile(app, profile);
 		const child = app.process();
-		watchdog = setTimeout(() => {
-			if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-		}, 60000);
+		watchdog = armFixtureTimeout(app, 60000);
 		const editor = await app.firstWindow({ timeout: 20000 });
 		const expectOwner = async () =>
-			assert.equal(JSON.parse(await readFile(owner, "utf8")).pid, child.pid);
+			assert.equal(JSON.parse(await readFile(owner, "utf8")).pid, appPid);
 		await expect(editor.locator('[data-variant="clip"]').first()).toBeVisible({
 			timeout: 20000,
 		});
@@ -389,15 +377,12 @@ async function check(mode) {
 		await assert.rejects(readFile(owner), { code: "ENOENT" });
 		console.log("PASS · Delayed shutdown and reactivation", mode);
 	} finally {
-		try {
-			if (app) {
-				await app.evaluate(() => globalThis.resumeWrite?.()).catch(() => undefined);
-				await quitElectron(app, profile, { discardScratch: true }).catch(() => undefined);
-			}
-		} finally {
-			clearTimeout(watchdog);
-			await rm(profile, { recursive: true, force: true });
+		clearTimeout(watchdog);
+		if (app) {
+			await app.evaluate(() => globalThis.resumeWrite?.()).catch(() => undefined);
+			await quitElectron(app, profile, { discardScratch: true });
 		}
+		await rm(profile, { recursive: true, force: true });
 	}
 }
 for (const mode of process.argv.length > 2

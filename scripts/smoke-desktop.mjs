@@ -3,7 +3,8 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "nod
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
-import { quitElectron } from "./fixtures/quit-electron.mjs";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-e2e-"));
@@ -18,9 +19,10 @@ let app;
 try {
 	app = await electron.launch({
 		args: [".", `--user-data-dir=${profile}`],
-		env: { ...process.env, JSHOW_DEV_OPEN_RECORDING_INPUT: media },
+		env: { ...fixtureEnvironment(profile), JSHOW_DEV_OPEN_RECORDING_INPUT: media },
 		timeout: 30000,
 	});
+	await checkFixtureProfile(app, profile);
 	const page = await app.firstWindow({ timeout: 20000 });
 	const failures = [];
 	page.on("pageerror", (error) => failures.push(error.message));
@@ -231,9 +233,6 @@ try {
 	}
 	throw error;
 } finally {
-	try {
-		await quitElectron(app, profile, { discardScratch: true });
-	} finally {
-		await rm(profile, { recursive: true, force: true, maxRetries: 4 });
-	}
+	await quitElectron(app, profile, { discardScratch: true });
+	await rm(profile, { recursive: true, force: true, maxRetries: 4 });
 }

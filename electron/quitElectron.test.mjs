@@ -39,3 +39,15 @@ it("does not clear unsaved state in a mismatched profile", async () => {
 	).rejects.toThrow("Unexpected test profile");
 	expect(ipcMain.emit).not.toHaveBeenCalled();
 });
+it("preserves the termination signal and the earlier inspector error", async () => {
+	const { instance, app } = fixture({ code: null, signal: "SIGSEGV" });
+	const cause = new Error("Inspector disconnected");
+	instance.evaluate = async () => {
+		setImmediate(() => app.quit());
+		throw cause;
+	};
+	await expect(quitElectron(instance, "/test-profile")).rejects.toMatchObject({
+		message: expect.stringContaining("SIGSEGV"),
+		cause,
+	});
+});

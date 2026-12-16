@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
-import { quitElectron } from "./fixtures/quit-electron.mjs";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { armFixtureTimeout, checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 import { exportRecordingWithCaptions } from "./fixtures/recording-export.mjs";
 
@@ -41,43 +42,8 @@ async function bounded(operation, milliseconds) {
 		clearTimeout(timer);
 	}
 }
-let fixtureGroup;
-function signalFixtureGroup(signal) {
-	if (!fixtureGroup) return false;
-	try {
-		process.kill(-fixtureGroup, signal);
-		return true;
-	} catch (error) {
-		if (error.code === "ESRCH") return false;
-		// macOS may briefly refuse a zero-signal probe during group
-		// teardown. Wait for ESRCH before removing the directory.
-		if (signal === 0 && error.code === "EPERM") return true;
-		throw error;
-	}
-}
-function terminateTestApp() {
-	const proc = app?.process();
-	if (proc && proc.exitCode === null && proc.signalCode === null) {
-		if (!signalFixtureGroup("SIGKILL")) proc.kill("SIGKILL");
-	}
-}
-
 async function closeTestApp() {
-	if (!app) return;
-	try {
-		await quitElectron(app, profile, { timeout: 5000 });
-	} catch (error) {
-		terminateTestApp();
-		throw error;
-	} finally {
-		// Wait for the fixture's recorder, renderer and FFmpeg processes,
-		// including after a forced timeout, before deleting their files.
-		for (let i = 0; i < 100 && signalFixtureGroup(0); i++) {
-			if (i === 20) signalFixtureGroup("SIGKILL");
-			await wait(50);
-		}
-		assert(!signalFixtureGroup(0), "Fixture process group did not stop");
-	}
+	await quitElectron(app, profile, { timeout: 5000 });
 }
 
 // Compile a temporary test target with generated frames in place of SCStream.
@@ -240,33 +206,13 @@ async function verifyRecording() {
 	app = await electron.launch({
 		args: [path.resolve("scripts/fixtures/recording-main.cjs"), "--user-data-dir=" + profile],
 		env: {
-			...Object.fromEntries(
-				Object.entries(process.env).filter(
-					([k]) =>
-						!k.startsWith("JSHOW_") &&
-						k !== "FFMPEG_BIN" &&
-						k !== "FFPROBE_BIN" &&
-						k !== "ELECTRON_RUN_AS_NODE" &&
-						k !== "VITE_DEV_SERVER_URL",
-				),
-			),
+			...fixtureEnvironment(scratch),
 			JSHOW_FIXTURE_PROFILE: profile,
-			TMPDIR: scratch + "/",
 		},
 		timeout: 20000,
 	});
-	// Playwright creates a separate process group on macOS. Verify it
-	// before starting the recorder so cleanup cannot signal another job.
-	const proc = app.process();
-	const pgid = Number(
-		execFileSync("/bin/ps", ["-o", "pgid=", "-p", String(proc.pid)], {
-			encoding: "utf8",
-			timeout: 3000,
-		}).trim(),
-	);
-	assert(pgid > 1 && pgid === proc.pid, "Expected an isolated Electron process group");
-	fixtureGroup = pgid;
-	watchdog = setTimeout(terminateTestApp, 210_000);
+	await checkFixtureProfile(app, profile);
+	watchdog = armFixtureTimeout(app, 210_000);
 	const observed = new WeakSet();
 	function watch(page) {
 		if (observed.has(page)) return;
@@ -519,9 +465,6 @@ try {
 	throw error;
 } finally {
 	clearTimeout(watchdog);
-	try {
-		await closeTestApp();
-	} finally {
-		await rm(profile, { recursive: true, force: true });
-	}
+	await closeTestApp();
+	await rm(profile, { recursive: true, force: true });
 }

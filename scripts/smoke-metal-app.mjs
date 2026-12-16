@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import ffmpeg from "ffmpeg-static";
-import { quitElectron } from "./fixtures/quit-electron.mjs";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {
 	console.log("SKIP · Rust/Metal integration requires Apple Silicon");
@@ -139,12 +140,13 @@ try {
 	app = await electron.launch({
 		args: [".", "--user-data-dir=" + profile],
 		env: {
-			...process.env,
+			...fixtureEnvironment(profile),
 			JSHOW_DEV_OPEN_RECORDING_INPUT: recording,
 			JSHOW_DISABLE_RUST_RENDER: "0",
 		},
 		timeout: 30000,
 	});
+	await checkFixtureProfile(app, profile);
 	await app.evaluate(({ app }, scratch) => app.setPath("temp", scratch), scratch);
 	page = await app.firstWindow({ timeout: 20000 });
 	page.setDefaultTimeout(15000);
@@ -332,9 +334,6 @@ try {
 	await page?.screenshot({ path: ".tmp/metal-app-error.png" }).catch(() => undefined);
 	throw error;
 } finally {
-	try {
-		await quitElectron(app, profile, { discardScratch: true });
-	} finally {
-		await rm(profile, { recursive: true, force: true, maxRetries: 4 });
-	}
+	await quitElectron(app, profile, { discardScratch: true });
+	await rm(profile, { recursive: true, force: true, maxRetries: 4 });
 }
