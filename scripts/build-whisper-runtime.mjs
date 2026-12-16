@@ -345,6 +345,7 @@ async function ensureSourceTree() {
 }
 
 async function shouldSkipBuild(target) {
+	if (target.platform === "darwin" && process.env.JSHOW_REBUILD_WHISPER === "1") return false;
 	const manifestPath = path.join(target.outputDir, "whisper-runtime.json");
 	if (!existsSync(manifestPath)) {
 		return false;

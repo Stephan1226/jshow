@@ -1,6 +1,6 @@
 # FFmpeg distribution
 
-Recordly runs FFmpeg as a separate executable. Commercial distribution is
+jshow runs FFmpeg as a separate executable. Commercial distribution is
 permitted by the GPL when its license and corresponding-source requirements are
 met. This does not grant permission to restrict recipients' GPL rights.
 
@@ -17,7 +17,7 @@ remain enabled, subject to their declared dependency requirements.
 Build on macOS with Xcode's command-line tools, `make` and `pkg-config` available.
 Run `node scripts/install-ffmpeg-static.mjs` from the checkout. Source archives are
 verified before extraction and cached in the user's Library/Caches directory;
-compilation happens in a private, uniquely named `/tmp/recordly-ffmpeg-*`
+compilation happens in a private, uniquely named `/tmp/jshow-ffmpeg-*`
 directory. Importing the builder module does not start compilation.
 
 `buildMacFfmpeg({ root, arch, destination })` also supports `arch: "x64"` on an
@@ -64,23 +64,23 @@ The temporary build tree is removed after the build. The build log is kept in
 
 The Windows build enables Media Foundation and Windows video acceleration APIs.
 Standalone FFmpeg builds no longer auto-detect additional codec libraries.
-Recordly's independent native capture and GPU export helpers are built separately.
+jshow's independent native capture and GPU export helpers are built separately.
 
-On Linux, Recordly prefers a system FFmpeg with the H.264 software encoder, AAC,
+On Linux, jshow prefers a system FFmpeg with the H.264 software encoder, AAC,
 image encoders, and GIF filters needed by the app. This makes hardware encoders
 from distro builds available while preserving the software export fallback.
-Recordly uses the bundled FFmpeg when those capabilities are missing. On Windows
+jshow uses the bundled FFmpeg when those capabilities are missing. On Windows
 and macOS the bundled binary remains the first automatic choice.
 
-Set `RECORDLY_FFMPEG_PATH` before launching Recordly to choose a specific FFmpeg
-executable. If the path cannot be run, Recordly logs a warning and uses its normal
+Set `JSHOW_FFMPEG_PATH` before launching jshow to choose a specific FFmpeg
+executable. If the path cannot be run, jshow logs a warning and uses its normal
 selection order. FFprobe is resolved separately.
 
 The installer and packaged smoke check both require the pinned archive hashes,
 build recipe, configuration, licenses and one build record matching both
 executables. The smoke check also runs the GIF optimizer with the packaged
-binary. The evidence is included in the package and the release workflow
-uploads it separately as a source ZIP. Developer downloads remain available for
+binary. The evidence is included in the package. For Apple Silicon, the release
+command also writes a separate source tarball for the release page. Developer downloads remain available for
 routine development and are rejected by packaging. Linux ARM64 packaging
 remains disabled until there is a validated source build for that target.
 

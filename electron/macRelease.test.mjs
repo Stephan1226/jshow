@@ -1,0 +1,162 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import JSON5 from "json5";
+import { expect, it } from "vitest";
+import {
+	checkedRevision,
+	checkoutRevision,
+	releaseEnvironment,
+} from "../scripts/isolated-release.mjs";
+import {
+	checkBuildPaths,
+	macConfig,
+	sha256,
+	verifyReleaseManifest,
+} from "../scripts/release-mac.mjs";
+
+it("builds an Apple Silicon release without automatic identity selection, API keys or publishing", () => {
+	const base = {
+		PATH: "/bin",
+		DEVELOPER_DIR: "/Library/Developer/CommandLineTools",
+		APPLE_API_KEY: "private",
+		APPLE_ID: "private",
+		APPLE_TEAM_ID: "private",
+		CSC_LINK: "private",
+		CSC_KEY_PASSWORD: "private",
+		GITHUB_TOKEN: "private",
+		GH_TOKEN: "private",
+		JSHOW_DEV_OPEN_RECORDING_INPUT: "private",
+		JSHOW_ARCH: "x64",
+		WHISPER_RUNTIME_ALLOW_MISSING: "1",
+		ELECTRON_RUN_AS_NODE: "1",
+		npm_config_platform: "linux",
+		RUSTFLAGS: "native",
+	};
+	const env = releaseEnvironment(base);
+	expect(Object.values(env)).not.toContain("private");
+	expect(env).toEqual({
+		PATH: base.PATH,
+		DEVELOPER_DIR: base.DEVELOPER_DIR,
+		JSHOW_ARCH: "arm64",
+		WHISPER_RUNTIME_ARCHS: "arm64",
+		JSHOW_REBUILD_WHISPER: "1",
+		CSC_IDENTITY_AUTO_DISCOVERY: "false",
+		COPYFILE_DISABLE: "1",
+	});
+	expect(base.JSHOW_ARCH).toBe("x64");
+	const original = JSON5.parse(
+		readFileSync(new URL("../electron-builder.json5", import.meta.url), "utf8"),
+	);
+	const cfg = macConfig(original, "local");
+	expect(cfg.mac.identity).toBe("-");
+	expect(cfg.mac.notarize).toBe(false);
+	expect(cfg.mac.hardenedRuntime).toBe(true);
+	expect(cfg.publish).toBeNull();
+	expect(cfg.npmRebuild).toBe(false);
+	expect(cfg.directories.output).toBe("local");
+	expect(cfg.beforePack).toBe("./scripts/prepare-distribution-notices.mjs");
+	const paths = cfg.files.filter((f) => f.startsWith("electron/native/bin"));
+	expect(paths).toHaveLength(9);
+	expect(
+		paths.every((f) => f.startsWith("electron/native/bin/darwin-arm64/") && !f.includes("*")),
+	).toBe(true);
+	expect(paths.some((f) => f.endsWith("/jshow-render"))).toBe(true);
+	expect(paths.some((f) => f.endsWith("/whisper-cli"))).toBe(true);
+	expect(paths.join(" ")).not.toMatch(/server|bench|quantize/);
+	expect(original.files).toContain("electron/native/bin");
+});
+it("requires the exact clean release revision, platform, version and license", () => {
+	const revision = "1".repeat(40);
+	const version = "3.0.0";
+	const manifest = {
+		revision,
+		product: "jshow",
+		version,
+		releaseProfile: "agpl",
+		platform: "darwin",
+		arch: "arm64",
+		dirty: false,
+	};
+	expect(() => verifyReleaseManifest(manifest, version, revision)).not.toThrow();
+	for (const field of Object.keys(manifest))
+		expect(() =>
+			verifyReleaseManifest({ ...manifest, [field]: "other" }, version, revision),
+		).toThrow();
+});
+it("hashes artifact bytes using the standard SHA-256 format", async () => {
+	const file = new URL("../LICENSE.md", import.meta.url);
+	expect(await sha256(file)).toBe(createHash("sha256").update(readFileSync(file)).digest("hex"));
+});
+
+it("uses only files in the commit even when Vite's output has private ignored files", async () => {
+	const temp = await mkdtemp(path.join(os.tmpdir(), "jshow git "));
+	try {
+		const checkout = path.join(temp, "source");
+		const build = path.join(temp, "distribution");
+		await mkdir(checkout);
+		const git = (...args) =>
+			execFileSync("git", args, {
+				cwd: checkout,
+				stdio: "pipe",
+				env: {
+					...process.env,
+					GIT_CONFIG_NOSYSTEM: "1",
+					GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null",
+				},
+			});
+		git("init", "--quiet");
+		await writeFile(path.join(checkout, ".gitignore"), "dist-electron/\n*.local\n");
+		await mkdir(path.join(checkout, "public"));
+		await writeFile(path.join(checkout, "public", "index.txt"), "tracked");
+		git("add", ".");
+		git(
+			"-c",
+			"user.name=jshow tests",
+			"-c",
+			"user.email=test@example.invalid",
+			"commit",
+			"-qm",
+			"fixture",
+		);
+		await mkdir(path.join(checkout, "dist-electron"));
+		await writeFile(path.join(checkout, "dist-electron", "stale.js"), "ignored");
+		await writeFile(path.join(checkout, "public", "private.local"), "ignored");
+		const revision = checkedRevision(checkout);
+		checkoutRevision(checkout, build, revision);
+		expect(checkedRevision(build)).toBe(revision);
+		expect(readFileSync(path.join(build, "public/index.txt"), "utf8")).toBe("tracked");
+		await expect(access(path.join(build, "public/private.local"))).rejects.toMatchObject({
+			code: "ENOENT",
+		});
+		await expect(access(path.join(build, "dist-electron/stale.js"))).rejects.toMatchObject({
+			code: "ENOENT",
+		});
+		await writeFile(path.join(checkout, "public/index.txt"), "changed");
+		expect(() => checkedRevision(checkout)).toThrow(/Commit source changes/);
+	} finally {
+		await rm(temp, { force: true, recursive: true });
+	}
+});
+it("catches an ordinary checkout path across a stream boundary even with a trailing slash", async () => {
+	const dir = await mkdtemp(path.join(os.tmpdir(), "jshow path "));
+	try {
+		const filepath = path.join(dir, "runtime.node");
+		await writeFile(
+			filepath,
+			Buffer.concat([
+				Buffer.alloc(1024 * 1024 - 5),
+				Buffer.from("/private/tmp/outside/target/addon.o"),
+			]),
+		);
+		await expect(checkBuildPaths(dir, ["/private/tmp/outside/"])).rejects.toThrow(
+			"Build path in runtime.node",
+		);
+		await expect(checkBuildPaths(dir, ["/private/tmp/other"])).resolves.toBeUndefined();
+	} finally {
+		await rm(dir, { force: true, recursive: true });
+	}
+});

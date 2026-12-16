@@ -26,3 +26,56 @@ npm run dev
 The first build may take several minutes. Run `npm run typecheck` and `npm test` before packaging. Use `npx --yes npm@11.21.3 install --package-lock-only --ignore-scripts` when regenerating the lockfile. npm 11.6.2 can install the committed lock but removes two bundled WASI entries when rewriting it. Check the result with `npm ci --dry-run --ignore-scripts`.
 
 Only publish a clean, tested revision. Include the corresponding source, build and install instructions, [license](LICENSE.md), [notices](THIRD_PARTY_NOTICES.md), and [FFmpeg source archives](docs/ffmpeg-distribution.md) with the release. Include the exact source revision in the package. Never point a jshow release at an upstream installer or checkout.
+
+## Create the local release
+
+From the clean Git commit to distribute, install the prerequisites above and run `npm run release:mac`. The command creates a temporary detached clone of that commit under `/private/tmp` and runs `npm ci --ignore-scripts --no-audit --no-fund` there. Dependencies, old bundles and ignored files from the caller's working directory stay out of the app. The build requires access to the npm registry and the verified upstream downloads on first use.
+
+The command builds the native tools and renderer, checks types and translations, runs the desktop smoke test and asks electron-builder to sign the bundle and nested executables with the ad hoc identity `-`. It disables identity discovery, notarization and publishing. This does not establish a verified publisher identity. Use a separate process for [Developer ID signing and Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+
+The build produces a single `release/<version>/` directory. Move an existing output directory aside before rebuilding the same version. The script verifies both the staged app and a fresh extraction of the ZIP with `codesign --verify --deep --strict`, checks the version, CPU architecture, helper list, license inventory, source revision and local paths, then launches the extracted app to export a clip on both render paths. It compiles and tests the renderer from the source archive with an empty offline Cargo home. The ZIP preserves executable modes and symbolic links. It omits AppleDouble sidecars and UID/GID metadata.
+
+For 3.0.0, publish all five files together on the [release page](https://github.com/Stephan1226/jshow/releases/tag/v3.0.0).
+
+| File | Contents |
+| --- | --- |
+| `jshow-3.0.0-arm64.zip` | Signed `jshow.app` for Apple Silicon |
+| `jshow-3.0.0-source.tar.gz` | Git tree at `GIT_REVISION`, Rust crates, offline Cargo configuration and uiohook-napi sources |
+| `jshow-3.0.0-ffmpeg-sources.tar.gz` | Sources, licenses and build records copied from the verified app |
+| `whisper.cpp-1.8.4.tar.gz` | Original verified CLI source archive |
+| `SHA256SUMS.txt` | SHA-256 checksums of the four archives |
+
+## Check the build before publishing
+
+Run from the checkout with the prepared npm dependencies and the matching Apple Silicon tools. The online transcription test uses the installed macOS Yuna voice, synthesizes a Korean sentence and downloads Whisper Base into an isolated, temporary profile. The recording test exercises the production sample processing and writer using synthetic frames. It never grants recording permissions or captures the user's screen. Test real ScreenCaptureKit and microphone permissions separately on the target system.
+
+```sh
+npm test -- --maxWorkers=3 --testTimeout=30000
+npm run smoke:recording
+npm run smoke:captions
+npm run smoke:metal-app
+npm run smoke:metal-pointer
+out=release/3.0.0
+(cd "$out" && shasum -a 256 -c SHA256SUMS.txt)
+scratch=$(mktemp -d)
+ditto -x -k "$out/jshow-3.0.0-arm64.zip" "$scratch"
+codesign --verify --deep --strict "$scratch/jshow.app"
+app="$scratch/jshow.app/Contents/MacOS/jshow"
+JSHOW_RELEASE_DIR="$scratch" npm run smoke:packaged-binaries
+JSHOW_TEST_APP="$app" npm run smoke:transcription
+JSHOW_BENCH_APP="$app" JSHOW_BENCH_MOTION=1 npm run benchmark:render
+```
+
+Tag the verified commit only. Verify each uploaded archive against the checksums, update `Casks/jshow.rb` in [homebrew-tap](https://github.com/Stephan1226/homebrew-tap) with the published ZIP's SHA-256 and test a fresh cask installation. Keep the matching source and license files publicly accessible alongside the app. App update checks use the latest stable GitHub release in `Stephan1226/jshow`.
+
+### First launch and trust
+
+For the normal cask test keep the download quarantine in place and verify the installed bundle with `codesign --verify --deep --strict`. Also run `spctl --assess --type execute --verbose=3 /Applications/jshow.app`. Gatekeeper can reject this ad hoc build even though its signature is internally consistent. A successful command-line launch does not demonstrate first-launch approval. Check Finder launch separately. After inspecting the source and verifying the archive, a person who trusts the app can follow [Apple’s per-app procedure](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac). Keep the system security policy unchanged.
+
+## Rebuild from a source archive
+
+Extract `jshow-3.0.0-source.tar.gz`, then follow the development steps above from its root. Cargo resolves bundled dependencies without the registry. Node packages and Electron still require their usual downloads. To reuse the published native inputs, place the verified Whisper archive at `.tmp/whisper-runtime/v1.8.4.tar.gz`. The FFmpeg builder checks `~/Library/Caches/jshow/ffmpeg-source/<MAC_BUILD_ID>/<sha256>-<name>` before downloading each archive. Use the names and SHA-256 values in [the builder](scripts/build-redistributable-ffmpeg.mjs). Build the editor with `npx --no-install vite build`, normalize it with `npm run normalize:electron-main-cjs` and run the app with `npx --no-install electron .`.
+
+The publication command requires Git metadata. To regenerate a release directory, check out the exact public Git commit in `GIT_REVISION` and use the local release procedure.
+
+For the native input module, `vendor/uiohook-napi` in the source archive contains `binding.gyp`, the addon sources and its linked `libuiohook` sources and licenses. To rebuild a modified version, copy that directory's contents into `node_modules/uiohook-napi/` after installing dependencies, then run `npm run rebuild:native` and `npm run dev`. The active addon is `build/Release/uiohook_napi.node` under that package. To include changes in a distributable build, commit the modified dependency or a public fork and its matching lock entry first. The isolated release rebuilds the native module before signing.

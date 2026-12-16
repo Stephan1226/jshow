@@ -8,9 +8,6 @@
 		"type": "git",
 		"url": "https://github.com/Stephan1226/jshow.git"
 	},
-	"bugs": {
-		"url": "https://github.com/Stephan1226/jshow/issues"
-	},
 	"private": true,
 	"packageManager": "npm@11.21.3",
 	"version": "3.0.0",
@@ -42,6 +39,7 @@
 		"build:windows-capture": "node scripts/build-windows-capture.mjs",
 		"build:cursor-monitor": "node scripts/build-cursor-monitor.mjs",
 		"build:portal-cursor": "node scripts/build-portal-cursor.mjs",
+		"release:mac": "node scripts/isolated-release.mjs",
 		"build:mac": "npm run build:platform-native-helpers && npm run build:render && tsc && vite build --config vite.config.ts && npm run normalize:electron-main-cjs && npm run smoke:electron-main-cjs && electron-builder --mac",
 		"build:win": "npm run build:platform-native-helpers && tsc && vite build --config vite.config.ts && npm run normalize:electron-main-cjs && npm run smoke:electron-main-cjs && electron-builder --win",
 		"build:linux": "npm run build:platform-native-helpers && tsc && vite build --config vite.config.ts && npm run normalize:electron-main-cjs && npm run smoke:electron-main-cjs && electron-builder --linux",
