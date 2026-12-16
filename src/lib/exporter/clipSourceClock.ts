@@ -1,4 +1,5 @@
 import { type ClipRegion, getClipSourceStartMs } from "@/components/video-editor/types";
+import { sourceMicros } from "@/shared/sourceTime";
 import type { NativeStaticLayoutTimelineSegment } from "./nativeExportTimeline";
 
 /** Retain the original millisecond bounds even for a trimmed decode window.
@@ -8,13 +9,6 @@ export function clipClock(clip: ClipRegion): NativeStaticLayoutTimelineSegment {
 	const sourceStartMs = getClipSourceStartMs(clip);
 	const sourceEndMs = sourceStartMs + (outputEndMs - outputStartMs) * speed;
 	return { sourceStartMs, sourceEndMs, outputStartMs, outputEndMs, speed };
-}
-
-/** Match Scene::source_us in the Rust compositor. Only correct arithmetic
- * noise at a half-microsecond tie, never a real sub-frame cut. */
-export function sourceMicros(ms: number) {
-	const us = ms * 1000;
-	return Math.round(us + Number.EPSILON * us * 2);
 }
 
 export function clipSourceTimeMs(clip: NativeStaticLayoutTimelineSegment, outputMs: number) {

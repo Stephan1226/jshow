@@ -8,6 +8,8 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
 
+import { exportRecordingWithCaptions } from "./fixtures/recording-export.mjs";
+
 const ffmpeg = path.resolve("node_modules/ffmpeg-static/ffmpeg");
 
 if (process.platform !== "darwin") {
@@ -17,6 +19,7 @@ if (process.platform !== "darwin") {
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-recording-"));
 const media = path.join(profile, "recordings");
 const tools = path.join(profile, "native-tools");
+const scratch = path.join(profile, "scratch");
 const mp4s = async () => (await readdir(media)).filter((f) => f.endsWith(".mp4"));
 const errors = [];
 let app;
@@ -37,9 +40,25 @@ async function bounded(operation, milliseconds) {
 		clearTimeout(timer);
 	}
 }
+let fixtureGroup;
+function signalFixtureGroup(signal) {
+	if (!fixtureGroup) return false;
+	try {
+		process.kill(-fixtureGroup, signal);
+		return true;
+	} catch (error) {
+		if (error.code === "ESRCH") return false;
+		// macOS may briefly refuse a zero-signal probe during group
+		// teardown. Wait for ESRCH before removing the directory.
+		if (signal === 0 && error.code === "EPERM") return true;
+		throw error;
+	}
+}
 function terminateTestApp() {
 	const proc = app?.process();
-	if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill("SIGKILL");
+	if (proc && proc.exitCode === null && proc.signalCode === null) {
+		if (!signalFixtureGroup("SIGKILL")) proc.kill("SIGKILL");
+	}
 }
 
 async function closeTestApp() {
@@ -49,6 +68,14 @@ async function closeTestApp() {
 	} catch (error) {
 		terminateTestApp();
 		throw error;
+	} finally {
+		// Wait for the fixture's recorder, renderer and FFmpeg processes,
+		// including after a forced timeout, before deleting their files.
+		for (let i = 0; i < 100 && signalFixtureGroup(0); i++) {
+			if (i === 20) signalFixtureGroup("SIGKILL");
+			await wait(50);
+		}
+		assert(!signalFixtureGroup(0), "Fixture process group did not stop");
 	}
 }
 
@@ -198,6 +225,7 @@ function inspectTake(file) {
 try {
 	await mkdir(media);
 	await mkdir(tools);
+	await mkdir(scratch);
 	await buildTestRecorder();
 	await writeFile(
 		path.join(profile, "app-settings.json"),
@@ -221,10 +249,22 @@ try {
 				),
 			),
 			JSHOW_FIXTURE_PROFILE: profile,
+			TMPDIR: scratch + "/",
 		},
 		timeout: 20000,
 	});
-	watchdog = setTimeout(terminateTestApp, 90_000);
+	// Playwright creates a separate process group on macOS. Verify it
+	// before starting the recorder so cleanup cannot signal another job.
+	const proc = app.process();
+	const pgid = Number(
+		execFileSync("/bin/ps", ["-o", "pgid=", "-p", String(proc.pid)], {
+			encoding: "utf8",
+			timeout: 3000,
+		}).trim(),
+	);
+	assert(pgid > 1 && pgid === proc.pid, "Expected an isolated Electron process group");
+	fixtureGroup = pgid;
+	watchdog = setTimeout(terminateTestApp, 210_000);
 	const observed = new WeakSet();
 	function watch(page) {
 		if (observed.has(page)) return;
@@ -341,9 +381,32 @@ try {
 	assert.equal(info.captureSourceKind, "screen");
 	assert.equal(info.webcamFileName, null);
 	const cursor = JSON.parse(await readFile(file + ".cursor.json", "utf8"));
-	assert(cursor.samples.length > 0);
+	assert(
+		cursor.samples.length > 1 &&
+			cursor.samples.at(-1).timeMs - cursor.samples[0].timeMs >= 2000,
+	);
+	assert(
+		cursor.samples.every(
+			(p) =>
+				p.cx === 544 / 640 &&
+				p.cy === 90 / 360 &&
+				p.cursorVisible === undefined &&
+				p.interactionType === "move",
+		),
+		"Expected a stationary recording across the idle threshold",
+	);
 	await editor.getByRole("button", { name: "Show original", exact: true }).click();
 	await expect.poll(async () => (await state()).revealed).toBe(file);
+	const exported = await exportRecordingWithCaptions({ editor, app, profile, file, ffmpeg });
+	await app.evaluate(() => {
+		globalThis.recordingFixture.revealed = null;
+	});
+	await editor.getByRole("button", { name: "Show original", exact: true }).click();
+	await expect.poll(async () => (await state()).revealed).toBe(file);
+	console.log(
+		"PASS · Edited the take, decoded both MP4s, checked Korean SRT/VTT and located the unchanged original",
+		exported,
+	);
 	const { events, errors: mainErrors } = await state();
 	assert.match(
 		events.join("\n"),

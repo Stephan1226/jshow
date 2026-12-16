@@ -163,6 +163,49 @@ try {
 		bg,
 		atlas,
 	);
+	// At fixed opacity a blurred green square should spill outside its
+	// geometric edge and soften just inside it. Verify the sharp path too.
+	const stationary = render(
+		"idle-fade",
+		{
+			cursorSize: 40,
+			cursorAtlasEntries: [
+				{
+					index: 0,
+					x: 0,
+					y: 0,
+					width: 48,
+					height: 48,
+					anchorX: 0.5,
+					anchorY: 0.5,
+					aspectRatio: 1,
+				},
+			],
+			cursorTelemetry: [0, 10, 0].map((idleBlur, i) => ({
+				timeMs: i * 300,
+				cx: 0.5,
+				cy: 0.5,
+				pose: {
+					height: 40,
+					rotation: 0,
+					alpha: 0.75,
+					shadowAlpha: 0,
+					shadowY: 0,
+					shadowBlur: 0,
+					idleBlur,
+					blur: [0, 0, 0, 0, 0],
+				},
+			})),
+		},
+		bg,
+		atlas,
+	);
+	for (const sharp of [3, 22]) {
+		assert(stationary(sharp, 336, 180)[1] - stationary(12, 336, 180)[1] > 30);
+		assert(stationary(12, 344, 180)[1] - stationary(sharp, 344, 180)[1] > 30);
+		assert(Math.abs(stationary(12, 320, 180)[1] - stationary(sharp, 320, 180)[1]) < 12);
+	}
+	console.log("PASS · Idle pointer edge softening at constant opacity, then sharp again");
 	color(animated(0, 320, 180), 1, "pointer over clip");
 	color(animated(15, 320, 180), 0, "pointer hidden");
 	color(animated(0, 12, 12), 1, "wallpaper top");
@@ -635,6 +678,52 @@ try {
 			rgb[i * 32 * 18 * 3 + (i % 3 === 2 ? 2 : 0)] > 200,
 			"Wrong frame selected at index " + i,
 		);
+	// A late oversized cursor must be rejected before a single frame
+	// is submitted or the writer has created an output file.
+	const oversizedOutput = file("late-fade.mp4");
+	const oversize = spawnSync(helper, [media, oversizedOutput, bg, atlas], {
+		input: JSON.stringify({
+			...scene,
+			cursorSize: 40,
+			cursorAtlasEntries: [
+				{
+					index: 0,
+					x: 0,
+					y: 0,
+					width: 48,
+					height: 48,
+					anchorX: 0.5,
+					anchorY: 0.5,
+					aspectRatio: 1,
+				},
+			],
+			cursorTelemetry: [
+				{ timeMs: 0, cx: 0.5, cy: 0.5 },
+				{
+					timeMs: 966,
+					cx: 0.5,
+					cy: 0.5,
+					pose: {
+						height: 2800,
+						rotation: 0,
+						alpha: 0.5,
+						shadowAlpha: 0,
+						shadowY: 0,
+						shadowBlur: 0,
+						idleBlur: 35,
+						blur: [0, 0, 0, 0, 0],
+					},
+				},
+			],
+		}),
+		timeout: 15000,
+		encoding: "utf8",
+	});
+	assert.equal(oversize.status, 1);
+	assert.match(oversize.stderr, /Idle pointer texture exceeds 2048/);
+	assert.equal(oversize.stdout.trim(), "");
+	await assert.rejects(readFile(oversizedOutput), { code: "ENOENT" });
+	console.log("PASS · Preflight rejects an oversized final fade before encoding");
 	const original = await readFile(media);
 	const invalid = [
 		{ width: 999 },

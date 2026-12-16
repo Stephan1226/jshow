@@ -18,13 +18,14 @@
     AVAssetWriterInputPixelBufferAdaptor *adaptor;
     id<MTLDevice> device;
     id<MTLCommandQueue> queue;
-    id<MTLComputePipelineState> composite, prepareLuma;
+    id<MTLComputePipelineState> composite, prepareLuma, drawIdle, softenIdle;
+    id<MTLTexture> idleA, idleB;
     id<MTLTexture> screenLuma;
     id<MTLTexture> background, atlas, captions;
     CVMetalTextureCacheRef cache;
     NSString *transfer;
     int32_t fps;
-    uint32_t width, height;
+    uint32_t width, height, idleCapacity;
 }
 @end
 
@@ -172,7 +173,13 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
     m->prepareLuma =
         [m->device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"prepareLuma"]
                                                  error:&error];
-    if (!m->composite || !m->prepareLuma) {
+    m->drawIdle =
+        [m->device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"drawIdlePointer"]
+                                                 error:&error];
+    m->softenIdle =
+        [m->device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"softenIdlePointer"]
+                                                 error:&error];
+    if (!m->composite || !m->prepareLuma || !m->drawIdle || !m->softenIdle) {
         report(@"Metal compositor", error);
         return NO;
     }
@@ -365,16 +372,17 @@ static BOOL prepareWriter(Media *m, const char *destination, uint32_t bitrate) {
 
 void *js_open(const char *source, const char *destination, const char *wallpaper, const char *cursor,
               const uint8_t *captions, uint32_t captionWidth, uint32_t captionHeight,
-              const char *metal, uint32_t width, uint32_t height, int32_t fps, uint32_t bitrate,
-              uint32_t color, float blur, uint32_t *atlasSize, double *endMs) {
+              uint32_t idleCapacity, const char *metal, uint32_t width, uint32_t height, int32_t fps,
+              uint32_t bitrate, uint32_t color, float blur, uint32_t *atlasSize, double *endMs) {
     @autoreleasepool {
         Media *m = [Media new];
+        m->idleCapacity = idleCapacity;
         m->width = width;
         m->height = height;
         m->fps = fps;
         if (!prepareReader(m, source, endMs) ||
-            !prepareGraphics(m, metal, wallpaper, cursor, captions, captionWidth, captionHeight,
-                             color, blur) ||
+            !prepareGraphics(m, metal, wallpaper, cursor, captions, captionWidth, captionHeight, color,
+                             blur) ||
             !prepareWriter(m, destination, bitrate))
             return NULL;
         atlasSize[0] = (uint32_t)m->atlas.width;
@@ -429,7 +437,52 @@ static BOOL mapPlane(Media *m, Pending *job, int plane, BOOL output) {
     return CVMetalTextureGetTexture(*texture) != nil;
 }
 
-static const NSUInteger frameBytes = 48 * sizeof(float);
+static const NSUInteger frameBytes = 52 * sizeof(float);
+
+// The same command queue tracks all uses of these private scratch textures.
+// They are allocated only on a partial fade, at most 2 x 2048 x 2048 x 4 B.
+static BOOL rasterizeIdlePointer(Media *m, Pending *job, const float *params) {
+    // Frame.idle stores strength, tile origin x and y, then the tile side.
+    if (!(params[51] > 0 && params[51] <= m->idleCapacity && m->idleCapacity <= 2048))
+        return NO;
+    NSUInteger side = (NSUInteger)params[51];
+    if (!m->idleA) {
+        // Keep one pair even when up to three command buffers are in flight.
+        NSUInteger capacity = m->idleCapacity;
+        MTLTextureDescriptor *desc =
+            [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                               width:capacity
+                                                              height:capacity
+                                                           mipmapped:NO];
+        desc.storageMode = MTLStorageModePrivate;
+        desc.usage = MTLTextureUsageShaderWrite | MTLTextureUsageShaderRead;
+        m->idleA = [m->device newTextureWithDescriptor:desc];
+        m->idleB = [m->device newTextureWithDescriptor:desc];
+        if (!m->idleA || !m->idleB)
+            return NO;
+    }
+    id<MTLComputeCommandEncoder> encoder = [job->commands computeCommandEncoder];
+    if (!encoder)
+        return NO;
+    [encoder setComputePipelineState:m->drawIdle];
+    [encoder setTexture:m->atlas atIndex:0];
+    [encoder setTexture:m->idleA atIndex:1];
+    [encoder setBytes:params length:frameBytes atIndex:0];
+    dispatchGrid(encoder, m->drawIdle, side, side);
+    for (uint32_t pass = 0; pass < 4; pass++) {
+        uint32_t axis = pass / 2;
+        encoder = [job->commands computeCommandEncoder];
+        if (!encoder)
+            return NO;
+        [encoder setComputePipelineState:m->softenIdle];
+        [encoder setTexture:pass % 2 ? m->idleB : m->idleA atIndex:0];
+        [encoder setTexture:pass % 2 ? m->idleA : m->idleB atIndex:1];
+        [encoder setBytes:params length:frameBytes atIndex:0];
+        [encoder setBytes:&axis length:sizeof(axis) atIndex:1];
+        dispatchGrid(encoder, m->softenIdle, side, side);
+    }
+    return YES;
+}
 
 // One private R8 surface per export. Tracked hazards on the same command queue
 // order reads and writes even with several frames pending at the encoder.
@@ -482,6 +535,11 @@ void *js_submit(void *context, void *pixel, const float *params, size_t supplied
             report(@"Cannot map video planes to Metal", nil);
             return NULL;
         }
+        BOOL fading = params[48] > 0;
+        if (fading && !rasterizeIdlePointer(m, job, params)) {
+            report(@"Cannot prepare idle pointer texture", nil);
+            return NULL;
+        }
         // Frame.camera.zw contains the radial strength and pan pair count.
         BOOL moving = params[2] > 0.0001f || params[3] > 0;
         if (moving && !rasterizeLuma(m, job, params)) {
@@ -500,6 +558,7 @@ void *js_submit(void *context, void *pixel, const float *params, size_t supplied
         [encoder setTexture:m->background atIndex:2];
         [encoder setTexture:m->atlas atIndex:3];
         [encoder setTexture:m->captions atIndex:7];
+        [encoder setTexture:fading ? m->idleA : m->background atIndex:8];
         [encoder setBytes:params length:frameBytes atIndex:0];
         [encoder setBytes:&matrix601 length:sizeof(matrix601) atIndex:1];
         uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];

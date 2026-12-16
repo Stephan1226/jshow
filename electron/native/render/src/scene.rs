@@ -81,10 +81,28 @@ struct PointerPose {
     shadow_alpha: f32,
     shadow_y: f32,
     shadow_blur: f32,
+    #[serde(default)]
+    idle_blur: f32,
     blur: [f32; 5],
 }
 
 impl PointerPose {
+    fn idle_radius(&self, sprite: &Sprite) -> f32 {
+        // Bound all rotated corners relative to the hotspot. Include the
+        // separate shadow, directional taps and four bilinear blur passes.
+        let [dx, dy, sx, sy, _] = self.blur;
+        let ax = sprite.anchor_x.abs().max((1.0 - sprite.anchor_x).abs());
+        let ay = sprite.anchor_y.abs().max((1.0 - sprite.anchor_y).abs());
+        let extent = (ax * self.height * sprite.aspect_ratio).hypot(ay * self.height)
+            + 2.0 * self.shadow_blur
+            + self.shadow_y.abs()
+            + 2.5 * dx.abs().max(dy.abs())
+            + sx.abs().max(sy.abs())
+            + 2.0 * self.idle_blur
+            + 5.0;
+        extent.ceil()
+    }
+
     fn valid(&self) -> bool {
         (0.0..=16384.0).contains(&self.height)
             && (0.0..=1.0).contains(&self.alpha)
@@ -92,6 +110,7 @@ impl PointerPose {
             && self.rotation.abs() <= 100.0
             && self.shadow_y.abs() <= 1024.0
             && (0.0..=1024.0).contains(&self.shadow_blur)
+            && (0.0..=512.0).contains(&self.idle_blur)
             && self.blur[..4].iter().all(|x| x.abs() <= 16384.0)
             && (0.0..=8.0).contains(&self.blur[4])
             && self.blur[4].fract() == 0.0
@@ -128,8 +147,9 @@ pub struct Frame {
     pub pointer_style: [f32; 4], // opacity, shadow opacity, shadow offset and sample pairs
     pub caption_pose: [f32; 4],
     pub caption_rect: [f32; 4],
+    pub idle: [f32; 4], // screen-space blur, integer texture origin and side
 }
-const _: () = assert!(size_of::<Frame>() == 192);
+const _: () = assert!(size_of::<Frame>() == 208);
 
 impl Scene {
     pub fn frame_count(&self) -> u32 {
@@ -253,6 +273,28 @@ impl Scene {
             }
             _ => Err("Crop outside decoded frame"),
         }
+    }
+
+    /// Size once before opening any decoder or writer. Discovering a
+    /// large late zoom mid-export could otherwise require starting over.
+    pub fn idle_capacity(&self) -> Result<u32, &'static str> {
+        let mut max_side = 0;
+        for sample in &self.cursor_telemetry {
+            let Some(pose) = sample
+                .pose
+                .as_ref()
+                .filter(|p| p.idle_blur > 0.0 && p.height > 0.0 && sample.visible.unwrap_or(true))
+            else {
+                continue;
+            };
+            let sprite = self.sprite(sample).ok_or("Missing idle pointer sprite")?;
+            let side = 2.0 * pose.idle_radius(sprite);
+            if !(1.0..=2048.0).contains(&side) {
+                return Err("Idle pointer texture exceeds 2048 pixels");
+            }
+            max_side = max_side.max(side as u32);
+        }
+        Ok(max_side)
     }
 
     pub fn validate_atlas(&self, width: u32, height: u32) -> Result<(), &'static str> {
@@ -396,6 +438,19 @@ impl Scene {
         let (sin, cos) = a.pose.as_ref().map_or(0.0, |pose| pose.rotation).sin_cos();
         frame.rotation = [pw * sprite.anchor_x, ph * sprite.anchor_y, cos, sin];
         frame.atlas = [sprite.x, sprite.y, sprite.width, sprite.height];
+        if let Some(pose) = a
+            .pose
+            .as_ref()
+            .filter(|pose| pose.idle_blur > 0.0 && ph > 0.0)
+        {
+            let radius = pose.idle_radius(sprite);
+            frame.idle = [
+                pose.idle_blur,
+                (frame.pointer[0] + frame.rotation[0]).floor() - radius,
+                (frame.pointer[1] + frame.rotation[1]).floor() - radius,
+                2.0 * radius,
+            ];
+        }
         frame
     }
 }
@@ -599,8 +654,44 @@ mod tests {
         assert_eq!(f.motion, [4.0, 2.0, -1.0, -0.5]);
         assert_eq!(f.rotation, [32.0, 16.0, 0.5_f32.cos(), 0.5_f32.sin()]);
         assert_eq!(s.frame(15, [0.0, 0.0, 1.0, 1.0]).pointer, [0.0; 4]);
+        assert_eq!(f.idle, [0.0; 4]);
+        assert_eq!(s.idle_capacity(), Ok(0));
+        s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = 5.0;
+        s.validate().unwrap();
+        let blurred = s.frame(0, [0.0, 0.0, 1.0, 1.0]);
+        let [strength, left, top, side] = blurred.idle;
+        assert_eq!(strength, 5.0);
+        assert!(side > 128.0 && side < 256.0);
+        assert_eq!(s.idle_capacity(), Ok(side as u32));
+        assert_eq!(left + side * 0.5, 320.0);
+        assert_eq!(top + side * 0.5, 180.0);
+        assert_eq!(s.frame(15, [0.0, 0.0, 1.0, 1.0]).idle, [0.0; 4]);
+        s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = -1.0;
+        assert!(s.validate().is_err());
+        s.cursor_telemetry[0].pose.as_mut().unwrap().idle_blur = 0.0;
         s.cursor_telemetry[0].pose.as_mut().unwrap().blur[4] = 256.0;
         assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn preflights_large_late_fades_and_reuses_the_maximum_tile() {
+        let mut s = scene(json!({
+            "cursorTelemetry":[{"timeMs":0,"cx":0.5,"cy":0.5},{"timeMs":966.666,"cx":0.5,"cy":0.5,"pose":{
+                "height":2800.0,"rotation":0.5,"alpha":0.5,"shadowAlpha":0.0,"idleBlur":40.0,
+                "shadowY":0.0,"shadowBlur":0.0,"blur":[0.0,0.0,0.0,0.0,0.0]
+            }}],"cursorSize":30,
+            "cursorAtlasEntries":[{"index":0,"x":0,"y":0,"width":256,"height":256,"anchorX":0.5,"anchorY":0.25,"aspectRatio":1}]
+        }));
+        s.validate().unwrap();
+        assert_eq!(s.frame(0, [0.0, 0.0, 1.0, 1.0]).idle, [0.0; 4]);
+        assert_eq!(
+            s.idle_capacity(),
+            Err("Idle pointer texture exceeds 2048 pixels")
+        );
+        s.cursor_telemetry[1].pose.as_mut().unwrap().height = 80.0;
+        let last = s.frame(29, [0.0, 0.0, 1.0, 1.0]);
+        assert!(last.idle[3] > 0.0);
+        assert_eq!(s.idle_capacity(), Ok(last.idle[3] as u32));
     }
 
     #[test]

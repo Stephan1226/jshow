@@ -1,7 +1,7 @@
 import type { SpeedRegion, TrimRegion } from "@/components/video-editor/types";
 import { getEffectiveVideoStreamDurationSeconds } from "@/lib/mediaTiming";
 import { renderFrameCount } from "@/shared/renderFrameCount";
-import { sourceMicros } from "./clipSourceClock";
+import { sourceMicros } from "@/shared/sourceTime";
 import { withMediaDeadline } from "./mediaDeadline";
 import {
 	buildVideoDecodeFailure,

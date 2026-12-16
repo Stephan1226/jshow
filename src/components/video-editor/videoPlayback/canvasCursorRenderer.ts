@@ -1,3 +1,4 @@
+import { sourceMicros } from "@/shared/sourceTime";
 import { type CursorTelemetryPoint } from "../types";
 import { prepareCinematicCursorTelemetry } from "./cinematicCursorTelemetry";
 import {
@@ -31,6 +32,8 @@ export function drawCursorOnCanvas(
 	config: CursorRenderConfig = DEFAULT_CURSOR_CONFIG,
 ): void {
 	if (samples.length === 0 || viewport.width <= 0 || viewport.height <= 0) return;
+	// Match the preview and native sampler at fractional frame boundaries.
+	timeMs = sourceMicros(timeMs) / 1000;
 	const idleOpacity = getCursorIdleOpacity(samples, timeMs, config.idleHide);
 
 	samples = prepareCinematicCursorTelemetry(samples, config.smoothingFactor, config.springTuning);

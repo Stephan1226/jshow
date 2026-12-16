@@ -13,6 +13,7 @@ unsafe extern "C" {
         captions: *const u8,
         caption_width: u32,
         caption_height: u32,
+        idle_capacity: u32,
         shader: *const c_char,
         width: u32,
         height: u32,
@@ -73,6 +74,7 @@ impl Drop for Sample {
 
 impl Media {
     pub fn open(scene: &Scene, paths: &[CString; 5]) -> Result<Self, &'static str> {
+        let idle_capacity = scene.idle_capacity()?;
         let mut atlas = [0; 2];
         let mut end_ms = 0.0;
         let shader = CString::new(include_str!("composite.metal")).expect("Invalid Metal source");
@@ -104,6 +106,7 @@ impl Media {
                 caption_data,
                 caption_width,
                 caption_height,
+                idle_capacity,
                 shader.as_ptr(),
                 scene.width,
                 scene.height,

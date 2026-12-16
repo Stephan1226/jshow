@@ -184,7 +184,7 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 			);
 		}
 	});
-	it("uses rendered frames for cursor idle fades while preserving native eligibility when disabled", () => {
+	it("keeps idle fades on Metal and uses rendered frames for other native compositors", () => {
 		const options = {
 			showCursor: true,
 			cursorTelemetry: [
@@ -196,6 +196,10 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		expect(
 			idle.operations.getNativeStaticLayoutSkipReason({ audioMode: "none" }, videoInfo, 60),
 		).toBe("unsupported-cursor-idle-fade");
+		window.electronAPI.rustMetalAvailable = true;
+		expect(
+			idle.operations.getNativeStaticLayoutSkipReason({ audioMode: "none" }, videoInfo, 60),
+		).toBeNull();
 		for (const override of [
 			{ cursorIdleHide: { enabled: false } },
 			{ showCursor: false },

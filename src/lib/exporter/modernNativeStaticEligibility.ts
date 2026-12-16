@@ -191,14 +191,14 @@ export function getNativeStaticLayoutSkipReasons(
 		reasons.push("unsupported-per-button-click-effects");
 	}
 	if (
+		!metal &&
 		session.config.showCursor === true &&
 		getCursorIdleIntervals(
 			session.config.cursorTelemetry ?? [],
 			normalizeCursorIdleHideSettings(session.config.cursorIdleHide),
 		).length > 0
 	) {
-		// Native compositors lack cursor alpha animation. Encode shared-renderer
-		// frames when a qualifying pause actually needs a fade.
+		// Only Metal samples the shared pointer pose including its idle filter.
 		reasons.push("unsupported-cursor-idle-fade");
 	}
 
