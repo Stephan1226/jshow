@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, type NativeImage } from "electron";
+import { isAppQuitting } from "./appLifecycle";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createDockVisibilityController } from "./dockVisibility";
 import { nativeT } from "./nativeI18n";
@@ -11,7 +12,6 @@ let initialized = false;
 let refreshEntryPoints: () => void = () => undefined;
 let stopRecording: () => void = () => undefined;
 let onRecordingOwnerLost: () => void = () => undefined;
-let quitting = false;
 let stopIcon: NativeImage | undefined;
 let refreshDockIcon: (() => void) | undefined;
 const primaryWindows = new Map<BrowserWindow, boolean>();
@@ -105,11 +105,11 @@ export function registerDesktopPresenceWindow(
 			win.on("hide", refreshEntryPoints);
 			win.on("show", refreshEntryPoints);
 			win.once("closed", () => {
-				if (!quitting) refreshEntryPoints();
+				if (!isAppQuitting) refreshEntryPoints();
 			});
 		}
 		const restoreAfterLoss = () => {
-			if (recording && !quitting) onRecordingOwnerLost();
+			if (recording && !isAppQuitting) onRecordingOwnerLost();
 		};
 		win.once("closed", restoreAfterLoss);
 		win.webContents.on("render-process-gone", restoreAfterLoss);
@@ -120,11 +120,6 @@ export function setDesktopPresenceRecording(active: boolean) {
 	if (recording !== active) stopRequested = false;
 	recording = active;
 	applyPresence();
-}
-
-export function setDesktopPresenceQuitting(value: boolean) {
-	quitting = value;
-	if (!value && initialized) applyPresence();
 }
 
 export function initializeDesktopPresence(options: {
@@ -181,6 +176,6 @@ export function initializeDesktopPresence(options: {
 	applyPresence();
 }
 
-export function refreshDesktopPresenceLocale() {
+export function refreshDesktopPresence() {
 	if (initialized) applyPresence();
 }

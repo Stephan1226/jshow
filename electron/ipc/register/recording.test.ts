@@ -106,6 +106,7 @@ vi.mock("../recording/windows", () => ({
 	muxNativeWindowsVideoWithAudio: vi.fn(),
 }));
 
+import { setAppQuitting } from "../../appLifecycle";
 import {
 	activeCursorSamples,
 	cursorCaptureStartTimeMs,
@@ -137,7 +138,22 @@ describe("recording IPC composition", () => {
 		setIsCursorCaptureActive(false);
 		Object.defineProperty(process, "platform", { value: "linux" });
 	});
-	afterEach(() => Object.defineProperty(process, "platform", { value: platform }));
+	afterEach(() => {
+		setAppQuitting(false);
+		Object.defineProperty(process, "platform", { value: platform });
+	});
+	it("accepts only recording cleanup during quit", () => {
+		const changed = vi.fn();
+		registerRecordingHandlers(changed);
+		setSelectedSource({ id: "screen:1:0", name: "Screen" });
+		const event = { sender: sender() };
+		setAppQuitting(true);
+		invoke("set-recording-state", event, true);
+		expect(changed).not.toHaveBeenCalled();
+		expect(mocks.startTelemetry).not.toHaveBeenCalled();
+		invoke("set-recording-state", event, false);
+		expect(changed).toHaveBeenCalledExactlyOnceWith(false, "Screen");
+	});
 
 	it("registers every recording route once without acquiring hardware or ownership", () => {
 		registerRecordingHandlers();

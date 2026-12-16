@@ -526,8 +526,8 @@ export function useProjectOpenActions({
 	useEffect(() => {
 		const removeLoad = project.loading
 			? undefined
-			: window.electronAPI.onMenuLoadProject(() => {
-					if (!project.projectBrowserOpen) void handleOpenProjectBrowser();
+			: window.electronAPI.onMenuLoadProject((ensureOpen) => {
+					if (!ensureOpen || !project.projectBrowserOpen) void handleOpenProjectBrowser();
 				});
 		const removeSave = window.electronAPI.onMenuSaveProject(handleSaveProject);
 		const removeSaveAs = window.electronAPI.onMenuSaveProjectAs(handleSaveProjectAs);

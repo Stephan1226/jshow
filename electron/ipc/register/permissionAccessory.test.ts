@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setAppQuitting } from "../../appLifecycle";
 
 const mocks = await vi.hoisted(async () => {
 	const { EventEmitter } = await import("node:events");
@@ -98,6 +99,7 @@ beforeEach(() => {
 	}) as unknown as WebContents;
 });
 afterEach(() => {
+	setAppQuitting(false);
 	preloadPermissionAccessories(sender, []);
 	closePermissionAccessory();
 	child.emit("exit", 0);
@@ -144,9 +146,7 @@ it("only derives a top-level app from its Contents/MacOS executable", () => {
 		"/Applications/My Recorder.app",
 	);
 	expect(runningApplicationBundle("/tmp/jshow")).toBeUndefined();
-	expect(
-		runningApplicationBundle("/Applications/jshow.app/elsewhere/jshow"),
-	).toBeUndefined();
+	expect(runningApplicationBundle("/Applications/jshow.app/elsewhere/jshow")).toBeUndefined();
 });
 
 it("does not show a helper for other platforms or already granted access", async () => {
@@ -349,4 +349,13 @@ it("only drags the running app from the accessory, using jshow artwork", async (
 		success: true,
 	});
 	expect(mocks.owner.focus).toHaveBeenCalledOnce();
+});
+
+it("does not open a panel when the helper resolves during quit", async () => {
+	const pending = showPermissionAccessory("accessibility", sender);
+	setAppQuitting(true);
+	preloadPermissionAccessories(sender, ["screen"]);
+	await pending;
+	expect(BrowserWindow).not.toHaveBeenCalled();
+	expect(mocks.spawn).not.toHaveBeenCalled();
 });

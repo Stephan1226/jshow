@@ -16,6 +16,7 @@ import {
 	Tray,
 } from "electron";
 import { activateFromDesktopIcon } from "./appActivation";
+import { isAppQuitting, setAppQuitting } from "./appLifecycle";
 import { createAppLinkRelay, shouldForwardPlainLaunch } from "./appLinkRelay";
 import { initializeInstanceSession, RECORDINGS_DIR } from "./appPaths";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
@@ -23,8 +24,7 @@ import { showCursor } from "./cursorHider";
 import {
 	desktopPresenceNeedsTray,
 	initializeDesktopPresence,
-	refreshDesktopPresenceLocale,
-	setDesktopPresenceQuitting,
+	refreshDesktopPresence,
 	setDesktopPresenceRecording,
 	stopRecordingFromDesktopIcon,
 } from "./desktopPresence";
@@ -160,10 +160,12 @@ function ignoreBrokenConsolePipe(stream: NodeJS.WritableStream | undefined) {
 }
 
 ipcMain.handle("show-onboarding-window", (_event, options?: { preview?: boolean }) => {
+	if (isAppQuitting) return false;
 	showOnboardingWindow({ preview: !app.isPackaged && options?.preview === true });
 	return true;
 });
 ipcMain.handle("replay-onboarding-intro", (event) => {
+	if (isAppQuitting) return false;
 	const owner = BrowserWindow.fromWebContents(event.sender);
 	return owner ? replayOnboardingIntro(owner) : false;
 });
@@ -172,7 +174,7 @@ ipcMain.handle("close-onboarding-window", () => {
 	return true;
 });
 ipcMain.handle("resolve-startup-onboarding", (event, action: unknown) => {
-	if (!isTrustedRenderer(event)) return false;
+	if (isAppQuitting || !isTrustedRenderer(event)) return false;
 	if (action === "restart" && app.isPackaged) {
 		if (getOnboardingWindow()?.webContents !== event.sender) return false;
 		app.relaunch({ args: [] });
@@ -296,7 +298,7 @@ ipcMain.handle("set-app-locale", (event, locale: unknown) => {
 	setNativeLocale(locale);
 	setupApplicationMenu();
 	updateTrayMenu(desktopRecordingActive);
-	refreshDesktopPresenceLocale();
+	refreshDesktopPresence();
 	const onboarding = getOnboardingWindow();
 	if (onboarding && !onboarding.isDestroyed()) onboarding.setTitle(nativeT("welcome"));
 	try {
@@ -326,7 +328,6 @@ let editorHasUnsavedChanges = false;
 const exportingRenderers = new Set<number>();
 const observedExportRenderers = new WeakSet<Electron.WebContents>();
 let isForceClosing = false;
-let isAppQuitting = false;
 let isCreatingMainWindow = false;
 let isCreatingEditorWindow = false;
 // Multiple app instances are supported. Recording handlers acquire the OS
@@ -499,7 +500,7 @@ ipcMain.on("set-export-in-progress", (event, active: unknown) => {
 });
 
 function createWindow() {
-	if (!startupWindowsReady) return;
+	if (isAppQuitting || !startupWindowsReady) return;
 
 	if (isCreatingMainWindow) {
 		return;
@@ -544,6 +545,7 @@ function createWindow() {
 }
 
 function createRecordingControls() {
+	if (isAppQuitting) return;
 	const existingHud = getHudOverlayWindow();
 	if (existingHud) {
 		mainWindow = existingHud;
@@ -640,7 +642,11 @@ function isOwnedEditorWindow(window: BrowserWindow): boolean {
 	);
 }
 
-function sendEditorMenuAction(channel: ProjectMenuAction, capturedTarget?: BrowserWindow) {
+function sendEditorMenuAction(
+	channel: ProjectMenuAction,
+	capturedTarget?: BrowserWindow,
+	ensureOpen = false,
+) {
 	if (!startupWindowsReady) return;
 	if (isAppQuitting) {
 		// Save commands belong to the document that is closing. Never
@@ -666,7 +672,7 @@ function sendEditorMenuAction(channel: ProjectMenuAction, capturedTarget?: Brows
 
 		const send = () => {
 			if (!targetWindow || targetWindow.isDestroyed()) return;
-			targetWindow.webContents.send(channel);
+			targetWindow.webContents.send(channel, ensureOpen);
 		};
 		if (targetWindow.webContents.isLoadingMainFrame())
 			targetWindow.webContents.once("did-finish-load", send);
@@ -674,7 +680,7 @@ function sendEditorMenuAction(channel: ProjectMenuAction, capturedTarget?: Brows
 		return;
 	}
 
-	targetWindow.webContents.send(channel);
+	targetWindow.webContents.send(channel, ensureOpen);
 }
 
 function setupApplicationMenu() {
@@ -1064,8 +1070,7 @@ function createSourceSelectorWindowWrapper() {
 // explicitly with Cmd + Q.
 app.on("before-quit", () => {
 	recordingFocus.stop();
-	isAppQuitting = true;
-	setDesktopPresenceQuitting(true);
+	setAppQuitting(true);
 	void clearRecordingTrashUndo().catch((error) =>
 		console.warn("Could not clear recording undo cache", error),
 	);
@@ -1087,12 +1092,13 @@ function resumeAfterQuit() {
 	reopenAfterCleanup = false;
 	pendingMenuAction = undefined;
 	quitCleanupState = "idle";
-	isAppQuitting = false;
-	setDesktopPresenceQuitting(false);
-	if (!reopen) return;
+	setAppQuitting(false);
+	refreshDesktopPresence();
+	// A request made just before before-quit may still be waiting
+	// for the renderer to consume it when the user cancels quitting.
 	if (pendingDocument) showPendingDocument();
-	else if (menu) sendEditorMenuAction(menu);
-	else bringAppForward();
+	else if (menu) sendEditorMenuAction(menu, undefined, true);
+	else if (reopen) bringAppForward();
 }
 
 app.on("will-quit", (event) => {
@@ -1144,7 +1150,7 @@ app.on("will-quit", (event) => {
 });
 
 app.on("window-all-closed", () => {
-	if (IS_SMOKE_EXPORT || process.platform !== "darwin") {
+	if (!isAppQuitting && (IS_SMOKE_EXPORT || process.platform !== "darwin")) {
 		app.quit();
 	}
 });
@@ -1246,7 +1252,7 @@ app.whenReady().then(async () => {
 		// We use a small delay to allow window.close() to propagate.
 		setTimeout(() => {
 			const windows = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
-			if (windows.length === 0) {
+			if (windows.length === 0 && !isAppQuitting) {
 				console.log("[main] No windows left, quitting app");
 				app.quit();
 			}

@@ -96,32 +96,51 @@ async function check(mode) {
 		const exited = new Promise((resolve) =>
 			child.once("exit", (code, signal) => resolve({ code, signal })),
 		);
+		const dashboard = editor.getByRole("dialog", { name: "Projects dashboard" });
+		if (mode === "cancel-menu") {
+			await app.evaluate(({ Menu }) =>
+				Menu.getApplicationMenu()
+					.items.flatMap((item) => item.submenu?.items ?? [])
+					.find((item) => item.accelerator === "CmdOrCtrl+O")
+					.click(),
+			);
+			await expect(dashboard).toBeVisible();
+		}
 		await app.evaluate(
 			({ app, BrowserWindow, Menu, session, ipcMain, dialog }, { project, mode }) => {
-				if (mode === "save" || mode === "cancel") {
+				if (mode === "save" || mode.startsWith("cancel")) {
 					const editor = BrowserWindow.getAllWindows().find((w) =>
 						w.webContents.getURL().includes("windowType=editor"),
 					);
 					const contents = editor.webContents;
 					const send = contents.send.bind(contents);
 					contents.send = (channel, ...args) => {
+						if (channel === "menu-load-project") globalThis.replayed = args[0] === true;
 						if (channel === "request-save-before-close") {
 							globalThis.saves = (globalThis.saves || 0) + 1;
-							if (mode === "cancel") {
-								setImmediate(() =>
-									ipcMain.emit(
-										"save-before-close-done",
-										{ sender: contents },
-										false,
-										args[0],
-									),
-								);
+							if (mode.startsWith("cancel")) {
+								// Invoke the real preload API while before-quit waits for the
+								// editor to report its save result.
+								void contents
+									.executeJavaScript(
+										"window.electronAPI.showRecordingPermissions()",
+									)
+									.then(() => {
+										globalThis.windowsDuringQuit =
+											BrowserWindow.getAllWindows().length;
+										ipcMain.emit(
+											"save-before-close-done",
+											{ sender: contents },
+											false,
+											args[0],
+										);
+									});
 								return;
 							}
 						}
 						send(channel, ...args);
 					};
-					if (mode === "cancel") {
+					if (mode.startsWith("cancel")) {
 						dialog.showMessageBox = async () => {
 							globalThis.canceled = true;
 							return { response: 1 };
@@ -131,7 +150,12 @@ async function check(mode) {
 						ipcMain.emit("set-has-unsaved-changes", { sender: contents }, true);
 						if (mode === "save")
 							app.emit("open-file", { preventDefault: () => undefined }, project);
-						else app.emit("activate", {}, false);
+						if (mode === "cancel-menu")
+							Menu.getApplicationMenu()
+								.items.flatMap((item) => item.submenu?.items ?? [])
+								.find((item) => item.accelerator === "CmdOrCtrl+O")
+								.click();
+						// Cancel tests a Finder request sent just before app.quit().
 					});
 				}
 				if (mode === "menu") {
@@ -154,7 +178,8 @@ async function check(mode) {
 						app.emit("open-file", { preventDefault: () => undefined }, project);
 						app.emit("activate", {}, false);
 					}
-					if (mode === "dock") app.emit("activate", {}, false);
+					if (mode === "hud-timer") ipcMain.emit("hud-overlay-close", {});
+					if (mode === "dock" || mode === "hud-timer") app.emit("activate", {}, false);
 					if (mode === "shortcut")
 						app.emit("second-instance", {}, [], process.cwd(), {
 							jshowDesktopLaunch: true,
@@ -168,24 +193,45 @@ async function check(mode) {
 					}
 					globalThis.openedEarly = BrowserWindow.getAllWindows().length;
 				});
-				setImmediate(() => app.quit());
+				setImmediate(() => {
+					if (mode === "cancel")
+						app.emit("open-file", { preventDefault: () => undefined }, project);
+					app.quit();
+				});
 			},
 			{ project: destination, mode },
 		);
-		if (mode === "cancel") {
+		if (mode.startsWith("cancel")) {
 			await expect.poll(() => app.evaluate(() => globalThis.canceled)).toBe(true);
 			await expectOwner();
 			assert.equal(await app.evaluate(() => globalThis.saves), 1);
-			await expect(editor.locator('[data-variant="clip"]').first()).toBeVisible();
+			assert.equal(await app.evaluate(() => globalThis.windowsDuringQuit), 1);
+			if (mode === "cancel-menu") {
+				await expect.poll(() => app.evaluate(() => globalThis.replayed)).toBe(true);
+				await editor.evaluate(
+					() =>
+						new Promise((resolve) =>
+							requestAnimationFrame(() => requestAnimationFrame(resolve)),
+						),
+				);
+				await expect(dashboard).toBeVisible();
+			} else {
+				await expect(editor.locator(".editor-header-title")).toContainText("Reopened", {
+					timeout: 10000,
+				});
+				await expect(editor.locator('[data-variant="caption"]')).toHaveCount(1);
+			}
 			await app.evaluate(({ ipcMain }) => {
 				ipcMain.emit("set-has-unsaved-changes", {}, false);
 				globalThis.resumeWrite();
 			});
 			await app.close();
+			assert.deepEqual(await exited, { code: 0, signal: null });
 			app = undefined;
 			await assert.rejects(readFile(owner), { code: "ENOENT" });
 			console.log(
-				"PASS · Canceled quit after failed save, kept the original editor and released ownership on real exit",
+				"PASS · Canceled quit after failed save, blocked late permission IPC and kept the original editor",
+				mode,
 			);
 			return;
 		}
@@ -203,6 +249,7 @@ async function check(mode) {
 		await expectOwner();
 		if (mode === "save") assert.equal(await app.evaluate(() => globalThis.saves), 1);
 		if (mode === "menu") assert(await app.evaluate(() => globalThis.menuFound));
+		if (mode === "hud-timer") await new Promise((resolve) => setTimeout(resolve, 250));
 		if (mode === "finder") {
 			// The terminal exit deadline is three seconds. A queued document
 			// must not be shown while the previous write remains blocked.
@@ -223,16 +270,30 @@ async function check(mode) {
 			console.log("PASS · No activation during cleanup, exited normally");
 			return;
 		}
-		await expect
-			.poll(() => app.windows().filter((w) => !w.isClosed()).length, { timeout: 15000 })
-			.toBe(1);
-		const reopened = app.windows().find((w) => !w.isClosed());
-		if (mode === "dock" || mode === "shortcut") {
-			await expect(reopened).toHaveURL(/windowType=hud-overlay/);
+		const hud = ["dock", "shortcut", "hud-timer"].includes(mode);
+		const role = hud ? "hud-overlay" : "editor";
+		const primary = () =>
+			app.windows().filter((w) => !w.isClosed() && w.url().includes("windowType=" + role));
+		await expect.poll(() => primary().length, { timeout: 15000 }).toBe(1);
+		const [reopened] = primary();
+		if (hud) {
+			// On a Mac with missing permissions the permissions page takes
+			// over as soon as the HUD finishes checking its prerequisites.
+			const waitPermissions = process.platform === "darwin" && mode === "hud-timer";
 			await expect
 				.poll(() =>
-					app.evaluate(({ BrowserWindow }) =>
-						BrowserWindow.getAllWindows().some((w) => w.isVisible()),
+					app.evaluate(
+						({ BrowserWindow }, waitPermissions) =>
+							BrowserWindow.getAllWindows().some((w) => {
+								if (!w.isVisible()) return false;
+								const url = w.webContents.getURL();
+								return (
+									(!waitPermissions && url.includes("windowType=hud-overlay")) ||
+									(url.includes("windowType=onboarding") &&
+										url.includes("permissionsOnly=1"))
+								);
+							}),
+						waitPermissions,
 					),
 				)
 				.toBe(true);
@@ -240,6 +301,15 @@ async function check(mode) {
 			await expect(reopened.getByRole("dialog", { name: "Projects dashboard" })).toBeVisible({
 				timeout: 10000,
 			});
+			await app.evaluate(({ Menu }) =>
+				Menu.getApplicationMenu()
+					.items.flatMap((item) => item.submenu?.items ?? [])
+					.find((item) => item.accelerator === "CmdOrCtrl+O")
+					.click(),
+			);
+			await expect(reopened.getByRole("dialog", { name: "Projects dashboard" })).toHaveCount(
+				0,
+			);
 		} else {
 			await expect(reopened.locator('[data-variant="caption"]')).toHaveCount(1, {
 				timeout: 20000,
@@ -254,7 +324,22 @@ async function check(mode) {
 			await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 		}
 		await expectOwner();
+		const types = await app.evaluate(({ BrowserWindow }) =>
+			BrowserWindow.getAllWindows().map((w) => {
+				const url = w.webContents.getURL();
+				return url ? new URL(url).searchParams.get("windowType") : null;
+			}),
+		);
+		assert.equal(types.filter((type) => type === role).length, 1);
+		const allowed = hud
+			? ["hud-overlay", "onboarding", "permission-accessory", null]
+			: ["editor"];
+		assert(
+			types.every((type) => allowed.includes(type)),
+			JSON.stringify(types),
+		);
 		await app.close();
+		assert.deepEqual(await exited, { code: 0, signal: null });
 		app = undefined;
 		await assert.rejects(readFile(owner), { code: "ENOENT" });
 		console.log("PASS · Delayed shutdown and reactivation", mode);
@@ -272,5 +357,16 @@ async function check(mode) {
 }
 for (const mode of process.argv.length > 2
 	? process.argv.slice(2)
-	: ["finder", "menu", "dock", "shortcut", "early", "save", "cancel", "quit"])
+	: [
+			"finder",
+			"menu",
+			"dock",
+			"shortcut",
+			"early",
+			"save",
+			"cancel",
+			"cancel-menu",
+			"hud-timer",
+			"quit",
+		])
 	await check(mode);

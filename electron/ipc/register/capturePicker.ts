@@ -1,4 +1,5 @@
-import { ipcMain } from "electron";
+import { ipcMain, type WebContents } from "electron";
+import { isAppQuitting } from "../../appLifecycle";
 import type { SourceListPickResult } from "../../sourceListPicker";
 import {
 	closeCapturePickerWindows,
@@ -72,8 +73,10 @@ export function registerCapturePickerHandlers({
 	let activePick: Promise<unknown> | null = null;
 	let resizing = false;
 	let resizeDone: Promise<void> = Promise.resolve();
-	const pickTarget = async () => {
-		if (isCursorCaptureActive) return { success: false, canceled: true };
+	const pickTarget = async (sender: WebContents) => {
+		// An enumeration started by a previous HUD may finish even after
+		// quitting was canceled and a new window has taken its place.
+		const canceled = () => isAppQuitting || sender.isDestroyed() || isCursorCaptureActive;
 		if (process.platform === "linux" && isLikelyLinuxWaylandSession(process.env)) {
 			// Preserve the existing portal recording path: its system picker opens
 			// when recording starts; overlay selection cannot identify Wayland windows.
@@ -96,14 +99,14 @@ export function registerCapturePickerHandlers({
 		finishPick(null);
 		// List windows before the overlays cover them.
 		pickableWindows = Promise.resolve(await listCapturePickerWindows());
-		if (isCursorCaptureActive) return { success: false, canceled: true };
+		if (canceled()) return { success: false, canceled: true };
 		const pick = await new Promise<CapturePick | null>((resolve) => {
 			resolvePendingPick = resolve;
 			// Closing an overlay without confirming cancels the pick.
 			createCapturePickerWindows(() => finishPick(null));
 		});
 		closeCapturePickerWindows();
-		if (!pick || isCursorCaptureActive) {
+		if (!pick || canceled()) {
 			return { success: false, canceled: true };
 		}
 
@@ -121,17 +124,18 @@ export function registerCapturePickerHandlers({
 			return { success: false, message: "That window or screen is no longer available." };
 		}
 
-		if (isCursorCaptureActive) return { success: false, canceled: true };
+		if (canceled()) return { success: false, canceled: true };
 		// Recording brings the selected window forward; selection need not wait for it.
 		setSelectedSource(source);
 		broadcastSelectedSourceChange();
 		stopWindowBoundsCapture();
 		return { success: true, source };
 	};
-	ipcMain.handle("pick-capture-target", () => {
-		if (isCursorCaptureActive) return { success: false, canceled: true };
+	ipcMain.handle("pick-capture-target", ({ sender }) => {
+		if (isAppQuitting || sender.isDestroyed() || isCursorCaptureActive)
+			return { success: false, canceled: true };
 		if (!activePick) {
-			activePick = pickTarget()
+			activePick = pickTarget(sender)
 				.catch((error) => {
 					finishPick(null);
 					closeCapturePickerWindows();
