@@ -1097,3 +1097,63 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		).toBe("native-webcam-style-mismatch");
 	});
 });
+
+it("auto zoom follows retained source time after a cut with a hidden pointer", () => {
+	const config = {
+		showCursor: false,
+		zoomSmoothness: 0,
+		clipRegions: [{ id: "second", sourceStartMs: 5000, startMs: 0, endMs: 4000, speed: 2 }],
+		zoomRegions: [
+			{
+				id: "auto",
+				startMs: 0,
+				endMs: 4000,
+				depth: 6,
+				focus: { cx: 0.5, cy: 0.5 },
+				mode: "auto",
+			},
+		],
+	};
+	function pose(cx: number) {
+		const exporter = createExporter({
+			...config,
+			cursorTelemetry: [
+				{ timeMs: 0, cx: 0.15, cy: 0.5 },
+				{ timeMs: 4900, cx: 0.15, cy: 0.5 },
+				{ timeMs: 5000, cx, cy: 0.5 },
+				{ timeMs: 14000, cx, cy: 0.5 },
+			],
+		});
+		window.electronAPI.rustMetalAvailable = true;
+		return exporterInternals(exporter).operations.getNativeStaticLayoutZoomTelemetry(
+			telemetryLayout,
+			90,
+		)![89];
+	}
+	expect(pose(0.85).x).toBeLessThan(pose(0.15).x - 300);
+});
+
+it("clears finalization timing if a complete Metal render fails MP4 validation", async () => {
+	const exporter = createExporter();
+	const { session, operations } = exporterInternals(exporter);
+	window.electronAPI.rustMetalAvailable = true;
+	vi.mocked(window.electronAPI.nativeStaticLayoutExport).mockImplementation(async () => {
+		session.progress.reportFinalizingProgress(1800, 98);
+		return { success: false, error: "Native MP4 validation failed" };
+	});
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+	try {
+		const result = await operations.tryExportNativeStaticLayout(
+			videoInfo,
+			{ audioMode: "none" },
+			60,
+			1800,
+		);
+		expect(result).toBeNull();
+		expect(session.progress.renderCompletedAtMs).toBeNull();
+		expect(session.metrics.processedFrameCount).toBe(0);
+		expect(session.metrics.renderBackend).not.toBe("metal");
+	} finally {
+		warn.mockRestore();
+	}
+});

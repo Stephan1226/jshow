@@ -126,6 +126,7 @@ export function getNativeStaticLayoutZoomTelemetry(
 	config: VideoExporterConfig,
 	layout: ReturnType<typeof computePaddedLayout>,
 	totalFrames: number,
+	sourceTime?: (timeMs: number) => number,
 ): NativeStaticLayoutZoomSample[] | undefined {
 	const zoomRegions = config.zoomRegions ?? [];
 	if (zoomRegions.length === 0 || totalFrames <= 0) {
@@ -144,15 +145,16 @@ export function getNativeStaticLayoutZoomTelemetry(
 	const springScale = createSpringState(1);
 	const springX = createSpringState(0);
 	const springY = createSpringState(0);
-	const frameDurationMs = 1000 / Math.max(1, config.frameRate);
+
 	const samples: NativeStaticLayoutZoomSample[] = [];
 	let lastContentTimeMs: number | null = null;
 
 	for (let frameIndex = 0; frameIndex < totalFrames; frameIndex += 1) {
-		const timeMs = frameIndex * frameDurationMs;
+		const timeMs = (frameIndex * 1000) / Math.max(1, config.frameRate);
 		const target = resolveSceneZoomTarget({
 			zoomRegions,
 			timeMs,
+			cursorTimeMs: sourceTime?.(timeMs) ?? timeMs,
 			connectZooms: config.connectZooms,
 			zoomInDurationMs: config.zoomInDurationMs,
 			zoomOutDurationMs: config.zoomOutDurationMs,
@@ -164,7 +166,7 @@ export function getNativeStaticLayoutZoomTelemetry(
 			sourceCrop: config.cropRegion,
 		});
 
-		const deltaMs = lastContentTimeMs !== null ? timeMs - lastContentTimeMs : frameDurationMs;
+		const deltaMs = lastContentTimeMs !== null ? timeMs - lastContentTimeMs : 1000 / 60;
 		lastContentTimeMs = timeMs;
 		const transform = computeCameraTransform({
 			target,

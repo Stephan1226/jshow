@@ -30,6 +30,8 @@
 		"build:native-helpers": "node scripts/build-native-helpers.mjs",
 		"build:render": "node scripts/build-rust-render.mjs",
 		"smoke:render": "node scripts/smoke-rust-render.mjs",
+		"smoke:metal-app": "node scripts/smoke-metal-app.mjs",
+		"benchmark:render": "node scripts/benchmark-rust-render.mjs",
 		"test:render": "cargo test --locked --manifest-path electron/native/render/Cargo.toml",
 		"build:whisper-runtime": "node scripts/build-whisper-runtime.mjs",
 		"build:platform-native-helpers": "npm run build:whisper-runtime && npm run build:native-helpers && npm run build:windows-capture && npm run build:windows-gpu-export && npm run build:nvidia-cuda-compositor && npm run build:cursor-monitor && npm run build:portal-cursor",

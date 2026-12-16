@@ -6,6 +6,7 @@ import {
 import { getSceneEffectMetrics } from "@/components/video-editor/videoPlayback/sceneEffects";
 import { redactDiagnostic } from "@/lib/feedback/diagnosticRedaction";
 import { normalizeLightningRuntimePlatform } from "./backendPolicy";
+import { metalEnabled } from "./metalTimeline";
 import {
 	getNowMs,
 	NATIVE_STATIC_LAYOUT_FRAME_COMPLETE_PROGRESS,
@@ -108,15 +109,9 @@ export async function exportNativeStaticLayout(
 	}
 
 	const sourcePath = hooks.getNativeVideoSourcePath();
-	session.config.onStage?.("prepare-native-audio");
-	const audioOptions = await hooks.getNativeStaticLayoutAudioOptions(audioPlan, totalFrames);
-	if (!sourcePath || !audioOptions) {
-		session.native.nativeStaticLayoutSkipReason = !sourcePath
-			? "missing-source-path"
-			: "missing-audio-options";
-		session.native.nativeStaticLayoutSkipReasons = [
-			session.native.nativeStaticLayoutSkipReason,
-		];
+	if (!sourcePath) {
+		session.native.nativeStaticLayoutSkipReason = "missing-source-path";
+		session.native.nativeStaticLayoutSkipReasons = ["missing-source-path"];
 		return null;
 	}
 	session.config.onStage?.("prepare-native-background");
@@ -142,8 +137,9 @@ export async function exportNativeStaticLayout(
 		width: layout.croppedDisplayWidth,
 		height: layout.croppedDisplayHeight,
 	});
-	const contentWidth = contentSize.width;
-	const contentHeight = contentSize.height;
+	const metal = metalEnabled();
+	const contentWidth = metal ? layout.croppedDisplayWidth : contentSize.width;
+	const contentHeight = metal ? layout.croppedDisplayHeight : contentSize.height;
 	if (
 		contentWidth > session.config.width ||
 		contentHeight > session.config.height ||
@@ -158,8 +154,8 @@ export async function exportNativeStaticLayout(
 		return null;
 	}
 
-	const offsetX = Math.round(layout.centerOffsetX);
-	const offsetY = Math.round(layout.centerOffsetY);
+	const offsetX = metal ? layout.centerOffsetX : Math.round(layout.centerOffsetX);
+	const offsetY = metal ? layout.centerOffsetY : Math.round(layout.centerOffsetY);
 	const sourceCrop = hooks.isDefaultCropRegion()
 		? null
 		: hooks.getNativeStaticLayoutSourceCrop(videoInfo);
@@ -219,14 +215,18 @@ export async function exportNativeStaticLayout(
 		return null;
 	}
 	const startedAt = getNowMs();
-	const sessionId = `jshow-static-layout-${Date.now()}-${Math.random()
-		.toString(36)
-		.slice(2, 8)}`;
+	const sessionId = `jshow-static-layout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+	const previousRenderBackend = session.metrics.renderBackend;
 	const previousEncodeBackend = session.metrics.encodeBackend;
 	const previousEncoderName = session.metrics.encoderName;
 	const previousDiagnosticEncoder = session.metrics.diagnosticEncoder;
 	const previousDiagnosticMuxer = session.metrics.diagnosticMuxer;
 	const restoreEncoderState = () => {
+		if (metal) {
+			session.progress.reset();
+			session.metrics.processedFrameCount = 0;
+		}
+		session.metrics.renderBackend = previousRenderBackend;
 		session.metrics.encodeBackend = previousEncodeBackend;
 		session.metrics.encoderName = previousEncoderName;
 		session.metrics.diagnosticEncoder = previousDiagnosticEncoder;
@@ -252,6 +252,16 @@ export async function exportNativeStaticLayout(
 		session.config.experimentalNativeExport === true && runtimePlatform === "win32"
 			? "windows-native-compositor"
 			: "static-layout-h264-nvenc";
+	if (metal) {
+		session.metrics.encoderName = "rust-metal";
+		session.metrics.renderBackend = "metal";
+		session.metrics.encodeBackend = "videotoolbox";
+		session.metrics.diagnosticEncoder = {
+			api: "videotoolbox",
+			codec: "h264",
+			hardwareEncoder: "Apple VideoToolbox",
+		};
+	}
 	session.progress.reportProgress(0, totalFrames, "preparing");
 	let unsubscribeNativeProgress: (() => void) | undefined;
 	unsubscribeNativeProgress = window.electronAPI.onNativeStaticLayoutExportProgress?.(
@@ -330,7 +340,18 @@ export async function exportNativeStaticLayout(
 		},
 	);
 
+	let editedAudioTemp: string | undefined;
 	try {
+		session.throwIfCancelled();
+		session.config.onStage?.("prepare-native-audio");
+		const audioOptions = await hooks.getNativeStaticLayoutAudioOptions(audioPlan, totalFrames);
+		if (!audioOptions) {
+			session.native.nativeStaticLayoutSkipReason = "missing-audio-options";
+			session.native.nativeStaticLayoutSkipReasons = ["missing-audio-options"];
+			restoreEncoderState();
+			return null;
+		}
+		editedAudioTemp = audioOptions.editedAudioPath;
 		session.throwIfCancelled();
 		session.config.onStage?.("run-native-compositor");
 		const result = await window.electronAPI.nativeStaticLayoutExport({
@@ -382,7 +403,10 @@ export async function exportNativeStaticLayout(
 			},
 		});
 
+		if (result.success) editedAudioTemp = undefined;
 		if (session.cancelled) {
+			if (result.success && result.tempPath)
+				await window.electronAPI.discardExportedTemp(result.tempPath);
 			return {
 				success: false,
 				error: "Export cancelled",
@@ -458,6 +482,10 @@ export async function exportNativeStaticLayout(
 		restoreEncoderState();
 		return null;
 	} finally {
+		// If the compositor failed before muxing, its prepared audio is still
+		// owned by the renderer. Main rejects paths it has already consumed.
+		if (editedAudioTemp)
+			await window.electronAPI.discardExportedTemp(editedAudioTemp).catch(() => undefined);
 		unsubscribeNativeProgress?.();
 		await hooks.cleanupNativeStaticLayoutBackground(background);
 		if (session.native.nativeStaticLayoutSessionId === sessionId) {

@@ -9,6 +9,8 @@ export function normalizeLightningRuntimePlatform(
 		return "unknown";
 	}
 
+	if (/darwin/i.test(platformHint)) return "darwin";
+
 	if (/win/i.test(platformHint)) {
 		return "win32";
 	}
@@ -32,8 +34,7 @@ export function resolveLightningBackendPreference(
 	platform: LightningRuntimePlatform,
 	preference: ExportBackendPreference,
 ): ExportBackendPreference {
-	// The static-layout route requires a Windows compositor or NVIDIA FFmpeg.
-	// On macOS the automatic route already selects Breeze streaming.
+	// On macOS the same preference allows Metal where available and streaming elsewhere.
 	return platform === "darwin" && preference === "breeze" ? "auto" : preference;
 }
 
@@ -57,7 +58,9 @@ const WINDOWS_AUTO_STATIC_LAYOUT_FIRST_ENABLED = false;
 export function shouldPreferNativeStaticLayoutBeforeBreeze(
 	platform: LightningRuntimePlatform,
 	backendPreference: ExportBackendPreference,
+	rustMetalAvailable = false,
 ): boolean {
+	if (platform === "darwin" && rustMetalAvailable) return backendPreference === "auto";
 	return (
 		WINDOWS_AUTO_STATIC_LAYOUT_FIRST_ENABLED &&
 		backendPreference === "auto" &&
@@ -68,6 +71,7 @@ export function shouldPreferNativeStaticLayoutBeforeBreeze(
 export function planLightningExportRoutes(options: {
 	backendPreference: ExportBackendPreference;
 	platform: LightningRuntimePlatform;
+	rustMetalAvailable?: boolean;
 	nativeStaticLayoutAvailable: boolean;
 	nativeStaticLayoutSkipReasons?: string[];
 }): LightningExportRoutePlan {
@@ -103,7 +107,11 @@ export function planLightningExportRoutes(options: {
 
 	const preferStaticFirst =
 		backendPreference === "breeze" ||
-		shouldPreferNativeStaticLayoutBeforeBreeze(options.platform, backendPreference);
+		shouldPreferNativeStaticLayoutBeforeBreeze(
+			options.platform,
+			backendPreference,
+			options.rustMetalAvailable,
+		);
 
 	if (preferStaticFirst) {
 		addNativeStaticLayoutDecision(canUseNativeStaticLayout ? "selected" : "rejected");

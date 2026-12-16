@@ -1,6 +1,6 @@
 import { computePaddedLayout } from "@/components/video-editor/videoPlayback/layoutUtils";
 import { getLocalFilePath } from "./localMediaSource";
-
+import { metalClipTimeline, metalEnabled, sourceClock } from "./metalTimeline";
 import * as modernExportDiagnostics from "./modernExportDiagnostics";
 import type { ModernExportHooks } from "./modernExportHooks";
 import { ModernExportSession } from "./modernExportSession";
@@ -55,15 +55,22 @@ export function createModernExportOperations(session: ModernExportSession): Mode
 			return modernNativeStaticEligibility.loadNativeStaticLayoutVideoInfo(session, hooks);
 		},
 		getNativeStaticLayoutEffectiveDuration(videoInfo: DecodedVideoInfo) {
+			if (metalEnabled() && session.config.clipRegions?.length) {
+				const mapped = metalClipTimeline(session.config.clipRegions);
+				if (mapped.length) return mapped[mapped.length - 1].outputEndMs / 1000;
+			}
 			return getNativeStaticLayoutEffectiveDuration(session.config, videoInfo);
 		},
 		buildNativeStaticLayoutVideoTimelineSegments(videoInfo: DecodedVideoInfo) {
+			if (metalEnabled() && session.config.clipRegions)
+				return metalClipTimeline(session.config.clipRegions);
 			return buildNativeStaticLayoutVideoTimelineSegments(session.config, videoInfo);
 		},
 		shouldUseNativeStaticLayoutTimelineMap(
 			videoInfo: DecodedVideoInfo,
 			effectiveDurationSec: number,
 		) {
+			if (metalEnabled() && session.config.clipRegions) return true;
 			return shouldUseNativeStaticLayoutTimelineMap(
 				session.config,
 				videoInfo,
@@ -161,7 +168,11 @@ export function createModernExportOperations(session: ModernExportSession): Mode
 			layout: ReturnType<typeof computePaddedLayout>,
 			totalFrames: number,
 		) {
-			return getNativeStaticLayoutZoomTelemetry(session.config, layout, totalFrames);
+			const map =
+				metalEnabled() && session.config.clipRegions
+					? sourceClock(metalClipTimeline(session.config.clipRegions))
+					: undefined;
+			return getNativeStaticLayoutZoomTelemetry(session.config, layout, totalFrames, map);
 		},
 		tryExportNativeStaticLayout(
 			videoInfo: DecodedVideoInfo,

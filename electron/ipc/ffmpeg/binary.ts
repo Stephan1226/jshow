@@ -284,9 +284,11 @@ export async function getFfmpegBinaryPath(excludedPath?: string): Promise<string
 
 export function getFfprobeBinaryPath(): Promise<string> {
 	const sourceBuilt =
-		process.platform === "linux"
-			? path.join(app.getAppPath(), "node_modules", "ffmpeg-static", "ffprobe-jshow")
-			: null;
+		process.platform === "darwin"
+			? path.join(app.getAppPath(), "node_modules", "ffmpeg-static", "ffmpeg.ffprobe")
+			: process.platform === "linux"
+				? path.join(app.getAppPath(), "node_modules", "ffmpeg-static", "ffprobe-jshow")
+				: null;
 	return resolveBinaryPath("ffprobe", [sourceBuilt, loadFfprobeStatic()], async () =>
 		probeSystemBinaries("ffprobe", await findSystemBinaries("ffprobe")),
 	);

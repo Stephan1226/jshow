@@ -212,6 +212,11 @@ try {
 	const fractional = run(media, "thirty-one", { ...identity, durationSec: 31 / 30 });
 	assert.equal(fractional.status, 0, fractional.stderr);
 	assert.equal(fractional.stdout.trim().split("\n").at(-1), "31");
+	const silent = await readFile(file("thirty-one.mp4"));
+	assert(
+		silent.indexOf("moov") >= 0 && silent.indexOf("moov") < silent.indexOf("mdat"),
+		"Silent videos need fast start",
+	);
 	const striped = run(stripes, "encoded-stripes");
 	assert.equal(striped.status, 0, striped.stderr);
 	const contrast = (source) => {
@@ -324,6 +329,43 @@ try {
 		"-",
 	);
 	assert(yPlane[180 * 640] < 25, "Bilinear filtering must not read the excluded white edge");
+	const micros = file("microseconds.mp4");
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=red:s=640x360:r=30:d=1",
+		"-vf",
+		"drawbox=c=blue:t=fill:enable='eq(mod(n,3),2)'",
+		"-c:v",
+		"libx264",
+		"-pix_fmt",
+		"yuv420p",
+		"-video_track_timescale",
+		"1000000",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+		micros,
+	);
+	const alternating = run(micros, "alternating");
+	assert.equal(alternating.status, 0, alternating.stderr);
+	const rgb = convert(
+		"-i",
+		file("alternating.mp4"),
+		"-vf",
+		"scale=32:18",
+		"-pix_fmt",
+		"rgb24",
+		"-f",
+		"rawvideo",
+		"-",
+	);
+	assert.equal(rgb.length, 30 * 32 * 18 * 3);
+	for (let i = 0; i < 30; i++)
+		assert(
+			rgb[i * 32 * 18 * 3 + (i % 3 === 2 ? 2 : 0)] > 200,
+			"Wrong frame selected at index " + i,
+		);
 	const original = await readFile(media);
 	const invalid = [
 		{ width: 999 },

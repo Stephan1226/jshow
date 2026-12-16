@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAC_BUILD_ID, MAC_SOURCE_ARCHIVES } from "../scripts/build-redistributable-ffmpeg.mjs";
 import {
 	APPROVED_FFMPEG_BINARIES,
 	assertRedistributableFfmpegOutput,
@@ -92,6 +93,18 @@ describe("FFmpeg redistribution checks", () => {
 		expect(() =>
 			verifyFfmpegDistribution(fixture(), { platform: "win32", arch: "x64" }),
 		).toThrow("Unapproved");
+	});
+	it("rejects a missing or stale macOS FFprobe even with matching FFmpeg", () => {
+		const target = { platform: "darwin", arch: "arm64" };
+		const binary = fixture({
+			...target,
+			buildId: MAC_BUILD_ID,
+			sources: MAC_SOURCE_ARCHIVES,
+			ffprobe: { sha256: "unmatched" },
+		});
+		expect(() => verifyFfmpegDistribution(binary, target)).toThrow("FFprobe");
+		writeFileSync(binary + ".ffprobe", "stale build");
+		expect(() => verifyFfmpegDistribution(binary, target)).toThrow("FFprobe");
 	});
 	it("rejects a manifest pretending to be a macOS source build", () => {
 		expect(() =>

@@ -3,9 +3,9 @@ import type { normalizeLightningRuntimePlatform } from "./backendPolicy";
 import type { ExportRuntimeDiagnostics, ModernExportSession } from "./modernExportSession";
 import type {
 	ExportBackendAttempt,
-	ExportFallback,
 	ExportDiagnosticSnapshot,
 	ExportEncodeBackend,
+	ExportFallback,
 	ExportFinalizationStageMetrics,
 	ExportMetrics,
 	ExportRenderBackend,
@@ -18,7 +18,7 @@ type Session = Pick<
 
 /** Owns attempt measurements and bounded export diagnostics. */
 export class ModernExportMetrics {
-	renderBackend: ExportRenderBackend | null = null;
+	renderBackend: ExportRenderBackend | "metal" | null = null;
 	encodeBackend: ExportEncodeBackend | null = null;
 	encoderName: string | null = null;
 	diagnosticStartedAt = 0;

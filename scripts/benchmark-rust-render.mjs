@@ -1,0 +1,188 @@
+// Use the actual app and its normal compositor selection. Changing only the
+// preload flag lets us compare the same checked-out build to its fallback.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import electron from "electron";
+import ffmpeg from "ffmpeg-static";
+
+if (process.platform !== "darwin" || process.arch !== "arm64")
+	throw new Error("Benchmark requires Apple Silicon");
+const runs = Number(process.env.JSHOW_BENCH_RUNS ?? 3);
+assert(Number.isInteger(runs) && runs > 0 && runs <= 30);
+const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-benchmark-"));
+const profile = path.join(dir, "profile");
+const app = process.env.JSHOW_BENCH_APP || electron;
+const source = path.join(profile, "recordings", "source.mp4");
+const convert = (...args) =>
+	execFileSync(ffmpeg, ["-v", "error", ...args], { timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
+const samples = { stream: [], metal: [] };
+const median = (xs) => {
+	const sorted = xs.toSorted((a, b) => a - b);
+	return (sorted[Math.floor((xs.length - 1) / 2)] + sorted[Math.floor(xs.length / 2)]) / 2;
+};
+const probe = (file) =>
+	JSON.parse(
+		execFileSync(ffmpeg + ".ffprobe", ["-v", "error", "-show_streams", "-of", "json", file], {
+			encoding: "utf8",
+		}),
+	).streams;
+const hash = (file) =>
+	convert(
+		"-i",
+		file,
+		"-map",
+		"0:a:0",
+		"-c",
+		"copy",
+		"-f",
+		"hash",
+		"-hash",
+		"sha256",
+		"-",
+	).toString();
+const pcm = (file) =>
+	convert("-i", file, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "s16le", "-");
+function checkPulses(file) {
+	const bytes = pcm(file);
+	const audio = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+	for (let second = 0; second < 8; ++second) {
+		const peak = (at) =>
+			audio
+				.slice(second * 8000 + at, second * 8000 + at + 800)
+				.reduce((v, n) => Math.max(v, Math.abs(n)), 0);
+		assert(peak(1800) > 1500 && peak(4800) < 200, "Unexpected tone position, second " + second);
+	}
+}
+function compare(a, b) {
+	const r = spawnSync(
+		ffmpeg,
+		["-hide_banner", "-nostats", "-i", a, "-i", b, "-lavfi", "ssim", "-f", "null", "-"],
+		{ encoding: "utf8", timeout: 60000 },
+	);
+	assert.equal(r.status, 0, r.stderr);
+	const score = Number(r.stderr.match(/All:([0-9.]+)/)?.[1]);
+	assert(score > 0.98, "Unexpected frame divergence, SSIM " + score);
+	return score;
+}
+
+async function run(mode, index) {
+	const output = path.join(dir, mode + "-" + index + ".mp4");
+	const start = performance.now();
+	const cleanEnv = Object.fromEntries(
+		Object.entries(process.env).filter(
+			([k]) => !k.startsWith("JSHOW_") && k !== "ELECTRON_RUN_AS_NODE",
+		),
+	);
+	const result = spawnSync(
+		app,
+		[...(app === electron ? ["."] : []), "--user-data-dir=" + profile],
+		{
+			env: {
+				...cleanEnv,
+				JSHOW_SMOKE_EXPORT: "1",
+				JSHOW_SMOKE_EXPORT_INPUT: source,
+				JSHOW_SMOKE_EXPORT_OUTPUT: output,
+				JSHOW_SMOKE_EXPORT_USE_NATIVE: "1",
+				JSHOW_SMOKE_EXPORT_QUALITY: "good",
+				JSHOW_SMOKE_EXPORT_FPS: "30",
+				JSHOW_DISABLE_RUST_RENDER: mode === "stream" ? "1" : "0",
+			},
+			timeout: 120000,
+			killSignal: "SIGKILL",
+			encoding: "utf8",
+			maxBuffer: 8 * 1024 * 1024,
+		},
+	);
+	const wallMs = Math.round(performance.now() - start);
+	assert.equal(result.status, 0, result.stderr.slice(-1500));
+	const report = JSON.parse(await readFile(output + ".report.json", "utf8"));
+	assert(report.success, report.error);
+	assert.equal(
+		report.metrics.encoderName,
+		mode === "metal" ? "rust-metal" : "h264-stream-copy",
+		JSON.stringify(report.metrics.diagnostics.attempts),
+	);
+	const streams = probe(output);
+	const video = streams.find((s) => s.codec_type === "video");
+	const audio = streams.find((s) => s.codec_type === "audio");
+	assert.equal(video.width, 2560);
+	assert.equal(video.height, 1440);
+	assert.equal(video.codec_name, "h264");
+	assert.equal(video.color_transfer, "iec61966-2-1");
+	assert.equal(Number(video.nb_frames), 240);
+	assert.equal(Number(video.duration), 8);
+	assert.equal(audio.codec_name, "aac");
+	assert(Math.abs(Number(audio.duration) - 8) < 0.03);
+	checkPulses(output);
+	if (mode === "metal") assert.equal(hash(source), hash(output), "Source AAC changed");
+	const measured = { elapsedMs: report.elapsedMs, wallMs, mbps: Number(video.bit_rate) / 1e6 };
+	samples[mode].push(measured);
+	console.log(mode, index + 1, measured);
+	return output;
+}
+try {
+	await mkdir(path.dirname(source), { recursive: true });
+	await writeFile(
+		path.join(profile, "app-settings.json"),
+		JSON.stringify({ "jshow.locale": "en", "jshow.checkUpdates": false }),
+	);
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"testsrc2=size=1920x1080:rate=30:duration=8",
+		"-f",
+		"lavfi",
+		"-i",
+		"sine=frequency=550:sample_rate=48000:duration=8",
+		"-af",
+		"volume='between(mod(t,1),0.2,0.4)':eval=frame",
+		"-pix_fmt",
+		"yuv420p",
+		"-codec:v",
+		"libx264",
+		"-preset",
+		"veryfast",
+		"-crf",
+		"18",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+		"-c:a",
+		"aac",
+		"-b:a",
+		"160k",
+		source,
+	);
+	assert.equal(probe(source)[0].color_transfer, "iec61966-2-1");
+	checkPulses(source);
+	const scores = [];
+	for (let i = 0; i < runs; ++i) {
+		const modes = i % 2 ? ["metal", "stream"] : ["stream", "metal"];
+		const first = await run(modes[0], i);
+		const second = await run(modes[1], i);
+		scores.push(compare(first, second));
+	}
+	const time = (mode, key) => median(samples[mode].map((r) => r[key]));
+	console.log(
+		JSON.stringify(
+			{
+				runs,
+				chip: os.cpus()[0].model,
+				medianMs: {
+					stream: time("stream", "elapsedMs"),
+					metal: time("metal", "elapsedMs"),
+				},
+				wallMedianMs: { stream: time("stream", "wallMs"), metal: time("metal", "wallMs") },
+				speedup: time("stream", "elapsedMs") / time("metal", "elapsedMs"),
+				scores,
+			},
+			null,
+			2,
+		),
+	);
+} finally {
+	await rm(dir, { force: true, recursive: true });
+}

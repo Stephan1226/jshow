@@ -54,6 +54,7 @@ type NativeStaticLayoutChunkMetric = {
 		| "cuda-scale-cpu-pad"
 		| "cuda-static-composite"
 		| "nvidia-cuda-compositor"
+		| "rust-metal"
 		| "windows-d3d11-compositor";
 	elapsedMs: number;
 	outputBytes: number;
@@ -287,6 +288,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			error?: string;
 		}>;
 	},
+	rustMetalAvailable:
+		process.platform === "darwin" &&
+		process.arch === "arm64" &&
+		process.env.JSHOW_DISABLE_RUST_RENDER !== "1",
 	nativeStaticLayoutExport: (options: {
 		sessionId?: string;
 		inputPath: string;

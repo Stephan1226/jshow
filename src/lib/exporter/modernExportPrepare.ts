@@ -1,3 +1,4 @@
+import { renderFrameCount } from "@/shared/renderFrameCount";
 import { isAacAudioEncodingSupported } from "./audioEncoder";
 import {
 	getDefaultLightningRenderBackend,
@@ -7,6 +8,7 @@ import {
 } from "./backendPolicy";
 import { requiresClipTimelineRendering } from "./clipTimeline";
 import { getExportBackpressureProfile } from "./exportTuning";
+import { metalEnabled } from "./metalTimeline";
 import type { ModernExportAttempt, ModernExportFramePlan } from "./modernExportAttemptTypes";
 import { getNowMs, NATIVE_EXPORT_ENGINE_NAME } from "./modernExportConstants";
 import type { ModernExportHooks } from "./modernExportHooks";
@@ -79,6 +81,7 @@ export async function prepareExportAttempt(
 	const prefersNativeStaticLayoutBeforeBreeze = shouldPreferNativeStaticLayoutBeforeBreeze(
 		runtimePlatform,
 		backendPreference,
+		metalEnabled() && !session.config.forceSoftwareVideoDecode,
 	);
 	if (
 		!prefersNativeStaticLayoutBeforeBreeze &&
@@ -202,7 +205,9 @@ export async function prepareExportAttempt(
 			const nativeAudioPlan = hooks.buildNativeAudioPlan(nativeVideoInfo);
 			const effectiveDuration = hooks.getNativeStaticLayoutEffectiveDuration(nativeVideoInfo);
 			session.effectiveDurationSec = effectiveDuration;
-			const totalFrames = Math.ceil(effectiveDuration * session.config.frameRate);
+			const totalFrames = metalEnabled()
+				? renderFrameCount(effectiveDuration, session.config.frameRate)
+				: Math.ceil(effectiveDuration * session.config.frameRate);
 			const staticLayoutResult = await hooks.tryExportNativeStaticLayout(
 				nativeVideoInfo,
 				nativeAudioPlan,

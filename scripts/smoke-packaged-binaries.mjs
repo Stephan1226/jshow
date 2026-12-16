@@ -192,6 +192,9 @@ function getExpectedNativeHelperFiles(archTag) {
 
 	if (archTag.startsWith("darwin-")) {
 		return [
+			...(archTag === "darwin-arm64"
+				? [{ name: "jshow-render", label: "Rust/Metal compositor", executable: true }]
+				: []),
 			{
 				name: "jshow-permission-drag-helper",
 				label: "Permission drag helper",
@@ -229,6 +232,8 @@ async function verifyFfmpeg(unpackedRoot) {
 	const ffmpegPath = path.join(unpackedRoot, "node_modules", "ffmpeg-static", binaryName);
 
 	assertFile(ffmpegPath, "packaged FFmpeg binary", { executable: true });
+	if (process.platform === "darwin")
+		assertFile(ffmpegPath + ".ffprobe", "packaged FFprobe", { executable: true });
 	const notices = verifyPackagedDistributionNotices(path.dirname(unpackedRoot), ffmpegPath);
 	console.log(
 		`[packaged-smoke] Verified distribution notices and FFmpeg provenance for ${notices.platform}/${notices.arch}.`,

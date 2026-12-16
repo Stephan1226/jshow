@@ -13,6 +13,7 @@ describe("backendPolicy", () => {
 		expect(normalizeLightningRuntimePlatform("Win32")).toBe("win32");
 		expect(normalizeLightningRuntimePlatform("Linux x86_64")).toBe("linux");
 		expect(normalizeLightningRuntimePlatform("MacIntel")).toBe("darwin");
+		expect(normalizeLightningRuntimePlatform("darwin")).toBe("darwin");
 		expect(normalizeLightningRuntimePlatform("unknown")).toBe("unknown");
 	});
 
@@ -210,4 +211,29 @@ describe("backendPolicy", () => {
 			],
 		});
 	});
+});
+
+it("selects Apple Silicon Metal only for compatible, automatically routed jobs", () => {
+	const available = {
+		platform: "darwin" as const,
+		backendPreference: "auto" as const,
+		rustMetalAvailable: true,
+		nativeStaticLayoutAvailable: true,
+	};
+	expect(planLightningExportRoutes(available).selectedRoute).toBe("native-static-layout");
+	expect(
+		planLightningExportRoutes({ ...available, backendPreference: "breeze" }).selectedRoute,
+	).toBe("native-static-layout");
+	expect(
+		planLightningExportRoutes({ ...available, backendPreference: "webcodecs" }).selectedRoute,
+	).toBe("webcodecs");
+	expect(
+		planLightningExportRoutes({
+			...available,
+			nativeStaticLayoutSkipReasons: ["unsupported-caption-overlay"],
+		}).selectedRoute,
+	).toBe("breeze-stream");
+	expect(
+		planLightningExportRoutes({ ...available, rustMetalAvailable: false }).selectedRoute,
+	).toBe("breeze-stream");
 });

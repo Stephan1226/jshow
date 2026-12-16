@@ -102,6 +102,22 @@ export function verifyFfmpegDistribution(
 				"macOS FFmpeg was not built from jshow's pinned redistributable sources.",
 			);
 		}
+		const probePath = binaryPath + ".ffprobe";
+		if (
+			!manifest.ffprobe ||
+			!existsSync(probePath) ||
+			!matchesBinary(readFileSync(probePath), manifest.ffprobe, platform)
+		) {
+			throw new Error("FFprobe is missing or does not match this macOS FFmpeg build.");
+		}
+		if (arch === process.arch && platform === process.platform) {
+			const version = execFileSync(probePath, ["-version"], {
+				encoding: "utf8",
+				timeout: 15000,
+			});
+			if (!version.startsWith("ffprobe version "))
+				throw new Error("Cannot run bundled FFprobe.");
+		}
 		for (const source of MAC_SOURCE_ARCHIVES) {
 			if (sha256(readFileSync(path.join(sourcesPath, source.name))) !== source.sha256) {
 				throw new Error(
@@ -299,6 +315,11 @@ export async function ensureRedistributableFfmpeg({
 	let provenance;
 	if (platform === "darwin") {
 		provenance = await buildMacFfmpeg({ root, arch, destination: binaryPath });
+		const probeBytes = readFileSync(binaryPath + ".ffprobe");
+		provenance.ffprobe = {
+			sha256: sha256(probeBytes),
+			contentSha256: contentHash(probeBytes, platform),
+		};
 	} else {
 		const expected = APPROVED_FFMPEG_BINARIES[`${platform}-${arch}`];
 		if (!expected)

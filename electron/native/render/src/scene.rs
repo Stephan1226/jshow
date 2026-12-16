@@ -243,9 +243,13 @@ impl Scene {
     }
 
     pub fn source_ms(&self, index: u32) -> f64 {
+        self.source_us(index) / 1000.0
+    }
+
+    fn source_us(&self, index: u32) -> f64 {
         let time = self.frame_ms(index);
         if self.timeline_segments.is_empty() {
-            return time;
+            return (time * 1000.0).round();
         }
         // Output and source ranges are half-open. Validation ensures every
         // requested frame has a segment, including the final fractional frame.
@@ -253,8 +257,12 @@ impl Scene {
             .timeline_segments
             .partition_point(|s| s.output_end_ms <= time);
         let s = &self.timeline_segments[segment];
-        (s.source_start_ms + (time - s.output_start_ms).max(0.0) * s.speed)
-            .min(s.source_end_ms - 0.000001)
+        // Compare on the same integer microsecond grid as WebCodecs.
+        // PTS 66,667 us must be selected for output frame 2 at 30 fps.
+        let position = s.source_start_ms + (time - s.output_start_ms).max(0.0) * s.speed;
+        (position * 1000.0)
+            .round()
+            .min((s.source_end_ms * 1000.0).round() - 1.0)
     }
 
     pub fn frame(&self, index: u32, crop: [f32; 4]) -> Frame {
@@ -384,6 +392,17 @@ mod tests {
         assert!(s.source_ms(s.frame_count() - 1) < s.source_end_ms());
         s.duration_sec = 1.0001;
         assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn rounds_pts_to_microseconds_but_keeps_cut_exclusive() {
+        let s = scene(json!({}));
+        assert_eq!(s.source_ms(2), 66.667);
+        let cut = scene(json!({"durationSec":0.066667,"timelineSegments":[
+            {"sourceStartMs":0,"sourceEndMs":66.667,"outputStartMs":0,"outputEndMs":66.667,"speed":1}
+        ]}));
+        cut.validate().unwrap();
+        assert_eq!(cut.source_ms(2), 66.666);
     }
 
     #[test]
