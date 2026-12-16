@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { readWhisperCaptionOutput } from "./output";
+import { segmentCuesIntoPhrases } from "./segment";
 
 let directory: string;
 let output: string;
@@ -113,8 +114,58 @@ it.each([
 	expect(cue.text).toBe("자막");
 	expect(cue.words).toBeUndefined();
 });
-it("falls back to SRT when both segment text and its token bytes are damaged", async () => {
-	await fs.writeFile(output + ".json", byteSplitJson("�", [Buffer.from([0xec])]));
+it.each([
+	"valid",
+	"invalid",
+	"missing",
+	"different time",
+])("keeps good timestamps alongside a corrupt segment with %s SRT", async (mode) => {
+	const json = JSON.stringify({
+		transcription: [
+			{
+				text: "Hello",
+				offsets: { from: 0, to: 1000 },
+				tokens: [{ text: "Hello", offsets: { from: 100, to: 800 } }],
+			},
+			{
+				text: "bad#",
+				offsets: { from: 1200, to: 2400 },
+				tokens: [{ text: "bad#", offsets: { from: 1200, to: 2400 } }],
+			},
+		],
+	});
+	await fs.writeFile(output + ".json", Buffer.from(json.replace(/#/g, "\xec"), "latin1"));
+	if (mode === "missing") await fs.rm(output + ".srt");
+	if (mode === "invalid")
+		await fs.writeFile(
+			output + ".srt",
+			Buffer.from("1\n00:00:01,200 --> 00:00:02,400\nbad\xec\n", "latin1"),
+		);
+	if (mode === "different time")
+		await fs.writeFile(output + ".srt", "1\n00:00:00,000 --> 00:00:01,000\nOther\n");
 	const cues = await readWhisperCaptionOutput(output, true);
-	expect(cues[0].text).toBe("Fallback speech");
+	expect(cues[0].words).toEqual([{ text: "Hello", startMs: 100, endMs: 800 }]);
+	expect(cues[1].text).toBe(mode === "valid" ? "Fallback speech" : "bad�");
+	expect(cues[1].words).toBeUndefined();
+});
+it("keeps a valid replacement character and its timing", async () => {
+	await fs.writeFile(output + ".json", byteSplitJson("�", [Buffer.from("�")]));
+	const [cue] = await readWhisperCaptionOutput(output, true);
+	expect(cue.words).toEqual([{ text: "�", startMs: 0, endMs: 90 }]);
+});
+it("preserves Chinese token boundaries without adding spaces during re-segmentation", async () => {
+	const first = Buffer.from("我们");
+	await fs.writeFile(
+		output + ".json",
+		byteSplitJson("我们开始录制屏幕。", [
+			first.subarray(0, 4),
+			first.subarray(4),
+			Buffer.from("开始"),
+			Buffer.from("录制"),
+			Buffer.from("屏幕。"),
+		]),
+	);
+	const cues = segmentCuesIntoPhrases(await readWhisperCaptionOutput(output, true), []);
+	expect(cues[0].text).toBe("我们开始录制屏幕。");
+	expect(cues[0].words?.slice(1).every((w) => w.leadingSpace === false)).toBe(true);
 });

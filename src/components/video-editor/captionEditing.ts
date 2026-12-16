@@ -81,7 +81,9 @@ export function normalizeCaptionWords(cue: CaptionCue): CaptionCueWord[] {
 				text: normalizeCaptionEditText(word.text),
 				startMs,
 				endMs,
-				...(word.leadingSpace ? { leadingSpace: true } : {}),
+				...(typeof word.leadingSpace === "boolean"
+					? { leadingSpace: word.leadingSpace }
+					: {}),
 			};
 		})
 		.filter((word) => word.text.length > 0);
@@ -178,7 +180,9 @@ export function updateCaptionCuesForEditedTarget(
 						text: segmentTokens[index],
 						startMs: word.startMs,
 						endMs: word.endMs,
-						...(word.leadingSpace ? { leadingSpace: true } : {}),
+						...(typeof word.leadingSpace === "boolean"
+							? { leadingSpace: word.leadingSpace }
+							: {}),
 					}))
 				: buildCaptionWordsForEditedText(
 						segmentTokens.join(" "),

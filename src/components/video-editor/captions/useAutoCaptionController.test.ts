@@ -3,6 +3,7 @@ import { toast } from "@/components/ui/toast";
 import { useAutoCaptionController } from "./useAutoCaptionController";
 
 const state = vi.hoisted(() => ({
+	locale: "en",
 	refs: [] as { current: unknown }[],
 	index: 0,
 	effects: [] as (() => unknown)[],
@@ -29,7 +30,7 @@ vi.mock("react", () => ({
 vi.mock("@/contexts/I18nContext", async () => {
 	const { translateForLocale } = await import("@/i18n/messages");
 	return {
-		useI18n: () => ({ locale: "en" }),
+		useI18n: () => ({ locale: state.locale }),
 		useScopedT:
 			(namespace: string) =>
 			(key: string, fallback?: string, vars?: Record<string, string | number>) =>
@@ -41,6 +42,7 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 beforeEach(() => {
 	state.refs = [];
+	state.locale = "en";
 	state.index = 0;
 	state.effects = [];
 });
@@ -55,6 +57,7 @@ function setup() {
 	);
 	vi.stubGlobal("window", { electronAPI: { generateAutoCaptions } });
 	const params = {
+		projectActivationRef: { current: 0 },
 		videoSourcePath: "/recordings/a.mp4",
 		videoPath: "file:///recordings/a.mp4",
 		whisperModelPath: "/models/old-small.bin",
@@ -285,4 +288,34 @@ it("blocks generation and switching while a model deletion is pending", async ()
 	finishDelete({ success: true });
 	await pending;
 	expect(test.params.setDownloadedWhisperModelPath).toHaveBeenLastCalledWith(null);
+});
+
+it("does not overwrite a different project that uses the same source", async () => {
+	const test = setup();
+	const pending = test.render().handleGenerateAutoCaptions();
+	expect(test.generateAutoCaptions).toHaveBeenCalledOnce();
+	test.params.projectActivationRef.current++;
+	test.render();
+	test.complete({ success: true, cues });
+	await pending;
+	expect(test.params.setAutoCaptions).not.toHaveBeenCalled();
+	expect(test.params.setAutoCaptionSettings).not.toHaveBeenCalled();
+});
+it("updates the suggested model on live locale changes but preserves a user's choice", () => {
+	const test = setup();
+	expect(test.render().captionModelId).toBe("parakeet-v3");
+	state.locale = "ko";
+	expect(test.render().captionModelId).toBe("whisper-base");
+	test.render().handleCaptionModelChange("whisper-small");
+	state.locale = "fr";
+	expect(test.render().captionModelId).toBe("whisper-small");
+});
+it("keeps the active model during an operation", () => {
+	const test = setup();
+	expect(test.render().captionModelId).toBe("parakeet-v3");
+	test.params.isGeneratingCaptions = true;
+	state.locale = "ko";
+	expect(test.render().captionModelId).toBe("parakeet-v3");
+	test.params.isGeneratingCaptions = false;
+	expect(test.render().captionModelId).toBe("whisper-base");
 });

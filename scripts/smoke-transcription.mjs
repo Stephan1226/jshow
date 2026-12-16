@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
@@ -167,6 +167,31 @@ try {
 	assert.doesNotMatch(transcript, /\uFFFD/);
 	assert.match(transcript, /화면녹화/);
 	assert.match(transcript, /자막/);
+	// Assert the real autosaved word timings, which an SRT-only fallback
+	// cannot supply. No instrumentation of the production IPC handler.
+	const projects = path.join(profile, "recordings", "Projects");
+	async function saved() {
+		try {
+			const name = (await readdir(projects)).find((file) => file.endsWith(".jshow"));
+			if (name) return JSON.parse(await readFile(path.join(projects, name), "utf8")).editor;
+		} catch (error) {
+			if (error.code !== "ENOENT") throw error;
+		}
+	}
+	await expect
+		.poll(async () => (await saved())?.autoCaptions?.length, { timeout: 15000 })
+		.toBe(values.length);
+	const snapshot = await saved();
+	assert.equal(snapshot.autoCaptionSettings.language, "ko");
+	const words = snapshot.autoCaptions.flatMap((cue) => cue.words ?? []);
+	const screen = words.find((word) => word.text.includes("화면"));
+	const subtitle = words.find((word) => word.text.includes("자막"));
+	assert(
+		screen?.endMs > screen?.startMs &&
+			subtitle?.endMs > subtitle?.startMs &&
+			screen.endMs <= subtitle.startMs,
+		"Expected word timing for both Korean phrases",
+	);
 	const replacement = "편집한 한국어 자막";
 	await rows.first().fill(replacement);
 	await button("적용").click();
@@ -177,9 +202,13 @@ try {
 	await button("취소").click();
 	await expect(language).toContainText("한국어");
 	await expect(button("자막 다시 생성")).toBeEnabled();
+	await expect
+		.poll(async () => (await saved())?.autoCaptions?.[0]?.text, { timeout: 15000 })
+		.toBe(replacement);
 	assert.deepEqual(errors, []);
 	console.log("PASS · Korean Whisper Base download, hash, local transcription and editing", {
 		cues: values.length,
+		words: words.length,
 		progressEvents: progress.length,
 		packaged: Boolean(packaged),
 	});

@@ -77,7 +77,7 @@ function rescaleWordsIntoSpan(
 			text: word.text,
 			startMs,
 			endMs,
-			...(word.leadingSpace ? { leadingSpace: true } : {}),
+			...(typeof word.leadingSpace === "boolean" ? { leadingSpace: word.leadingSpace } : {}),
 		});
 	});
 

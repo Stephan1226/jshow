@@ -11,7 +11,7 @@ it("retains token-aligned word boundaries in Chinese without introducing spaces 
 	]);
 	expect(words).toEqual([
 		{ text: "你好", startMs: 0, endMs: 180 },
-		{ text: "世界！", startMs: 200, endMs: 500 },
+		{ text: "世界！", startMs: 200, endMs: 500, leadingSpace: false },
 	]);
 	expect(buildCaptionTextFromWords(words)).toBe("你好世界！");
 });

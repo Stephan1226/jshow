@@ -18,6 +18,7 @@ import {
 } from "./projectPersistenceUtils";
 import {
 	type CaptureSourceKind,
+	DEFAULT_AUTO_CAPTION_SETTINGS,
 	DEFAULT_PADDING,
 	DEFAULT_WINDOW_PADDING,
 	getDefaultPaddingForCaptureSource,
@@ -213,10 +214,16 @@ function normalizeNullablePath(value: unknown): string | null {
 }
 
 function normalizePresetAutoCaptionSettings(value: unknown): PresetAutoCaptionSettings {
-	return normalizeProjectEditor({
-		autoCaptionSettings:
-			value && typeof value === "object" ? (value as PresetAutoCaptionSettings) : undefined,
-	}).autoCaptionSettings;
+	// Visual presets never change which language a project transcribes.
+	return {
+		...normalizeProjectEditor({
+			autoCaptionSettings:
+				value && typeof value === "object"
+					? (value as PresetAutoCaptionSettings)
+					: undefined,
+		}).autoCaptionSettings,
+		language: DEFAULT_AUTO_CAPTION_SETTINGS.language,
+	};
 }
 
 export function normalizeEditorPresetSnapshot(candidate: unknown): EditorPresetSnapshot {

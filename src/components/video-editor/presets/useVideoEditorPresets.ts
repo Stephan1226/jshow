@@ -7,7 +7,7 @@ import {
 } from "../editorPreferences";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
-import type { CaptureSourceKind } from "../types";
+import { type CaptureSourceKind, DEFAULT_AUTO_CAPTION_SETTINGS } from "../types";
 import { useEditorPresets } from "./useEditorPresets";
 
 type Input = {
@@ -85,7 +85,10 @@ export function useVideoEditorPresets({
 				...settings
 			}) => settings)(appearance.webcam),
 			aspectRatio,
-			autoCaptionSettings: { ...timeline.autoCaptionSettings },
+			autoCaptionSettings: {
+				...timeline.autoCaptionSettings,
+				language: DEFAULT_AUTO_CAPTION_SETTINGS.language,
+			},
 		}),
 		[appearance, timeline.autoCaptionSettings, aspectRatio],
 	);
@@ -144,7 +147,10 @@ export function useVideoEditorPresets({
 				}));
 			}
 			setAspectRatio(snapshot.aspectRatio);
-			timeline.setAutoCaptionSettings({ ...snapshot.autoCaptionSettings });
+			timeline.setAutoCaptionSettings((current) => ({
+				...snapshot.autoCaptionSettings,
+				language: current.language,
+			}));
 		},
 		[appearance, timeline, setAspectRatio],
 	);

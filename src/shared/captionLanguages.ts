@@ -30,13 +30,18 @@ export function whisperLanguage(raw: unknown): string {
 	return languages.has(code) ? code : "auto";
 }
 
+const optionsByLocale = new Map<string, ReadonlyArray<{ code: string; label: string }>>();
 export function whisperLanguageOptions(locale: string) {
+	const cached = optionsByLocale.get(locale);
+	if (cached) return cached;
 	const names = new Intl.DisplayNames([locale], { type: "language" });
 	const collator = new Intl.Collator(locale);
 	const local = primaryLanguage(locale);
-	return WHISPER_LANGUAGES.map((code) => ({ code, label: names.of(code) ?? code })).sort(
+	const options = WHISPER_LANGUAGES.map((code) => ({ code, label: names.of(code) ?? code })).sort(
 		(a, b) =>
 			Number(b.code === local) - Number(a.code === local) ||
 			collator.compare(a.label, b.label),
 	);
+	optionsByLocale.set(locale, options);
+	return options;
 }

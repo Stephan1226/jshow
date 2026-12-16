@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import type {
 	CaptionCuePayload,
 	CaptionWordPayload,
@@ -30,7 +31,6 @@ export function parseWhisperJsonWords(tokens: unknown): CaptionWordPayload[] {
 		return typeof text === "string" && !/^\[_[^\]]+\]$/.test(text) ? text : "";
 	};
 	const transcript = tokens.map(tokenText).join("");
-	if (transcript.includes("\uFFFD")) return [];
 	// Spaces do not delimit words in these scripts. Split only where a linguistic
 	// boundary also coincides with an actual timestamped token boundary; never
 	// invent timing for several words emitted inside the same model token.
@@ -87,7 +87,7 @@ export function parseWhisperJsonWords(tokens: unknown): CaptionWordPayload[] {
 					text: part,
 					startMs: tokenStartMs,
 					endMs: tokenEndMs,
-					...(words.length > 0 && nextLeadingSpace ? { leadingSpace: true } : {}),
+					...(words.length > 0 ? { leadingSpace: nextLeadingSpace } : {}),
 				});
 			} else {
 				previousWord.text += part;
@@ -136,7 +136,10 @@ function restoreSplitTokens(tokens: unknown, segmentText: string): WhisperJsonTo
 	return restored === segmentText ? groups : [];
 }
 
-export function parseWhisperJsonCues(content: string | Buffer): CaptionCuePayload[] {
+export function parseWhisperJsonCues(
+	content: string | Buffer,
+	damagedIds = new Set<string>(),
+): CaptionCuePayload[] {
 	try {
 		const decoded = content.toString();
 		const parsed = JSON.parse(decoded) as {
@@ -150,7 +153,7 @@ export function parseWhisperJsonCues(content: string | Buffer): CaptionCuePayloa
 		// The normal, valid UTF-8 case parses just once. Keep the ordinary
 		// decoded segment text as an independent check on recovered token bytes.
 		const raw =
-			Buffer.isBuffer(content) && decoded.includes("\uFFFD")
+			Buffer.isBuffer(content) && !isUtf8(content)
 				? JSON.parse(content.toString("latin1")).transcription
 				: undefined;
 		const cues = parsed.transcription
@@ -174,34 +177,32 @@ export function parseWhisperJsonCues(content: string | Buffer): CaptionCuePayloa
 				}
 
 				const damaged =
+					raw &&
 					Array.isArray(segmentData.tokens) &&
 					segmentData.tokens.some(
 						(token) => typeof token?.text === "string" && token.text.includes("\uFFFD"),
 					);
-				if (damaged && !segmentText)
-					throw new Error("Missing text for a split Whisper token.");
+				const rawText = raw?.[index]?.text;
+				const invalidSegment =
+					segmentText.includes("\uFFFD") &&
+					typeof rawText === "string" &&
+					!isUtf8(Buffer.from(rawText, "latin1"));
 				const words = parseWhisperJsonWords(
 					damaged
 						? restoreSplitTokens(raw?.[index]?.tokens, segmentText)
 						: segmentData.tokens,
 				);
 				const text = words.length > 0 ? buildCaptionTextFromWords(words) : segmentText;
+				const id = `caption-${index + 1}`;
+				// A legitimate U+FFFD from a valid UTF-8 string is still transcript text.
+				if (!words.length && (invalidSegment || (!segmentText && damaged)))
+					damagedIds.add(id);
 
-				if (!text) {
-					return null;
-				}
-
-				return {
-					id: `caption-${index + 1}`,
-					startMs,
-					endMs,
-					text,
-					...(words.length > 0 ? { words } : {}),
-				};
+				if (!text && !damagedIds.has(id)) return null;
+				return { id, startMs, endMs, text, ...(words.length > 0 ? { words } : {}) };
 			})
 			.filter((cue): cue is CaptionCuePayload => cue != null);
-		// If even the complete segment is corrupt, let the caller use the SRT.
-		return cues.some((cue) => cue.text.includes("\uFFFD")) ? [] : cues;
+		return cues;
 	} catch (error) {
 		console.warn("[auto-captions] Failed to parse Whisper JSON output:", error);
 		return [];

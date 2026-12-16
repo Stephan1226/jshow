@@ -49,7 +49,9 @@ export function normalizeProjectCaptions(editor: Partial<ProjectEditorState>) {
 										text: word.text.trim(),
 										startMs: normalizedWordStart,
 										endMs: normalizedWordEnd,
-										...(word.leadingSpace ? { leadingSpace: true } : {}),
+										...(typeof word.leadingSpace === "boolean"
+											? { leadingSpace: word.leadingSpace }
+											: {}),
 									};
 								})
 								.filter((word) => word.text.length > 0)

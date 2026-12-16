@@ -25,7 +25,7 @@ import {
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useProjectState } from "../state/useProjectState";
 import type { useTimelineState } from "../state/useTimelineState";
-import { DEFAULT_WEBCAM_TIME_OFFSET_MS } from "../types";
+import { DEFAULT_AUTO_CAPTION_SETTINGS, DEFAULT_WEBCAM_TIME_OFFSET_MS } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { cloneStructured } from "../videoEditorUtils";
 import { shouldLoopWebcamSource } from "../videoPlayback/webcamSync";
@@ -73,6 +73,9 @@ type Input = {
 
 export function useProjectLifecycle(input: Input) {
 	const { project, appearance } = input;
+	// Two projects may share the same recording and even the same path.
+	// Invalidate asynchronous caption jobs on committed activations only.
+	const projectActivationRef = useRef(0);
 	const inputRef = useRef(input);
 	inputRef.current = input;
 	const pendingSaveDialogRef = useRef<{ resolve(saved: boolean): void } | null>(null);
@@ -131,6 +134,7 @@ export function useProjectLifecycle(input: Input) {
 				current.applySessionPresentation(null);
 			}
 			if (!isCurrent()) return false;
+			projectActivationRef.current++;
 			// Keep the current edit intact until the replacement source is ready.
 			try {
 				current.videoPlaybackRef.current?.pause();
@@ -367,6 +371,7 @@ export function useProjectLifecycle(input: Input) {
 		[appearance.webcam.timeOffsetMs, project.currentProjectPath],
 	);
 	const resetSourceScopedEditorState = useCallback(() => {
+		projectActivationRef.current++;
 		const current = inputRef.current;
 		const { timeline, refs } = current;
 		current.project.setOpenedSavedProject(false);
@@ -385,7 +390,11 @@ export function useProjectLifecycle(input: Input) {
 		timeline.setDefaultSourceAudioTrackSettings({});
 		timeline.setHasClipSourceAudio(false);
 		timeline.setAutoCaptions([]);
-		timeline.setAutoCaptionSettings((previous) => ({ ...previous, enabled: false }));
+		timeline.setAutoCaptionSettings((previous) => ({
+			...previous,
+			enabled: false,
+			language: DEFAULT_AUTO_CAPTION_SETTINGS.language,
+		}));
 		timeline.setSelectedZoomId(null);
 		timeline.setSelectedClipId(null);
 		timeline.setSelectedAnnotationId(null);
@@ -426,6 +435,7 @@ export function useProjectLifecycle(input: Input) {
 
 	return {
 		applyLoadedProject,
+		projectActivationRef,
 		currentProjectSnapshot,
 		resolveProjectSaveDialog,
 		openProjectSaveDialog,

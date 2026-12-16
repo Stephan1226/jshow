@@ -1,5 +1,4 @@
 import { ProgressBar } from "@heroui/react";
-import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { ColorControl } from "@/components/ui/color-picker";
 import { ClosedCaptioning, Trash } from "@/components/ui/icons";
@@ -89,10 +88,7 @@ export function CaptionGenerationSettings({
 	const modelReady = Boolean(whisperModelPath) && whisperModelDownloadStatus === "downloaded";
 	const isBusy = isGeneratingCaptions || isDownloading || captionModelLoading;
 	const model = getCaptionModel(captionModelId);
-	const languages = useMemo(
-		() => (model.engine === "whisper" ? whisperLanguageOptions(locale) : []),
-		[locale, model.engine],
-	);
+	const languages = model.engine === "whisper" ? whisperLanguageOptions(locale) : [];
 
 	return (
 		<section className="flex flex-col gap-5">
