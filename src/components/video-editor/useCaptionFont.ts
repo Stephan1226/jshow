@@ -13,10 +13,11 @@ import { type AutoCaptionSettings, type CaptionCue, getDefaultCaptionFontFamily 
 const noCues: CaptionCue[] = [];
 
 export function useCaptionFont(
-	captionSettings?: AutoCaptionSettings,
-	cues: readonly CaptionCue[] = noCues,
+	captionSettings: AutoCaptionSettings | undefined,
+	sourceCues: readonly CaptionCue[] | undefined,
 	previewOnly = false,
 ) {
+	const cues = sourceCues ?? noCues;
 	const settings = captionSettings?.enabled && cues.length ? captionSettings : undefined;
 	const style = settings?.style;
 	const fontOverride = normalizeCaptionFontChoice(settings?.fontOverride);

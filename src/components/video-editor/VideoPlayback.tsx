@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import type { useCaptionFont } from "./useCaptionFont";
+import { useCaptionFont } from "./useCaptionFont";
 import { PlaybackView } from "./videoPlayback/PlaybackView";
 import { resolveVideoPlaybackProps } from "./videoPlayback/playbackProps";
 import type { VideoPlaybackProps, VideoPlaybackRef } from "./videoPlayback/playbackTypes";
@@ -20,9 +20,9 @@ import { usePlaybackWebcamSync } from "./videoPlayback/usePlaybackWebcamSync";
 
 export type { VideoPlaybackRef } from "./videoPlayback/playbackTypes";
 
-type Props = VideoPlaybackProps & { captionFont: ReturnType<typeof useCaptionFont> };
+type SessionProps = VideoPlaybackProps & { captionFont: ReturnType<typeof useCaptionFont> };
 
-const VideoPlayback = forwardRef<VideoPlaybackRef, Props>((props, ref) => {
+const PlaybackSession = forwardRef<VideoPlaybackRef, SessionProps>((props, ref) => {
 	const input = { ...resolveVideoPlaybackProps(props), ref };
 	const state = usePlaybackState({ ...input });
 	const captions = usePlaybackCaptions({ ...input, ...state }, props.captionFont);
@@ -54,6 +54,20 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, Props>((props, ref) => {
 			{...wallpaper}
 		/>
 	);
+});
+PlaybackSession.displayName = "PlaybackSession";
+
+type Props = VideoPlaybackProps & { sessionKey?: string };
+
+const VideoPlayback = forwardRef<VideoPlaybackRef, Props>(({ sessionKey, ...props }, ref) => {
+	// Save can reset the video player. Keep the document's font request
+	// (including a queued reconnect) alive across that media reset.
+	const captionFont = useCaptionFont(
+		props.autoCaptionSettings,
+		props.autoCaptions,
+		!props.onEditAutoCaption,
+	);
+	return <PlaybackSession key={sessionKey} {...props} ref={ref} captionFont={captionFont} />;
 });
 VideoPlayback.displayName = "VideoPlayback";
 export default VideoPlayback;

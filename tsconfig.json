@@ -23,7 +23,7 @@
 		"noUnusedParameters": true,
 		"noFallthroughCasesInSwitch": true
 	},
-	"include": ["src", "electron"],
+	"include": ["src", "electron", "tests/ui/*.tsx"],
 	"exclude": ["**/*.test.ts", "**/*.test.tsx"],
 	"references": [{ "path": "./tsconfig.node.json" }]
 }

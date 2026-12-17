@@ -4,7 +4,6 @@ import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
 import type { CursorTelemetryPoint, ZoomRegion } from "../types";
-import { useCaptionFont } from "../useCaptionFont";
 import VideoPlayback, { type VideoPlaybackRef } from "../VideoPlayback";
 
 type PlaybackProps = ComponentProps<typeof VideoPlayback>;
@@ -67,14 +66,10 @@ export function EditorVideoPreview({
 	setError,
 	handlers,
 }: Props) {
-	// Save rebuilds the player, but the document still owns a pending
-	// stylesheet (including any retry requested by a reconnect).
-	const captionFont = useCaptionFont(timeline.autoCaptionSettings, timeline.autoCaptions);
 	return (
 		<VideoPlayback
-			captionFont={captionFont}
 			clipRegions={timeline.clipRegions}
-			key={`${videoPath || "no-video"}:${previewVersion}:inline`}
+			sessionKey={`${videoPath || "no-video"}:${previewVersion}:inline`}
 			aspectRatio={aspectRatio}
 			ref={playbackRef}
 			videoPath={videoPath || ""}

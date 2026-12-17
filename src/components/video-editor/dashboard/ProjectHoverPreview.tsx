@@ -3,7 +3,6 @@ import type { ProjectPreviewData } from "@/types/projectPreview";
 import { getAspectRatioValue } from "@/utils/aspectRatioUtils";
 import { normalizeSavedProjectEditor } from "../projectPersistence";
 import type { CursorTelemetryPoint } from "../types";
-import { useCaptionFont } from "../useCaptionFont";
 import VideoPlayback, { type VideoPlaybackRef } from "../VideoPlayback";
 import { getEffectiveNativeAspectRatio } from "../videoPlayback/playbackTypes";
 import { useProjectHoverComposition } from "./useProjectHoverComposition";
@@ -46,7 +45,6 @@ function ProjectHoverPreviewSession({ data, onFinish }: Props) {
 		() => normalizeSavedProjectEditor(data.project.editor, data.project.version),
 		[data],
 	);
-	const captionFont = useCaptionFont(editor.autoCaptionSettings, editor.autoCaptions, true);
 	const annotationImages = useMemo(
 		() =>
 			editor.annotationRegions
@@ -214,7 +212,6 @@ function ProjectHoverPreviewSession({ data, onFinish }: Props) {
 			>
 				<VideoPlayback
 					{...editor}
-					captionFont={captionFont}
 					ref={playback}
 					videoPath={data.videoUrl}
 					webcamVideoPath={data.webcamUrl}

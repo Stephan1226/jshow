@@ -31,7 +31,6 @@ function Preview() {
 		enabled: true,
 		animationStyle: "none" as const,
 	});
-	const captionFont = useCaptionFont(settings);
 	const cues = [
 		{
 			id: "a",
@@ -56,6 +55,7 @@ function Preview() {
 			],
 		},
 	];
+	const captionFont = useCaptionFont(settings, cues);
 	const fontSize = getCaptionScaledFontSize(settings.fontSize, 960, settings.maxWidth);
 	const ctx = document.createElement("canvas").getContext("2d")!;
 	ctx.font = `${getCaptionPreset(settings.style).fontWeight} ${fontSize}px ${captionFont.fontFamily}`;
@@ -81,12 +81,18 @@ function Preview() {
 		onEditAutoCaption: () => undefined,
 		captionBoxRef,
 		isCaptionEditing: false,
-		te: (_key: string, fallback: string) => fallback,
+		te: (key: string, fallback?: string) => fallback ?? key,
 		beginCaptionEdit: () => undefined,
 		captionFontFamily: captionFont.fontFamily,
 		overlayRef,
 		captionEditSession: null,
-	} as Parameters<typeof PlaybackCaptions>[0];
+		captionEditSessionRef: useRef(null),
+		captionEditInputRef: useRef(null),
+		setCaptionEditSession: () => undefined,
+		commitCaptionEdit: () => undefined,
+		cancelCaptionEdit: () => undefined,
+		captionEditTextMetrics: null,
+	} satisfies Parameters<typeof PlaybackCaptions>[0];
 	return (
 		<>
 			<label>

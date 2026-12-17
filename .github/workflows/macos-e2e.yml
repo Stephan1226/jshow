@@ -18,6 +18,13 @@ on:
           - speech
           - ui
           - package
+      whisper_model:
+        description: Korean Whisper model for the speech suite
+        type: choice
+        default: small
+        options:
+          - small
+          - base
       expected_sha:
         description: Reviewed 40 character commit SHA to check before building
         type: string
@@ -33,7 +40,8 @@ permissions:
 jobs:
   check:
     runs-on: macos-15
-    timeout-minutes: 60
+    # Reserve room for the common build plus both independent recognition steps.
+    timeout-minutes: ${{ inputs.suite == 'speech' && 85 || 60 }}
     env:
       JSHOW_ALLOW_DESKTOP_TESTS: '1'
       JSHOW_ARCH: arm64
@@ -68,6 +76,10 @@ jobs:
           test "$(node -p process.arch)" = arm64
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           sw_vers
+          if [[ "$SUITE" == ui ]]; then
+            printf 'UI `tests/ui/%s.spec.ts` · commit `%s`\n' "$UI_SPEC" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           xcrun --sdk macosx --show-sdk-version
           cmake --version
           pkg-config --version
@@ -78,20 +90,25 @@ jobs:
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm --version
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          rustc --version
-      - name: Build Electron app and media tools from the checkout
-        id: build
+          if [[ "$SUITE" != ui ]]; then
+            rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+            rustc --version
+          fi
+      - name: Install locked dependencies and check types and translations
         if: inputs.suite != 'package'
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          npm run i18n:check
+          npm run typecheck
+      - name: Build Electron app and media tools from the checkout
+        id: build
+        if: inputs.suite != 'package' && inputs.suite != 'ui'
+        run: |
           node node_modules/electron/install.js
           npm run rebuild:native
           npm run install:ffmpeg
           npm run build:native-helpers
           npm run build:render
-          npm run i18n:check
-          npm run typecheck
           node_modules/.bin/vite build
           npm run normalize:electron-main-cjs
           npm run smoke:electron-main-cjs
@@ -122,17 +139,36 @@ jobs:
       - name: Selected UI specification
         if: inputs.suite == 'ui'
         run: |
+          # Playwright starts renderer-only Vite servers. Only the GIF
+          # optimization fixture also invokes a native media tool.
+          if [[ "$UI_SPEC" == gif-optimization ]]; then
+            npm run install:ffmpeg
+          fi
           node_modules/.bin/playwright install chromium
           node_modules/.bin/playwright test "tests/ui/$UI_SPEC\.spec\.ts$" --workers=1 --timeout=90000 --reporter=line
-      - name: Korean Whisper and English Parakeet download, editing and quit
+      - name: Build the Whisper runtime
         if: inputs.suite == 'speech'
+        timeout-minutes: 24
+        run: npm run build:whisper-runtime
+      - name: Korean Whisper download, word timing and editing
+        if: inputs.suite == 'speech'
+        timeout-minutes: 15
+        env:
+          WHISPER_MODEL: ${{ inputs.whisper_model }}
         run: |
-          /usr/bin/say -v '?' > "$RUNNER_TEMP/voices.txt"
-          for voice in Yuna Daniel; do
-            grep -E "^$voice[[:space:]]" "$RUNNER_TEMP/voices.txt" || { echo "::error::Missing $voice voice"; exit 1; }
-          done
-          npm run build:whisper-runtime
-          npm run smoke:transcription
+          /usr/bin/say -v '?' > "$RUNNER_TEMP/korean-voices.txt"
+          grep -E '^Yuna[[:space:]]' "$RUNNER_TEMP/korean-voices.txt" || { echo "::error::Missing Yuna voice"; exit 1; }
+          case "$WHISPER_MODEL" in
+            small) npm run smoke:transcription -- --whisper-small ;;
+            base) npm run smoke:transcription ;;
+            *) exit 2 ;;
+          esac
+      - name: English Parakeet download, word timing and quit during recognition
+        if: "!cancelled() && inputs.suite == 'speech' && steps.build.outcome == 'success'"
+        timeout-minutes: 15
+        run: |
+          /usr/bin/say -v '?' > "$RUNNER_TEMP/english-voices.txt"
+          grep -E '^Daniel[[:space:]]' "$RUNNER_TEMP/english-voices.txt" || { echo "::error::Missing Daniel voice"; exit 1; }
           npm run smoke:caption-quit
       - name: Rust, Metal, cursor and caption frames
         if: inputs.suite == 'render' || inputs.suite == 'full'
