@@ -7,6 +7,7 @@ vi.mock("react", () => ({ useCallback: (callback: unknown) => callback }));
 function setup(isPreviewReady: boolean, hasClip: boolean) {
 	const playback = {
 		video: {},
+		canPlay: true,
 		isPlaying: false,
 		play: vi.fn(async () => {}),
 		pause: vi.fn(),
@@ -34,6 +35,15 @@ it.each([
 	expect(controls.canStartPlayback).toBe(false);
 	controls.togglePlayPause();
 	controls.startPlayback();
+	expect(audio).not.toHaveBeenCalled();
+	expect(playback.play).not.toHaveBeenCalled();
+});
+
+it("checks the current transport when a shortcut retains an earlier ready render", () => {
+	const { playback, controls, audio } = setup(true, true);
+	playback.canPlay = false;
+	controls.startPlayback();
+	controls.togglePlayPause();
 	expect(audio).not.toHaveBeenCalled();
 	expect(playback.play).not.toHaveBeenCalled();
 });

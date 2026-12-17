@@ -33,7 +33,8 @@ export function useEditorPlaybackControls({
 	const canStartPlayback = isPreviewReady && clipRegions.length > 0;
 	const startPlayback = useCallback(() => {
 		const playback = getActivePlayback();
-		if (!canStartPlayback || !playback?.video) return;
+		// A key handler may outlive the render that installed it.
+		if (!canStartPlayback || !playback?.video || !playback.canPlay) return;
 
 		playSourceAudioPreview();
 		playback.play().catch((error) => console.error("Video play failed:", error));

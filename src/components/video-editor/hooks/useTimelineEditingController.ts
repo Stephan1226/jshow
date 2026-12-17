@@ -112,7 +112,7 @@ export function useTimelineEditingController(input: Input) {
 		onSourceFallbackLoadError: handleSourceFallbackLoadError,
 	});
 	const playback = useEditorPlaybackControls({
-		isPreviewReady: !!input.videoPath && input.isPreviewReady,
+		isPreviewReady: input.isPreviewReady,
 		videoPlaybackRef: input.videoPlaybackRef,
 		timelineRef: input.timelineRef,
 		playSourceAudioPreview: audio.playSourceAudioPreview,

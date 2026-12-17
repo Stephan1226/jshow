@@ -38,6 +38,7 @@ export function usePreviewMediaState(
 	const clipRegionsRef = useRef(clipRegions);
 
 	const clipPlaybackRef = useRef<ReturnType<typeof createClipPlayback> | null>(null);
+	const previewReadyRef = useRef(false);
 
 	const onPlaybackErrorRef = useRef(onError);
 
@@ -95,6 +96,7 @@ export function usePreviewMediaState(
 		isGap,
 		clipRegionsRef,
 		clipPlaybackRef,
+		previewReadyRef,
 		onPlaybackErrorRef,
 		timelineTimeRef,
 		currentTimeRef,

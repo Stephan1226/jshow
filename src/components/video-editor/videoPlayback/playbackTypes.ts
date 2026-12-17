@@ -140,6 +140,7 @@ export type ComposedPreviewFrame = {
 
 export interface VideoPlaybackRef {
 	readonly isPlaying: boolean;
+	readonly canPlay: boolean;
 	readonly composedFrame: ComposedPreviewFrame | null;
 	seekTimeline: (time: number) => void;
 	video: HTMLVideoElement | null;

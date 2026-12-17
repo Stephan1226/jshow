@@ -14,6 +14,8 @@ export type usePlaybackControlsInput = Pick<
 		ReturnType<typeof usePlaybackCaptions> &
 		PlaybackProps,
 	| "clipPlaybackRef"
+	| "clipRegionsRef"
+	| "previewReadyRef"
 	| "containerRef"
 	| "cancelCaptionEdit"
 	| "videoRef"
@@ -43,6 +45,8 @@ export function usePlaybackControls(input: usePlaybackControlsInput) {
 		containerRef,
 		cancelCaptionEdit,
 		clipPlaybackRef,
+		clipRegionsRef,
+		previewReadyRef,
 		videoRef,
 		appRef,
 		videoSpriteRef,
@@ -66,6 +70,13 @@ export function usePlaybackControls(input: usePlaybackControlsInput) {
 	useImperativeHandle(ref, () => ({
 		get composedFrame() {
 			return composedFrameRef.current;
+		},
+		get canPlay() {
+			return (
+				previewReadyRef.current &&
+				!!clipPlaybackRef.current &&
+				clipRegionsRef.current.length > 0
+			);
 		},
 		get isPlaying() {
 			return clipPlaybackRef.current?.isPlaying ?? false;

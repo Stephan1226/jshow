@@ -40,6 +40,7 @@ export type usePlaybackTransportInput = Pick<
 	| "onPlayStateChange"
 	| "onPlaybackErrorRef"
 	| "clipPlaybackRef"
+	| "previewReadyRef"
 	| "autoPlay"
 	| "isSeekingRef"
 	| "baseMaskRef"
@@ -79,6 +80,7 @@ export function usePlaybackTransport(input: usePlaybackTransportInput) {
 		onPlayStateChange,
 		onPlaybackErrorRef,
 		clipPlaybackRef,
+		previewReadyRef,
 		autoPlay,
 		isSeekingRef,
 		baseMaskRef,
@@ -256,7 +258,10 @@ export function usePlaybackTransport(input: usePlaybackTransportInput) {
 					(videoSprite.visible || openingGap)
 				);
 			},
-			onChange: (ready) => callbacksRef.current.onPreviewReadyChange?.(ready),
+			onChange: (ready) => {
+				previewReadyRef.current = ready;
+				callbacksRef.current.onPreviewReadyChange?.(ready);
+			},
 		});
 
 		animationStateRef.current = createPlaybackAnimationState();
@@ -375,6 +380,7 @@ export function usePlaybackTransport(input: usePlaybackTransportInput) {
 		isPlayingRef,
 		onPlaybackErrorRef,
 		clipPlaybackRef,
+		previewReadyRef,
 		isSeekingRef,
 		shouldSnapPausedFrameRef,
 		shouldRegenerateFrameRef,

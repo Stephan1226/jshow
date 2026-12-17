@@ -532,6 +532,7 @@ test("the transport highlight skips Play and Pause while keeping keyboard focus 
 	const skipBack = transport.getByRole("button", { name: "Skip Back" });
 	const skipForward = transport.getByRole("button", { name: "Skip Forward" });
 
+	await expect(skipBack).toBeEnabled({ timeout: 20000 });
 	await skipBack.hover();
 	await expect(highlight).toHaveAttribute("data-visible", "");
 	await play.hover();

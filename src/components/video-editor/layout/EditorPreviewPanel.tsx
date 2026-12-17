@@ -111,7 +111,7 @@ type Props = {
 	handleSelectAnnotation: (id: string | null) => void;
 	setDuration: Dispatch<SetStateAction<number>>;
 	isPreviewReady: boolean;
-	setIsPreviewReady: Dispatch<SetStateAction<boolean>>;
+	setIsPreviewReady: (ready: boolean) => void;
 	setCurrentTime: Dispatch<SetStateAction<number>>;
 	setIsPlaying: Dispatch<SetStateAction<boolean>>;
 	setError: VideoPlaybackProps["onError"];
