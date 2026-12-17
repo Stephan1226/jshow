@@ -330,6 +330,45 @@ test("missing composed media falls back to the static thumbnail", async ({ page 
 	await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
 });
 
+test("an already failed video wallpaper cannot wait out the hover watchdog", async ({ page }) => {
+	const card = await openProject(page, "video");
+	let release!: () => void;
+	const stalled = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	let requested = false;
+	await page.route("**/filmstrip.mp4", async (route) => {
+		requested = true;
+		await stalled;
+		await route.continue();
+	});
+	await page.route("**/background.webm", (route) => route.abort("failed"));
+	const hover = card.locator("[data-project-hover-preview]");
+	await card.hover();
+	const started = Date.now();
+	try {
+		// The video background mounts before the main video decodes. Force
+		// its DOM error before rendererReady attaches the media listeners.
+		await expect.poll(() => requested, { timeout: 10000 }).toBe(true);
+		const wallpaper = hover.locator("video[data-preview-background]");
+		await expect
+			.poll(() => wallpaper.evaluate((video: HTMLVideoElement) => Boolean(video.error)), {
+				timeout: 10000,
+			})
+			.toBe(true);
+		await expect(hover.locator('video[src$="/filmstrip.mp4"]')).toHaveJSProperty(
+			"readyState",
+			0,
+		);
+		await expect(hover).toHaveCSS("opacity", "0");
+	} finally {
+		release();
+	}
+	await expect(hover).toHaveCount(0, { timeout: 10000 });
+	expect(Date.now() - started).toBeLessThan(15000);
+	await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
+});
+
 test("an old hover's rejected play promise cannot remove its replacement", async ({ page }) => {
 	await page.addInitScript(() => {
 		const play = HTMLMediaElement.prototype.play;
