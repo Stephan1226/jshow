@@ -169,45 +169,60 @@
 	height: 6px;
 }
 
-/* Both overlays are body portals. Reserve the card's column while it is
-   mounted, leaving the tool rail and the title bar available. */
+/* Reserve the 380px card, its 20px inset and a 16px gap. The first 80px
+   on the other side stay clear for the editor tool rail. */
+body:has(> .editor-export-card) {
+	--export-alert-bottom: 16px;
+	--export-alert-room: calc(100dvh - var(--export-alert-bottom) - min(60px, 25dvh));
+}
+
 body:has(> .editor-export-card) [data-slot="toast-region"] {
 	inset-inline-end: 416px;
+	inset-block-end: var(--export-alert-bottom);
 	min-width: 0;
 	width: min(var(--toast-width), calc(100vw - 496px));
 }
 
-/* At high window zoom the columns no longer fit. Let a focused or hovered
-   stack scroll independently above the card instead of crossing its buttons. */
+/* Zoom can shrink the CSS viewport below the native window minimum.
+   Split a single column into two independently scrollable areas. */
 @media (width < 800px) {
+	body:has(> .editor-export-card) {
+		--export-alert-bottom: clamp(42dvh, 100dvh - 132px, 50dvh + 16px);
+	}
+
 	.editor-export-card {
-		max-height: calc(50dvh - 16px);
+		inset-block-end: min(20px, 6dvh);
+		max-height: calc(var(--export-alert-bottom) - min(32px, 10dvh));
 		overflow-y: auto;
 		overscroll-behavior: contain;
 	}
 
 	body:has(> .editor-export-card) [data-slot="toast-region"] {
 		inset-inline-end: 16px;
-		inset-block-end: calc(50dvh + 16px);
 		width: min(var(--toast-width), calc(100vw - 96px));
-		max-height: calc(50dvh - 76px);
+	}
+}
+
+/* Keep the collapsed stack and its live alerts. Only expanded messages
+   enter the scroll flow, including in a wide but short viewport. */
+@media (width < 800px) or (height < 500px) {
+	body:has(> .editor-export-card) [data-slot="toast-region"][data-expanded="true"],
+	body:has(> .editor-export-card)
+		[data-slot="toast"][data-frontmost="true"]:not([data-expanded="true"]) {
+		max-height: var(--export-alert-room);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 	}
 
-	body:has(> .editor-export-card) [data-slot="toast"] {
+	body:has(> .editor-export-card)
+		[data-slot="toast"][data-expanded="true"]:not([data-hidden="true"]) {
 		position: relative;
 		height: auto;
 		transform: none;
 	}
 
 	body:has(> .editor-export-card)
-		[data-slot="toast"]:not([data-frontmost="true"]):not([data-expanded="true"]),
-	body:has(> .editor-export-card) [data-slot="toast"][data-hidden="true"] {
-		display: none;
-	}
-
-	body:has(> .editor-export-card) [data-slot="toast"] + [data-slot="toast"] {
+		[data-slot="toast"][data-expanded="true"]:not([data-frontmost="true"]) {
 		margin-block-start: 8px;
 	}
 }

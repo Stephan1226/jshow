@@ -32,7 +32,9 @@ for (const width of [800, 1440]) {
 }
 
 for (const [width, height] of [
+	[320, 200],
 	[400, 300],
+	[800, 240],
 	[800, 600],
 	[1440, 900],
 ]) {
@@ -47,6 +49,8 @@ for (const [width, height] of [
 		await expect(activity.getByText("Export complete", { exact: true })).toBeVisible();
 		const alerts = page.getByRole("alertdialog");
 		const area = page.locator('[data-slot="toast-region"]');
+		await expect(alerts).toHaveCount(3);
+		await expect(area.getByRole("alert")).toHaveCount(3);
 		await alerts.first().focus();
 		await expect(area).toHaveAttribute("data-expanded", "true");
 		await expect(alerts).toHaveCount(3);
@@ -73,7 +77,7 @@ for (const [width, height] of [
 						);
 						return (
 							rect.left >= 64 &&
-							top >= 56 &&
+							top >= Math.min(56, window.innerHeight / 4) &&
 							bottom > top &&
 							(rect.right <= card.left || bottom <= card.top) &&
 							node.contains(underPointer)
