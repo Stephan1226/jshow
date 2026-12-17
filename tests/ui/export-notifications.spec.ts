@@ -62,10 +62,8 @@ for (const [width, height] of [
 		await expect(area).toBeFocused();
 		await page.keyboard.press("Tab");
 		await expect(alerts.first()).toBeFocused();
-		if (width < 800 || height < 500) {
-			await expect(alerts.first()).toHaveCSS("outline-offset", "-3px");
-			await expect(alerts.first()).not.toHaveCSS("outline-style", "none");
-		}
+		await expect(alerts.first()).toHaveCSS("outline-offset", "-3px");
+		await expect(alerts.first()).toHaveCSS("outline-style", "solid");
 		await expect(area).toHaveAttribute("data-expanded", "true");
 		await expect(alerts).toHaveCount(3);
 		for (let index = 0; index < 3; index++) {
