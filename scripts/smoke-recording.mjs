@@ -190,8 +190,42 @@ function inspectTake(file) {
 	return resumeAt;
 }
 
+// Match the bundled Tahoe arrow whether Vite inlines its SVG or emits a file.
+// Only the separate recovery run intercepts the editor's first decode.
+async function dropFirstArrowDecode(app) {
+	const svg = await readFile("src/assets/cursors/tahoe/pointer-1__14-6.svg", "utf8");
+	const signature = svg.match(/<path\b[^>]*\sd="([^"]{40})/)?.[1];
+	assert(signature, "Missing Tahoe arrow path");
+	await app.context().addInitScript((signature) => {
+		if (new URL(location.href).searchParams.get("windowType") !== "editor") return;
+		const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+		const matchesArrow = (url) => {
+			if (!url.startsWith("data:image/svg+xml"))
+				return /\/pointer-1__14-6(?:-[\w-]+)?\.svg(?:$|[?#])/.test(url);
+			const comma = url.indexOf(",");
+			const data = url.slice(comma + 1);
+			const raw = url.slice(0, comma).includes(";base64")
+				? atob(data)
+				: decodeURIComponent(data);
+			return raw.includes(signature);
+		};
+		window.testArrowLoads = 0;
+		Object.defineProperty(HTMLImageElement.prototype, "src", {
+			...descriptor,
+			set(value) {
+				if (matchesArrow(String(value)) && ++window.testArrowLoads === 1) {
+					queueMicrotask(() => this.dispatchEvent(new Event("error")));
+					return;
+				}
+				descriptor.set.call(this, value);
+			},
+		});
+	}, signature);
+}
+
 async function verifyRecording() {
 	const quit = process.argv.includes("--quit-before-ready");
+	const recoverCursor = process.argv.includes("--cursor-recovery");
 	await mkdir(media);
 	await mkdir(tools);
 	await mkdir(scratch);
@@ -214,6 +248,7 @@ async function verifyRecording() {
 		timeout: 20000,
 	});
 	await checkFixtureProfile(app, profile);
+	if (recoverCursor) await dropFirstArrowDecode(app);
 	watchdog = armFixtureTimeout(app, 210_000);
 	const observed = new WeakSet();
 	function watch(page) {
@@ -461,7 +496,12 @@ async function verifyRecording() {
 	);
 	await editor.getByRole("button", { name: "Show original", exact: true }).click();
 	await expect.poll(async () => (await state()).revealed).toBe(file);
+	if (recoverCursor) assert.equal(await editor.evaluate(() => window.testArrowLoads), 1);
 	const exported = await exportRecordingWithCaptions({ editor, app, profile, file, ffmpeg });
+	if (recoverCursor) {
+		assert.equal(await editor.evaluate(() => window.testArrowLoads), 2);
+		console.log("PASS · Recovered the dropped preview cursor once across both exports");
+	}
 	await app.evaluate(() => {
 		globalThis.recordingFixture.revealed = null;
 	});
