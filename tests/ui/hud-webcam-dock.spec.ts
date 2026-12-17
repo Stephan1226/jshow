@@ -109,7 +109,7 @@ test("webcam and HUD stay docked across recording states and drag together withi
 	page,
 }) => {
 	await installDesktopBridge(page);
-	await page.addInitScript(() => {
+	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getEditorMode = async () => false;
 		window.electronAPI.getMediaPermissionStatus = async () => ({
 			success: true,
