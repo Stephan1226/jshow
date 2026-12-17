@@ -22,6 +22,7 @@ import {
 	type WebcamOverlaySettings,
 } from "../types";
 import { WebcamCropControl } from "../WebcamCropControl";
+import { CaptionFontPicker } from "./CaptionFontPicker";
 import { CaptionGenerationSettings } from "./CaptionGenerationSettings";
 import { CursorClickEffectCards } from "./CursorAppearancePreviews";
 import { WebcamSettings } from "./WebcamSettings";
@@ -352,4 +353,20 @@ it("clears a click-effect choice to none and forwards a selected effect", () => 
 	expect(onApply).toHaveBeenCalledWith("none");
 	choices.onValueChange?.("echo");
 	expect(onApply).toHaveBeenCalledWith("echo");
+});
+
+it("merges a delayed font registration with the latest transcription settings", () => {
+	const onAutoCaptionSettingsChange = vi.fn();
+	const picker = control(captionView({ onAutoCaptionSettingsChange }), CaptionFontPicker);
+	picker.onChange("google:Example Sans");
+	const afterTranscription = {
+		...DEFAULT_AUTO_CAPTION_SETTINGS,
+		language: "ko",
+		enabled: true,
+		maxRows: 3,
+	};
+	expect(onAutoCaptionSettingsChange.mock.calls[0][0](afterTranscription)).toEqual({
+		...afterTranscription,
+		fontOverride: "google:Example Sans",
+	});
 });

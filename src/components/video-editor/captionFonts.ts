@@ -1,6 +1,8 @@
 import tikTokSansUrl from "@/assets/fonts/tiktok-sans/TikTokSans-Variable.ttf?url";
+import { googleFontFaceName } from "@/lib/customFontStore";
 import { getCustomFonts, loadFont } from "@/lib/customFonts";
 import {
+	availableCaptionFont,
 	captionChoiceFamily,
 	normalizeCaptionFontChoice,
 	TIKTOK_CAPTION_FONT_NAME,
@@ -37,7 +39,12 @@ export function getCaptionFontFamily(
 	fallback = getDefaultCaptionFontFamily(),
 ) {
 	const choice = normalizeCaptionFontChoice(settings?.fontOverride);
-	if (choice) return `"${captionChoiceFamily(choice)}", ${fallback}`;
+	if (choice) {
+		const name = choice.startsWith("google:")
+			? googleFontFaceName(captionChoiceFamily(choice))
+			: choice;
+		return `"${name}", ${fallback}`;
+	}
 	// Older TikTok presets saved the system font in fontFamily. The selected style
 	// still owns its typeface, so those projects also receive the real bundled font.
 	return settings?.style === "tiktok"
@@ -50,6 +57,8 @@ let tikTokFontReady: Promise<void> | undefined;
 /** Only locally registered Google fonts may trigger stylesheet requests. */
 export function ensureCaptionFontLoaded(settings?: CaptionFontSettings): Promise<void> {
 	const choice = normalizeCaptionFontChoice(settings?.fontOverride);
+	if (choice && !availableCaptionFont(choice))
+		return Promise.reject(new Error("System font unavailable"));
 	if (choice?.startsWith("google:")) {
 		const family = captionChoiceFamily(choice);
 		const font = getCustomFonts().find((entry) => entry.fontFamily === family);

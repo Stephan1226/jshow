@@ -1,6 +1,7 @@
 import {
 	type CustomFont,
 	getCustomFonts,
+	googleFontFaceName,
 	hasFont,
 	isValidFont,
 	parseFontFamilyFromImport,
@@ -77,9 +78,21 @@ export async function addCustomFont(font: CustomFont, signal?: AbortSignal): Pro
 export function loadFont(font: CustomFont, signal?: AbortSignal): Promise<void> {
 	if (!isValidFont(font)) return Promise.reject(new Error("Invalid Google Font"));
 	if (signal?.aborted) return Promise.reject(signal.reason);
+	const family = googleFontFaceName(font.fontFamily);
+	const matches = (name: string) =>
+		name.replace(/^["']|["']$/g, "").toLowerCase() === family.toLowerCase();
 	const existing = loads.get(font.id);
-	if (existing) return existing.promise;
+	if (existing) {
+		// A stylesheet can pass its first probe but later fail a Korean
+		// subset. FontFace.load() cannot retry an already rejected face.
+		const failed = Array.from(document.fonts).some(
+			(face) => matches(face.family) && face.status === "error",
+		);
+		if (!failed && existing.link.href === new URL(font.importUrl).href) return existing.promise;
+		discard(font.id);
+	}
 	const link = document.createElement("link");
+	if (family !== font.fontFamily) link.media = "not all";
 	link.rel = "stylesheet";
 	link.href = font.importUrl;
 	link.referrerPolicy = "no-referrer";
@@ -91,17 +104,34 @@ export function loadFont(font: CustomFont, signal?: AbortSignal): Promise<void> 
 		cancel = () => reject(new DOMException("Font load cancelled", "AbortError"));
 		link.onerror = () => reject(new Error("Font stylesheet unavailable"));
 		link.onload = () => {
+			if (family !== font.fontFamily) {
+				// The link stays inactive until every colliding CSS face has its
+				// own name. Google Fonts enables anonymous cross-origin CSSOM.
+				try {
+					let registered = false;
+					for (const rule of Array.from(link.sheet?.cssRules ?? [])) {
+						if (!(rule instanceof CSSFontFaceRule)) continue;
+						if (
+							rule.style.fontFamily.replace(/^["']|["']$/g, "").toLowerCase() !==
+							font.fontFamily.toLowerCase()
+						)
+							throw new Error("Unexpected font family");
+						rule.style.fontFamily = `"${family}"`;
+						registered = true;
+					}
+					if (!registered) throw new Error("Missing font rules");
+					link.media = "all";
+				} catch (error) {
+					reject(error);
+					return;
+				}
+			}
 			// Directly decode one newly registered face, including italic-only
 			// and non-Latin ranges. A generic text probe could match a bundled
 			// font instead, or return no faces for a valid emoji stylesheet.
 			const face = Array.from(document.fonts)
 				.reverse()
-				.find(
-					(candidate) =>
-						!before.has(candidate) &&
-						candidate.family.replace(/^["']|["']$/g, "").toLowerCase() ===
-							font.fontFamily.toLowerCase(),
-				);
+				.find((candidate) => !before.has(candidate) && matches(candidate.family));
 			if (!face) {
 				reject(new Error("Font file unavailable"));
 				return;

@@ -37,7 +37,7 @@ interface CaptionGenerationSettingsProps {
 	whisperModelDownloadStatus: "idle" | "downloading" | "downloaded" | "error";
 	whisperModelDownloadProgress: number;
 	isGeneratingCaptions: boolean;
-	onAutoCaptionSettingsChange?: (settings: AutoCaptionSettings) => void;
+	onAutoCaptionSettingsChange?: React.Dispatch<React.SetStateAction<AutoCaptionSettings>>;
 	onPickWhisperModel?: () => void;
 	onGenerateAutoCaptions?: () => void;
 	onClearAutoCaptions?: () => void;
@@ -288,7 +288,12 @@ export function CaptionGenerationSettings({
 					<>
 						<CaptionFontPicker
 							value={autoCaptionSettings.fontOverride}
-							onChange={(fontOverride) => updateAutoCaptionSettings({ fontOverride })}
+							onChange={(fontOverride) =>
+								onAutoCaptionSettingsChange?.((current) => ({
+									...current,
+									fontOverride,
+								}))
+							}
 						/>
 						<div className="flex items-center justify-between gap-3">
 							<div className="text-xs text-muted-foreground">

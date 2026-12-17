@@ -160,7 +160,7 @@ export interface SettingsPanelProps {
 	whisperModelDownloadStatus?: "idle" | "downloading" | "downloaded" | "error";
 	whisperModelDownloadProgress?: number;
 	isGeneratingCaptions?: boolean;
-	onAutoCaptionSettingsChange?: (settings: AutoCaptionSettings) => void;
+	onAutoCaptionSettingsChange?: React.Dispatch<React.SetStateAction<AutoCaptionSettings>>;
 	onPickWhisperExecutable?: () => void;
 	onPickWhisperModel?: () => void;
 	onGenerateAutoCaptions?: () => void;

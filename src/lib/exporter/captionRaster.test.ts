@@ -48,6 +48,25 @@ describe("caption raster preparation", () => {
 			},
 		};
 		const ctx = context as unknown as CanvasRenderingContext2D;
+		const explicit = {
+			...config,
+			autoCaptionSettings: { ...config.autoCaptionSettings, fontOverride: "DM Sans" },
+		};
+		await ensureCaptionRasterFont(explicit);
+		expect(load).toHaveBeenCalledWith(
+			expect.stringMatching(/^italic 700 30px "DM Sans"/),
+			expect.any(String),
+		);
+		expect(load).toHaveBeenCalledWith(
+			expect.stringMatching(/^700 30px "DM Sans"/),
+			expect.any(String),
+		);
+		for (const direct of [true, false]) {
+			const measure = prepareCaptionRaster(explicit, ctx, { direct });
+			expect(measure(1200)?.layout.visiblePageIndex).toBe(0);
+			expect(measure(1200)?.layout.visibleLines[0].width).toBe(1010);
+			expect(measure(1200)?.metrics.widths.get("First")).toBe(620);
+		}
 		const direct = prepareCaptionRaster(config, ctx, { direct: true }),
 			modern = prepareCaptionRaster(config, ctx);
 		for (const time of [200, 1200]) {

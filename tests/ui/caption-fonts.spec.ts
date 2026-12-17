@@ -6,11 +6,17 @@ const url = "https://fonts.googleapis.com/css2?family=Example+Sans";
 const file = "https://fonts.gstatic.com/fixture.woff2";
 const registered = { id: "trusted", fontFamily: family, importUrl: url, name: "Registered sample" };
 const headers = { "Access-Control-Allow-Origin": "*" };
-async function setup(page: Page, choice: string | undefined, saved = false, locale = "en") {
+async function setup(
+	page: Page,
+	choice: string | undefined,
+	saved: boolean | typeof registered = false,
+	locale = "en",
+	enabled = true,
+) {
 	await installDesktopBridge(page, "filmstrip.mp4");
 	await installDesktopBridgeOverrides(
 		page,
-		({ choice, fonts, locale }) => {
+		({ choice, fonts, locale, enabled }) => {
 			localStorage.setItem("jshow.locale", locale);
 			window.electronAPI.setAppSetting("jshow.customFonts.v1", fonts);
 			window.electronAPI.getCurrentRecordingSession = async () => ({
@@ -29,7 +35,7 @@ async function setup(page: Page, choice: string | undefined, saved = false, loca
 						],
 						autoCaptionSettings: {
 							style: "minimal",
-							enabled: true,
+							enabled,
 							fontSize: 36,
 							fontOverride: choice,
 							animationStyle: "none",
@@ -48,7 +54,7 @@ async function setup(page: Page, choice: string | undefined, saved = false, loca
 				},
 			});
 		},
-		{ choice, fonts: saved ? [registered] : [], locale },
+		{ choice, fonts: saved ? [saved === true ? registered : saved] : [], locale, enabled },
 	);
 	await page.goto("/?windowType=editor");
 	await expect(page.locator('[data-variant="caption"]')).toHaveCount(1, { timeout: 20000 });
@@ -57,7 +63,7 @@ async function setup(page: Page, choice: string | undefined, saved = false, loca
 		name: ko ? "현재 자막 편집" : "Edit current caption",
 		exact: true,
 	});
-	await expect(preview).toHaveText("가나다 jshow", { timeout: 12000 });
+	if (enabled) await expect(preview).toHaveText("가나다 jshow", { timeout: 12000 });
 	await page.getByRole("radio", { name: ko ? "자막" : "Captions", exact: true }).click();
 	await page.getByRole("switch", { name: ko ? "고급 설정" : "Advanced settings" }).press("Space");
 	const picker = page.locator(
@@ -156,4 +162,124 @@ test("a temporary network failure leaves captions readable and recovers on recon
 	await page.evaluate(() => window.dispatchEvent(new Event("online")));
 	await expect(preview).toHaveCSS("font-family", /Example Sans/);
 	await expect(preview).toBeVisible();
+});
+
+const hangul = "https://fonts.gstatic.com/hangul.woff2";
+const latin = "https://fonts.gstatic.com/latin.woff2";
+const fileResponse = {
+	headers,
+	contentType: "font/woff2",
+	path: "src/assets/fonts/inter/Inter-Variable.woff2",
+};
+
+async function twoRanges(page: Page) {
+	await page.route(url, (route) =>
+		route.fulfill({
+			contentType: "text/css",
+			headers,
+			body: `@font-face{font-family:"${family}";unicode-range:U+AC00-D7AF;src:url("${hangul}")}
+			@font-face{font-family:"${family}";unicode-range:U+0-FF;src:url("${latin}")}`,
+		}),
+	);
+	await page.route(latin, (route) => route.fulfill(fileResponse));
+}
+
+test("a delayed Hangul subset keeps preview text visible, then updates it without a reconnect", async ({
+	page,
+}) => {
+	await page.clock.install();
+	await twoRanges(page);
+	let resume!: () => void;
+	const held = new Promise<void>((resolve) => {
+		resume = resolve;
+	});
+	await page.route(hangul, async (route) => {
+		await held;
+		await route.fulfill(fileResponse);
+	});
+	const requested = page.waitForRequest(hangul);
+	const { preview } = await setup(page, "google:" + family, true);
+	await requested;
+	await expect(preview).toBeVisible();
+	await expect(preview).toHaveCSS("font-family", /SF Pro Text/);
+	// Advance past the previous deadline while leaving the file in flight.
+	await page.clock.fastForward(9000);
+	await expect(preview).toBeVisible();
+	resume();
+	await expect(preview).toHaveCSS("font-family", /Example Sans/);
+});
+
+test("an errored Korean subset is recreated independently of the initial Latin probe", async ({
+	page,
+}) => {
+	await twoRanges(page);
+	let attempts = 0;
+	await page.route(hangul, (route) =>
+		++attempts === 1 ? route.abort("internetdisconnected") : route.fulfill(fileResponse),
+	);
+	const { preview } = await setup(page, "google:" + family, true);
+	await expect(page.getByText(/selected caption font is unavailable/)).toBeVisible();
+	await expect(preview).toHaveCSS("font-family", /SF Pro Text/);
+	await page.evaluate(() => window.dispatchEvent(new Event("online")));
+	await expect(preview).toHaveCSS("font-family", /Example Sans/);
+	expect(attempts).toBe(2);
+});
+
+test("hidden captions leave cue-specific ranges alone", async ({ page }) => {
+	await twoRanges(page);
+	let hangulRequests = 0;
+	await page.route(hangul, (route) => {
+		hangulRequests++;
+		return route.fulfill(fileResponse);
+	});
+	const probe = page.waitForResponse(latin);
+	const { preview } = await setup(page, "google:" + family, true, "en", false);
+	await probe;
+	await page.evaluate(() => document.fonts.ready.then(() => true));
+	await expect(preview).toHaveCount(0);
+	expect(hangulRequests).toBe(0);
+});
+
+test("bundled and Google Inter use different typefaces despite an identical family name", async ({
+	page,
+}) => {
+	const link = "https://fonts.googleapis.com/css2?family=Inter";
+	await page.route(link, (route) =>
+		route.fulfill({
+			headers,
+			contentType: "text/css",
+			body: `@font-face{font-family:"Inter";font-weight:100 900;src:url("${file}")}`,
+		}),
+	);
+	// Serve a visibly different bundled fixture for the mock web variant.
+	await page.route(file, (route) =>
+		route.fulfill({
+			headers,
+			contentType: "font/ttf",
+			path: "src/assets/fonts/dm-sans/DMSans-Variable.ttf",
+		}),
+	);
+	const { preview, picker } = await setup(page, "google:Inter", {
+		...registered,
+		fontFamily: "Inter",
+		name: "Inter",
+		importUrl: link,
+	});
+	await expect(preview).toHaveCSS("font-family", /jshow web Inter/);
+	const width = () =>
+		preview.evaluate((node) => {
+			const ctx = document.createElement("canvas").getContext("2d")!;
+			ctx.font = "500 48px " + getComputedStyle(node).fontFamily;
+			return ctx.measureText("wwwiiii ABC 123").width;
+		});
+	const web = await width();
+	await picker.click();
+	await page.getByRole("option", { name: "Inter", exact: true }).click();
+	await expect(preview).toHaveCSS("font-family", /^Inter,|^"Inter",/);
+	const local = await width();
+	expect(Math.abs(local - web)).toBeGreaterThan(1);
+	await picker.click();
+	await page.getByRole("option", { name: "Inter · Google Fonts", exact: true }).click();
+	await expect(preview).toHaveCSS("font-family", /jshow web Inter/);
+	expect(await width()).toBeCloseTo(web);
 });

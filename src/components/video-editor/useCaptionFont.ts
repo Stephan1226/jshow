@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { onCustomFontsChanged } from "@/lib/customFonts";
-import { withMediaDeadline } from "@/lib/exporter/mediaDeadline";
 import { normalizeCaptionFontChoice } from "./captionFontChoices";
 import {
 	type CaptionFontSettings,
@@ -47,36 +46,37 @@ export function useCaptionFont(
 	useEffect(() => {
 		if (!needsLoad) return;
 		const { family, fontOverride, style, sample } = request;
-		const controller = new AbortController();
-		const { signal } = controller;
+		let active = true;
 		const preset = getCaptionPreset(style);
-		void withMediaDeadline(
-			async (attempt) => {
-				await ensureCaptionFontLoaded({ style, fontFamily: family, fontOverride });
-				attempt.throwIfAborted();
-				// Preview wraps with upright metrics, including italic styles. Wait
-				// for every language used in the cues before measuring their lines.
-				const descriptor = `${preset.fontWeight} 16px ${family}`;
-				await Promise.all([
-					document.fonts.load(descriptor, sample),
-					...(preset.italic ? [document.fonts.load("italic " + descriptor, sample)] : []),
-				]);
-			},
-			{ signal, timeoutMs: 8000, message: "Caption font load timed out" },
-		).then(
+		// The shared stylesheet can still finish after an export's deadline.
+		// Show a stable placeholder immediately, and reflow the active request
+		// only when all the ranges required by this document have loaded.
+		const load = async () => {
+			await ensureCaptionFontLoaded({ style, fontFamily: family, fontOverride });
+			if (!active) return;
+			const descriptor = `${preset.fontWeight} 16px ${family}`;
+			await Promise.all([
+				document.fonts.load(descriptor, sample),
+				...(preset.italic ? [document.fonts.load("italic " + descriptor, sample)] : []),
+			]);
+		};
+		void load().then(
 			() => {
-				if (!signal.aborted) setResolved({ request, fallback: false });
+				if (active) setResolved({ request, fallback: false });
 			},
 			() => {
-				if (!signal.aborted) setResolved({ request, fallback: true });
+				if (active) setResolved({ request, fallback: true });
 			},
 		);
-		return () => controller.abort();
+		return () => {
+			active = false;
+		};
 	}, [needsLoad, request]);
-	const fallback = Boolean(needsLoad && resolved?.request === request && resolved.fallback);
+	const pending = needsLoad && resolved?.request !== request;
+	const fallback = Boolean(needsLoad && !pending && resolved?.fallback);
 	return {
-		fontFamily: fallback ? getDefaultCaptionFontFamily() : family,
-		ready: !needsLoad || resolved?.request === request,
+		fontFamily: pending || fallback ? getDefaultCaptionFontFamily() : family,
+		ready: !!fontOverride || !pending,
 		fallback,
 	};
 }

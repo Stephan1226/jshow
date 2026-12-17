@@ -10,6 +10,12 @@ export const LOCAL_CAPTION_FONTS = [
 	"Courier New",
 ] as const;
 
+export function availableCaptionFont(name: string) {
+	if (name === "Apple SD Gothic Neo")
+		return typeof navigator === "undefined" || /^Mac/.test(navigator.platform);
+	return true;
+}
+
 // A project can request a font name. The URL and display label stay in
 // the profile of the person who added that font, outside the project.
 export function normalizeCaptionFontChoice(value: unknown): string | undefined {

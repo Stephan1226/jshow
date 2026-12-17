@@ -41,9 +41,17 @@ export function parseFontFamilyFromImport(importUrl: string): string | null {
 	}
 }
 
+// Do not let Google stylesheets replace bundled UI or caption fonts.
+const bundled = new Set(["inter", "dm sans", "tiktok sans"]);
+export function googleFontFaceName(name: string): string {
+	return bundled.has(name.toLowerCase()) ? `jshow web ${name}` : name;
+}
+
 // A digit cannot begin an unquoted CSS identifier, even after a space.
 // Keep stored family names stable and leave existing CSS font stacks alone.
 export function annotationFontFamily(name: string): string {
+	if (typeof name !== "string") return "sans-serif";
+	if (bundled.has(name.toLowerCase())) return `"${googleFontFaceName(name)}", "${name}"`;
 	return /(?:^| )-?[0-9]/.test(name) && /^[\p{L}\p{M}\p{N} -]+$/u.test(name) ? `"${name}"` : name;
 }
 

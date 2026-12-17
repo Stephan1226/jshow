@@ -7,9 +7,11 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useScopedT } from "@/contexts/I18nContext";
+import { googleFontFaceName } from "@/lib/customFontStore";
 import { getCustomFonts } from "@/lib/customFonts";
 import { AddCustomFontDialog } from "../AddCustomFontDialog";
 import {
+	availableCaptionFont,
 	captionChoiceFamily,
 	LOCAL_CAPTION_FONTS,
 	normalizeCaptionFontChoice,
@@ -27,8 +29,10 @@ export function CaptionFontPicker({
 	const label = t("captions.fontFamily", "Font");
 	const choice = normalizeCaptionFontChoice(value);
 	const missing =
-		choice?.startsWith("google:") &&
-		!custom.some((font) => `google:${font.fontFamily}` === choice);
+		choice &&
+		(!availableCaptionFont(choice) ||
+			(choice.startsWith("google:") &&
+				!custom.some((font) => `google:${font.fontFamily}` === choice)));
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex items-center justify-between gap-2">
@@ -54,7 +58,7 @@ export function CaptionFontPicker({
 									{captionChoiceFamily(choice)}
 								</SelectItem>
 							)}
-							{LOCAL_CAPTION_FONTS.map((font) => (
+							{LOCAL_CAPTION_FONTS.filter(availableCaptionFont).map((font) => (
 								<SelectItem
 									key={font}
 									value={font}
@@ -67,9 +71,15 @@ export function CaptionFontPicker({
 								<SelectItem
 									key={font.id}
 									value={`google:${font.fontFamily}`}
-									textValue={font.name}
-									aria-label={font.name}
-									style={{ fontFamily: `"${font.fontFamily}"` }}
+									textValue={
+										LOCAL_CAPTION_FONTS.some((name) => name === font.name)
+											? `${font.name} · Google Fonts`
+											: font.name
+									}
+									aria-label={`${font.name} · Google Fonts`}
+									style={{
+										fontFamily: `"${googleFontFaceName(font.fontFamily)}"`,
+									}}
 								>
 									{font.name}
 									<span className="text-[10px] text-muted-foreground">

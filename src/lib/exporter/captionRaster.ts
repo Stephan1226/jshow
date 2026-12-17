@@ -61,7 +61,9 @@ export async function ensureCaptionRasterFont(
 				const sample = captionGlyphSample(cues, settings.style);
 				const { descriptor, upright } = captionFont(settings, config.width);
 				const fonts =
-					direct && descriptor !== upright ? [descriptor, upright] : [descriptor];
+					(direct || !!settings.fontOverride) && descriptor !== upright
+						? [descriptor, upright]
+						: [descriptor];
 				await Promise.all(fonts.map((font) => document.fonts.load(font, sample)));
 			},
 			{ signal, timeoutMs: 8000, message: "Caption font load timed out" },
@@ -90,9 +92,9 @@ export function prepareCaptionRaster(
 		descriptor,
 		upright,
 	} = captionFont(settings, config.width, override);
-	// Legacy MP4 and GIF use upright wrapping (as in preview) but paint in
-	// italics. Preserve both their page boundaries and their text positions.
-	const separatePaintMetrics = direct && descriptor !== upright;
+	// Use preview's upright wrapping for explicit choices in every exporter.
+	// Preserve the historical wrapping of projects without an override.
+	const separatePaintMetrics = (direct || !!settings.fontOverride) && descriptor !== upright;
 	measureCtx.font = separatePaintMetrics ? upright : descriptor;
 	const widths = new Map<string, number>([[" ", measureCtx.measureText(" ").width]]);
 

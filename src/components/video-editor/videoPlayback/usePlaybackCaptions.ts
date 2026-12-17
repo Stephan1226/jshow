@@ -43,10 +43,13 @@ export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
 		setCaptionEditSession,
 		captionEditInputRef,
 	} = input;
-	const captionFont = useCaptionFont(autoCaptionSettings, autoCaptions);
+	const captionFont = useCaptionFont(
+		autoCaptionSettings?.enabled && autoCaptions.length ? autoCaptionSettings : undefined,
+		autoCaptions,
+	);
 
 	const t = useScopedT("settings");
-	const warn = captionFont.fallback && autoCaptionSettings?.enabled && autoCaptions.length > 0;
+	const warn = captionFont.fallback && !!onEditAutoCaption;
 	useEffect(() => {
 		if (warn) toast.warning(t("captions.fontFallback"), { id: "caption-font-fallback" });
 	}, [warn, t]);
