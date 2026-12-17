@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { requireDesktopAccess } from "../scripts/fixtures/desktop-access.mjs";
+import { guardPlaywright, requireDesktopAccess } from "../scripts/fixtures/desktop-access.mjs";
 import { releaseEnvironment } from "../scripts/isolated-release.mjs";
 
 it("keeps desktop checks off the working Mac by default, including in CI shells", () => {
@@ -50,4 +50,21 @@ it("guards non-ESM tests before showing windows or starting capture", () => {
 		expect(source.indexOf("JSHOW_ALLOW_DESKTOP_TESTS")).toBeGreaterThanOrEqual(0);
 		expect(source.indexOf("JSHOW_ALLOW_DESKTOP_TESTS")).toBeLessThan(source.indexOf(before));
 	}
+});
+
+it("protects the Mac from headed modes, implicit Playwright inspectors and auto-open reports", () => {
+	for (const arg of ["--headed", "--debug", "--ui", "--ui-port=8080"]) {
+		expect(() => guardPlaywright({}, [arg], "darwin")).toThrow("macos-e2e.yml");
+	}
+	for (const key of ["PWDEBUG", "npm_config_pwdebug", "npm_package_config_pwdebug"]) {
+		expect(() => guardPlaywright({ [key]: "1" }, [], "darwin")).toThrow("macos-e2e.yml");
+	}
+	for (const value of ["", "console", "0", "false"]) {
+		const env = { PWDEBUG: value, npm_config_pwdebug: "1", PLAYWRIGHT_HTML_OPEN: "always" };
+		guardPlaywright(env, ["--list"], "darwin");
+		expect(env.PLAYWRIGHT_HTML_OPEN).toBe("never");
+	}
+	expect(() =>
+		guardPlaywright({ JSHOW_ALLOW_DESKTOP_TESTS: "1" }, ["--headed"], "darwin"),
+	).not.toThrow();
 });

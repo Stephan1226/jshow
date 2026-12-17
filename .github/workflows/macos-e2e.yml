@@ -123,6 +123,10 @@ jobs:
       - name: Korean Whisper and English Parakeet download, editing and quit
         if: inputs.suite == 'speech'
         run: |
+          /usr/bin/say -v '?' > "$RUNNER_TEMP/voices.txt"
+          for voice in Yuna Daniel; do
+            grep -E "^$voice[[:space:]]" "$RUNNER_TEMP/voices.txt" || { echo "::error::Missing $voice voice"; exit 1; }
+          done
           npm run build:whisper-runtime
           npm run smoke:transcription
           npm run smoke:caption-quit

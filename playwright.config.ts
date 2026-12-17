@@ -1,13 +1,7 @@
 import { defineConfig } from "@playwright/test";
+import { guardPlaywright } from "./scripts/fixtures/desktop-access.mjs";
 
-import { requireDesktopAccess } from "./scripts/fixtures/desktop-access.mjs";
-
-if (
-	process.env.PWDEBUG ||
-	process.argv.some((arg) => /^--(headed|debug|ui|ui-host|ui-port)(=|$)/.test(arg))
-) {
-	requireDesktopAccess();
-}
+guardPlaywright();
 
 const port = Number(process.env.JSHOW_UI_PORT ?? "5179");
 if (!Number.isInteger(port) || port < 1 || port > 65535)
