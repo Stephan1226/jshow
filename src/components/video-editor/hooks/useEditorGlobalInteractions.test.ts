@@ -4,6 +4,7 @@ import { useEditorGlobalInteractions } from "./useEditorGlobalInteractions";
 
 vi.mock("react", () => ({
 	useEffect: (effect: () => void) => effect(),
+	useLayoutEffect: (effect: () => void) => effect(),
 	useRef: (current: unknown) => ({ current }),
 }));
 class Element {
