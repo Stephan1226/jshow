@@ -10,11 +10,13 @@
 
 ## 설치
 
+Homebrew는 아래 명령을 실행할 때 jshow 항목을 자동으로 신뢰할 수 있습니다. 먼저 [설치 스크립트](https://github.com/Stephan1226/homebrew-tap/blob/main/Casks/jshow.rb)를 확인하고 신뢰하는 경우에만 실행하세요.
+
 ```sh
 brew install --cask stephan1226/tap/jshow
 ```
 
-Homebrew에서 `untrusted tap` 메시지가 나오면 [jshow 설치 스크립트](https://github.com/Stephan1226/homebrew-tap/blob/main/Casks/jshow.rb)를 확인하세요. 이 cask를 신뢰하는 경우 아래 두 명령을 실행하세요.
+`untrusted tap` 오류가 나면 이 앱에만 신뢰를 허용한 뒤 다시 설치하세요.
 
 ```sh
 brew trust --cask stephan1226/tap/jshow

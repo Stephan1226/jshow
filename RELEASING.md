@@ -51,6 +51,8 @@ For 3.0.0, publish all five files together on the [release page](https://github.
 
 ## Check the build before publishing
 
+The sRGB render benchmark requires macOS 15 or newer for the Metal path. The app itself supports macOS 14.
+
 Run from the checkout with the prepared npm dependencies and the matching Apple Silicon tools. The online transcription test uses the installed macOS Yuna voice, synthesizes a Korean sentence and downloads Whisper Base into an isolated, temporary profile. Run `JSHOW_TEST_MIC_TRACK=1 npm run smoke:transcription` for a video-only recording with a separate synthetic microphone file. The recording test exercises the production sample processing and writer using synthetic frames. It never grants recording permissions or captures the user's screen. Test real ScreenCaptureKit and microphone permissions separately on the target system.
 
 The English timing test uses the macOS Daniel voice twice across two 30-second window boundaries. It checks the text, word timings and intervening silence in the saved project. By default it downloads Parakeet v3 (670 MB) to a temporary profile. To repeat the test offline, set `JSHOW_PARAKEET_SMOKE_MODEL` to the absolute path of a trusted, verified `parakeet-tdt-0.6b-v3-int8` directory from jshow. Five files, including the installation marker, are copied to an isolated profile. The original directory stays untouched.
@@ -102,28 +104,55 @@ Tag the verified commit only. Verify each uploaded archive against the checksums
 
 ### Homebrew verification
 
-Check the tap commit, ZIP checksum and cask declaration before installation. This example is for Homebrew 7 with [explicit cask trust](https://docs.brew.sh/Manpage#trust-options-target-). It uses temporary configuration and an isolated app directory. The Homebrew installation record is still shared. Use a test Mac with no existing jshow installation. Do not uninstall a user's copy.
+Start on a Mac where Homebrew can use the active developer tools. A shell-scoped `DEVELOPER_DIR` used to compile jshow may be filtered by the Homebrew launcher. If needed, add the jshow tap with `brew tap stephan1226/tap`. Check its remote, commit, ZIP checksum and cask declaration before running this installation test. This example is for Homebrew 7 with [explicit cask trust](https://docs.brew.sh/Manpage#trust-options-target-). It uses temporary configuration and an isolated app directory. The Homebrew installation record is still shared. Use a test Mac with no existing jshow installation. Do not uninstall a user's copy.
 
 ```sh
 (
-  set -e
-  test ! -e "$(brew --caskroom)/jshow"
-  test ! -e /Applications/jshow.app
-  test ! -e "$HOME/Applications/jshow.app"
+  set -eu
+  export HOMEBREW_NO_AUTO_UPDATE=1
+  name=stephan1226/tap/jshow
+  room=$(brew --caskroom)
+  test -n "$room"
+  for existing in "$room/jshow" /Applications/jshow.app "$HOME/Applications/jshow.app"; do
+    test ! -e "$existing" && test ! -L "$existing" || exit 1
+  done
   scratch=$(mktemp -d)
+  scratch=$(cd "$scratch" && pwd -P)
   export XDG_CONFIG_HOME="$scratch/config"
-  mkdir -p "$scratch/Applications"
-  brew trust --cask stephan1226/tap/jshow
-  brew info --cask stephan1226/tap/jshow
-  brew install --cask --appdir="$scratch/Applications" stephan1226/tap/jshow
   app="$scratch/Applications/jshow.app"
+  started=false
+  cleanup() {
+    result=$?
+    trap - EXIT
+    if [ "$started" = true ] && [ -e "$room/jshow" ]; then
+      brew info --cask --json=v2 "$name" > "$scratch/receipt.json" || exit 1
+      node -e '
+        const [file, target] = process.argv.slice(1);
+        const { casks } = JSON.parse(require("node:fs").readFileSync(file));
+        const [c] = casks;
+        if (casks.length !== 1 || c.token !== "jshow" || c.tap !== "stephan1226/tap" ||
+            !c.installed || c.artifacts.length !== 1 || c.artifacts[0].target !== target) {
+          throw Error("Unexpected receipt, refusing to uninstall");
+        }
+      ' "$scratch/receipt.json" "$app" || exit 1
+      brew uninstall --cask "$name" || exit 1
+      test ! -e "$room/jshow"
+    fi
+    test ! -e "$app" || exit 1
+    rm -rf -- "$scratch"
+    exit "$result"
+  }
+  trap cleanup EXIT
+  mkdir -p "$scratch/Applications" "$XDG_CONFIG_HOME"
+  brew trust --cask "$name"
+  brew info --cask "$name"
+  started=true
+  brew install --cask --appdir="$scratch/Applications" "$name"
   test -d "$app"
   brew list --cask --versions jshow
   codesign --verify --deep --strict "$app"
   xattr -p com.apple.quarantine "$app"
   spctl --assess --type execute --verbose=3 "$app" || echo "Gatekeeper did not approve this app"
-  brew uninstall --cask stephan1226/tap/jshow
-  brew untrust --cask stephan1226/tap/jshow
 )
 ```
 
@@ -131,7 +160,7 @@ The online font check uses a fresh, temporary profile and requests Fjalla One fr
 
 ### First launch and trust
 
-For the normal cask test keep the download quarantine in place and verify the installed bundle with `codesign --verify --deep --strict`. Also run `spctl --assess --type execute --verbose=3 /Applications/jshow.app`. Gatekeeper can reject this ad hoc build even though its signature is internally consistent. A successful command-line launch does not demonstrate first-launch approval. Check Finder launch separately. After inspecting the source and verifying the archive, a person who trusts the app can follow [Apple’s per-app procedure](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac). Keep the system security policy unchanged.
+The automated check above removes the temporary app on exit and does not ask for permission to open it. For a separate first-launch check on a test Mac, install the cask again into its default application directory. Retain quarantine and run `codesign --verify --deep --strict /Applications/jshow.app` and `spctl --assess --type execute --verbose=3 /Applications/jshow.app` before opening it in Finder. Gatekeeper can reject this ad hoc build even though its signature is internally consistent. A successful command-line launch does not demonstrate first-launch approval. After inspecting the source and verifying the archive, a person who trusts the app can follow [Apple’s per-app procedure](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac). Keep the system security policy unchanged.
 
 ## Rebuild from a source archive
 
