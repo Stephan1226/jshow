@@ -75,6 +75,7 @@ function Preview() {
 					/>
 					<WebcamPopover
 						cameraPermission="granted"
+						previewError={null}
 						webcamEnabled={false}
 						onDisableWebcam={() => undefined}
 						canToggleFloatingPreview={false}

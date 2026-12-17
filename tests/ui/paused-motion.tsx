@@ -103,7 +103,7 @@ function Preview() {
 			const camera = playback.current?.videoContainer?.parent?.parent;
 			if (!video || !camera) return;
 			const frames = panSamples.current;
-			if (frames.at(-1)?.time === video.currentTime) return;
+			if (frames[frames.length - 1]?.time === video.currentTime) return;
 			frames.push({
 				time: video.currentTime,
 				scale: camera.scale.x,
