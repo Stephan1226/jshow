@@ -403,6 +403,34 @@ describe("camera seek completion", () => {
 		expect(calls).toEqual([3.15, 3.15]);
 	});
 
+	it("retries once for each closer seekable endpoint before the target becomes available", () => {
+		const writer = createWebcamSeeker();
+		let at = 0;
+		let end = 1;
+		const requests: number[] = [];
+		const video = {
+			readyState: 4,
+			seeking: false,
+			seekable: {
+				length: 2,
+				start: (i: number) => (i === 0 ? 0 : 6),
+				end: (i: number) => (i === 0 ? end : 7),
+			},
+			get currentTime() {
+				return at;
+			},
+			set currentTime(value) {
+				requests.push(value);
+				at = Math.min(value, end);
+			},
+		};
+		for (end of [1, 3.1, 4]) {
+			for (let i = 0; i < 4; i++) writer.sync(video, 3.15, true);
+			expect(at).toBe(Math.min(end, 3.15));
+		}
+		expect(requests).toEqual([3.15, 3.15, 3.15]);
+	});
+
 	it("allows a later seek after rejection, while waiting for pending and decoded frames", () => {
 		const writer = createWebcamSeeker();
 		let attempts = 0;

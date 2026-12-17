@@ -540,16 +540,19 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 		let sampled = 0;
 		let seeks = 0;
 		let wrapped = false;
-		let scripted = false;
+		let pendingScriptSeeks = 0;
 		// A low-refresh display can sample the same phase of every 320ms
 		// loop. Also observe native seeks back to the beginning between paints.
 		background.addEventListener("seeking", (event) => {
+			if (!event.isTrusted) return;
 			seeks++;
-			if (event.isTrusted && !scripted && !background.paused && background.currentTime < 0.05)
-				wrapped = true;
-		});
-		background.addEventListener("seeked", () => {
-			if (!background.seeking) scripted = false;
+			// Each setter produces a queued seeking event. A late seeked from
+			// an earlier write must not clear a newer script request.
+			if (pendingScriptSeeks > 0) {
+				pendingScriptSeeks--;
+				return;
+			}
+			if (!background.paused && background.currentTime < 0.05) wrapped = true;
 		});
 		// Compare only decoded samples with no intervening JavaScript seek.
 		// A correction to the editor timeline is not evidence of a native loop.
@@ -558,7 +561,7 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 		Object.defineProperty(background, "currentTime", {
 			...clock,
 			set(value: number) {
-				scripted = true;
+				pendingScriptSeeks++;
 				lastTime = Number.NaN;
 				clock.set!.call(background, value);
 			},

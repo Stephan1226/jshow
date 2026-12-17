@@ -65,20 +65,24 @@ type WebcamDecoder = Pick<HTMLMediaElement, "readyState" | "currentTime" | "seek
 	seekable?: Pick<TimeRanges, "length" | "start" | "end">;
 };
 
-function canSeekTo(video: WebcamDecoder, target: number) {
+function closestSeekableTime(video: WebcamDecoder, target: number) {
 	const ranges = video.seekable;
-	if (!ranges) return true;
+	if (!ranges) return target;
+	let nearest: number | null = null;
 	for (let i = 0; i < ranges.length; i++) {
-		if (ranges.start(i) <= target && target <= ranges.end(i)) return true;
+		const candidate = Math.max(ranges.start(i), Math.min(target, ranges.end(i)));
+		if (candidate === target) return target;
+		if (nearest === null || Math.abs(candidate - target) < Math.abs(nearest - target))
+			nearest = candidate;
 	}
-	return false;
+	return nearest;
 }
 
 /** A seek can land on the closest available sample. Remember that exact
  * result only until the decoder moves, the requested time changes or the
  * source resets. Retrying it on every seeked event can block a paused preview. */
 export function createWebcamSeeker() {
-	let last: { target: number; landed: number | null; reachable: boolean } | null = null;
+	let last: { target: number; landed: number | null; nearest: number | null } | null = null;
 	return {
 		reset() {
 			last = null;
@@ -87,9 +91,14 @@ export function createWebcamSeeker() {
 			// A playback clock can advance between a seek and its completion.
 			// Only a paused decoder can report a stable, clamped position.
 			if (playing) last = null;
-			// Progress can make a previously clamped target reachable without
-			// moving the decoder clock or changing the paused timeline.
-			if (last && !last.reachable && canSeekTo(video, target)) last = null;
+			// Progress can move the closest available sample even before the
+			// file covers the exact paused target.
+			if (
+				last &&
+				last.nearest !== target &&
+				closestSeekableTime(video, target) !== last.nearest
+			)
+				last = null;
 			// Even a scrub that needs no write invalidates an older target.
 			if (
 				last &&
@@ -111,7 +120,7 @@ export function createWebcamSeeker() {
 			// loadeddata/canplay may see a decoded result before seeked is delivered.
 			if (
 				last &&
-				(!last.reachable ||
+				(last.nearest !== target ||
 					isWebcamMediaSynchronized({
 						currentTime: video.currentTime,
 						targetTime: target,
@@ -123,10 +132,10 @@ export function createWebcamSeeker() {
 				return;
 			}
 			if (!shouldSeek) return;
-			const reachable = !playing && canSeekTo(video, target);
+			const nearest = playing ? null : closestSeekableTime(video, target);
 			try {
 				video.currentTime = target;
-				last = playing ? null : { target, landed: null, reachable };
+				last = playing ? null : { target, landed: null, nearest };
 			} catch {
 				// A later readiness event may retry a rejected seek.
 				last = null;
