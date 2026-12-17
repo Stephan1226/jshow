@@ -41,6 +41,9 @@ kernel void backdrop(texture2d<float, access::sample> image [[texture(0)]],
                      constant float4 &color [[buffer(0)]],
                      constant uint &use709 [[buffer(1)]],
                      uint2 gid [[thread_position_in_grid]]) {
+#ifdef JSHOW_UNIFORM_GROUPS
+    if (gid.x >= dst.get_width() || gid.y >= dst.get_height()) return;
+#endif
     float2 outputSize = float2(dst.get_width(), dst.get_height());
     float2 imageSize = float2(image.get_width(), image.get_height());
     float2 fit = (outputSize + 2.0 * color.w) / imageSize;
@@ -127,6 +130,9 @@ kernel void drawIdlePointer(texture2d<float, access::sample> atlas [[texture(0)]
                             texture2d<float, access::write> tile [[texture(1)]],
                             constant Frame &f [[buffer(0)]],
                             uint2 gid [[thread_position_in_grid]]) {
+#ifdef JSHOW_UNIFORM_GROUPS
+    if (gid.x >= uint(f.idle.w) || gid.y >= uint(f.idle.w)) return;
+#endif
     float2 p = float2(gid) + f.idle.yz + 0.5;
     tile.write(movingPointer(atlas, f, p), gid);
 }
@@ -138,6 +144,9 @@ kernel void softenIdlePointer(texture2d<float, access::sample> src [[texture(0)]
                               constant Frame &f [[buffer(0)]],
                               constant uint &axis [[buffer(1)]],
                               uint2 gid [[thread_position_in_grid]]) {
+#ifdef JSHOW_UNIFORM_GROUPS
+    if (gid.x >= uint(f.idle.w) || gid.y >= uint(f.idle.w)) return;
+#endif
     float2 step = (axis ? float2(0,1) : float2(1,0)) * (0.5*f.idle.x);
     float2 size = float2(src.get_width(),src.get_height());
     float2 p = float2(gid)+0.5;
@@ -156,6 +165,9 @@ kernel void prepareLuma(texture2d<float, access::sample> luma [[texture(0)]],
                         texture2d<float, access::write> dst [[texture(1)]],
                         constant Frame &f [[buffer(0)]],
                         uint2 gid [[thread_position_in_grid]]) {
+#ifdef JSHOW_UNIFORM_GROUPS
+    if (gid.x >= dst.get_width() || gid.y >= dst.get_height()) return;
+#endif
     float2 uv=f.crop.xy+f.crop.zw*saturate((float2(gid)+0.5-f.rect.xy)/f.rect.zw);
     float2 size(luma.get_width(),luma.get_height());
     dst.write(luma.sample(bilinear,cropped(uv,f.crop,size)),gid);
@@ -236,6 +248,9 @@ kernel void composite(texture2d<float, access::sample> luma [[texture(0)]],
                       constant uint &matrix601 [[buffer(1)]],
                       constant uint &use709 [[buffer(2)]],
                       uint2 block [[thread_position_in_grid]]) {
+#ifdef JSHOW_UNIFORM_GROUPS
+    if (block.x >= outputUV.get_width() || block.y >= outputUV.get_height()) return;
+#endif
     float2 halfSize = f.rect.zw * 0.5;
     float2 center = f.rect.xy + halfSize;
     float2 viewport(outputY.get_width(),outputY.get_height());
