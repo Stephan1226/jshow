@@ -222,6 +222,8 @@ async function verifyRecording() {
 		page.on("pageerror", (e) => errors.push(e.message));
 		page.on("console", (message) => {
 			if (message.type() === "error") errors.push(message.text().slice(0, 200));
+			if (message.type() === "warning" && message.text().startsWith("[CursorRenderer]"))
+				console.warn(message.text().slice(0, 200));
 		});
 	}
 	app.on("window", watch);

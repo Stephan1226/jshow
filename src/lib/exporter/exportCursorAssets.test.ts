@@ -23,6 +23,7 @@ describe("prepareExportCursorAssets", () => {
 		await expect(
 			prepareExportCursorAssets({ cursorTelemetry: telemetry, onDiagnostic }),
 		).resolves.toBe(true);
+		expect(registry.preloadCursorAssets).toHaveBeenCalledWith({ forExport: "tahoe" });
 		expect(onDiagnostic).not.toHaveBeenCalled();
 	});
 
@@ -65,6 +66,7 @@ describe("prepareExportCursorAssets", () => {
 		registry.preloadCursorAssets.mockRejectedValue(new Error("no arrow"));
 		const onDiagnostic = vi.fn();
 		await expect(prepareExportCursorAssets({ ...config, onDiagnostic })).resolves.toBe(false);
+		expect(registry.preloadCursorAssets).toHaveBeenCalledWith({ forExport: undefined });
 		expect(onDiagnostic).not.toHaveBeenCalled();
 	});
 });

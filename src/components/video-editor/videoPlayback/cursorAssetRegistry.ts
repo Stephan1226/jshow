@@ -1,3 +1,4 @@
+import type { CursorStyle } from "../types";
 import {
 	createCursorPackAsset,
 	createCursorStyleAsset,
@@ -10,6 +11,7 @@ import {
 	CursorAssetKey,
 	CursorPackSource,
 	CursorPackStyle,
+	isStatefulCursorStyle,
 	LoadedCursorAsset,
 	LoadedCursorPackAssets,
 	resolveCursorPackVariant,
@@ -157,51 +159,73 @@ async function loadOptionalCursorAsset<Key extends string>(
 	}
 }
 
-export async function preloadCursorAssets() {
+type CursorSet = Partial<Record<CursorAssetKey, LoadedCursorAsset>>;
+
+async function loadCursorSet(
+	style: StatefulCursorStyle,
+	previous: CursorSet = {},
+	tahoe: CursorSet = loadedCursorSetAssets.tahoe ?? {},
+): Promise<CursorSet> {
+	const assets = { ...previous };
+	// An inverted asset can only be derived from the matching original.
+	let failed = style === "tahoe-inverted" && failedCursorSetStyles.has("tahoe");
+	await Promise.all(
+		SUPPORTED_CURSOR_KEYS.map(async (key) => {
+			if (assets[key]) return;
+			try {
+				if (style === "tahoe-inverted") {
+					const original = tahoe[key];
+					if (original) assets[key] = await createInvertedCursorAsset(original);
+					return;
+				}
+				const source = cursorSetAssets[style][key];
+				if (!source) return;
+				assets[key] =
+					style === "pixel-hand"
+						? await createPixelGloveAsset(source.url, source.fallbackAnchor)
+						: await createRasterizedCursorAsset(source.url, source.fallbackAnchor, {
+								preserveCanvas: source.preserveCanvas,
+								hasBakedShadow: source.hasBakedShadow,
+							});
+			} catch (error) {
+				failed = true;
+				console.warn(
+					`[CursorRenderer] Failed to load cursor image for: ${style}/${key}`,
+					error,
+				);
+			}
+		}),
+	);
+	if (failed) failedCursorSetStyles.add(style);
+	else failedCursorSetStyles.delete(style);
+	return assets;
+}
+
+// A busy preview can time out on an individual bundled image. Give only
+// the requested set one more attempt when exporting. Share the result with
+// concurrent atlas builders and fallback encoders, including permanent failures.
+const exportRetries = new Map<StatefulCursorStyle, Promise<void>>();
+
+function recoverCursorSet(style: StatefulCursorStyle) {
+	const pending = exportRetries.get(style);
+	if (pending) return pending;
+	if (!failedCursorSetStyles.has(style)) return;
+
+	const retry = (async () => {
+		if (style === "tahoe-inverted") await recoverCursorSet("tahoe");
+		const restored = await loadCursorSet(style, loadedCursorSetAssets[style]);
+		loadedCursorSetAssets[style] = restored;
+		if (style === "tahoe") loadedCursorAssets = { ...loadedCursorAssets, ...restored };
+	})();
+	exportRetries.set(style, retry);
+	return retry;
+}
+
+export async function preloadCursorAssets({ forExport }: { forExport?: CursorStyle } = {}) {
 	if (!cursorAssetsPromise) {
 		failedCursorSetStyles.clear();
+		exportRetries.clear();
 		cursorAssetsPromise = (async () => {
-			async function loadCursorSet(
-				style: keyof typeof cursorSetAssets,
-			): Promise<Partial<Record<CursorAssetKey, LoadedCursorAsset>>> {
-				const entries = await Promise.all(
-					SUPPORTED_CURSOR_KEYS.map(async (key) => {
-						const sourceAsset = cursorSetAssets[style][key];
-						if (!sourceAsset) return null;
-
-						try {
-							const asset =
-								style === "pixel-hand"
-									? await createPixelGloveAsset(
-											sourceAsset.url,
-											sourceAsset.fallbackAnchor,
-										)
-									: await createRasterizedCursorAsset(
-											sourceAsset.url,
-											sourceAsset.fallbackAnchor,
-											{
-												preserveCanvas: sourceAsset.preserveCanvas,
-												hasBakedShadow: sourceAsset.hasBakedShadow,
-											},
-										);
-
-							return [key, asset] as const;
-						} catch (error) {
-							failedCursorSetStyles.add(style);
-							console.warn(
-								`[CursorRenderer] Failed to load cursor image for: ${style}/${key}`,
-								error,
-							);
-							return null;
-						}
-					}),
-				);
-
-				return Object.fromEntries(
-					entries.filter(Boolean).map((entry) => entry!),
-				) as Partial<Record<CursorAssetKey, LoadedCursorAsset>>;
-			}
-
 			const [
 				macosAssets,
 				tahoeAssets,
@@ -230,20 +254,7 @@ export async function preloadCursorAssets() {
 				pixelAssets,
 			].find((assets) => assets.arrow)?.arrow;
 			if (!arrow) throw new Error("Failed to initialize the fallback arrow cursor asset");
-			// Inverted Tahoe is drawn from Tahoe, so it is missing whatever Tahoe is missing.
-			if (failedCursorSetStyles.has("tahoe")) failedCursorSetStyles.add("tahoe-inverted");
-
-			const invertedEntries = await Promise.all(
-				(Object.entries(tahoeAssets) as Array<[CursorAssetKey, LoadedCursorAsset]>).map(
-					([key, asset]) =>
-						loadOptionalCursorAsset(
-							key,
-							`tahoe-inverted/${key}`,
-							"tahoe-inverted",
-							() => createInvertedCursorAsset(asset),
-						),
-				),
-			);
+			const invertedAssets = await loadCursorSet("tahoe-inverted", {}, tahoeAssets);
 
 			loadedCursorSetAssets = {
 				bee: beeAssets,
@@ -253,9 +264,7 @@ export async function preloadCursorAssets() {
 				macos: macosAssets,
 				tahoe: tahoeAssets,
 				windows11: windows11Assets,
-				"tahoe-inverted": Object.fromEntries(invertedEntries.flat()) as Partial<
-					Record<CursorAssetKey, LoadedCursorAsset>
-				>,
+				"tahoe-inverted": invertedAssets,
 			};
 			loadedCursorAssets = { ...tahoeAssets, arrow };
 
@@ -278,4 +287,5 @@ export async function preloadCursorAssets() {
 
 	await cursorAssetsPromise;
 	await ensureCursorPackAssetsLoaded();
+	if (forExport && isStatefulCursorStyle(forExport)) await recoverCursorSet(forExport);
 }

@@ -10,13 +10,17 @@ const raster = vi.hoisted(() => ({
 vi.mock("./cursorAssetRasterization", () => raster);
 vi.mock("./cursorRenderConfig", () => ({
 	BUILTIN_CURSOR_PACK_SOURCES: {},
-	SUPPORTED_CURSOR_KEYS: ["arrow"],
+	SUPPORTED_CURSOR_KEYS: ["arrow", "pointer"],
+	isStatefulCursorStyle: (style: string) => !["figma", "dot", "bold-outline"].includes(style),
 	resolveCursorPackVariant: () => "default",
 }));
 vi.mock("./uploadedCursorAssets", () => ({
 	cursorSetAssets: Object.fromEntries(
 		["macos", "tahoe", "windows11", "bee", "catppuccin-pink", "breezex", "pixel-hand"].map(
-			(style) => [style, { arrow: { url: `${style}-arrow` } }],
+			(style) => [
+				style,
+				{ arrow: { url: `${style}-arrow` }, pointer: { url: `${style}-pointer` } },
+			],
 		),
 	),
 }));
@@ -120,4 +124,81 @@ it("forgets earlier cursor failures when initialization is retried", async () =>
 	raster.createPixelGloveAsset.mockResolvedValue({ texture: {} });
 	await registry.preloadCursorAssets();
 	expect(registry.hasCursorStyleLoadFailure("tahoe")).toBe(false);
+});
+
+it("repairs only the missing image of the exported set and keeps the preview textures", async () => {
+	const registry = await import("./cursorAssetRegistry");
+	let fail = true;
+	raster.createRasterizedCursorAsset.mockImplementation(async (url) => {
+		if (fail && (url === "tahoe-arrow" || url === "macos-arrow"))
+			throw new DOMException("busy", "TimeoutError");
+		return { texture: {}, url };
+	});
+	await registry.preloadCursorAssets();
+	const hand = registry.getStatefulCursorAsset("tahoe", "pointer");
+	const initial = registry.getCursorAsset("arrow");
+	expect(registry.hasCursorStyleLoadFailure("tahoe")).toBe(true);
+	fail = false;
+	raster.createRasterizedCursorAsset.mockClear();
+	await registry.preloadCursorAssets();
+	await registry.preloadCursorAssets({ forExport: "windows11" });
+	expect(raster.createRasterizedCursorAsset).not.toHaveBeenCalled();
+	await Promise.all([
+		registry.preloadCursorAssets({ forExport: "tahoe" }),
+		registry.preloadCursorAssets({ forExport: "tahoe" }),
+	]);
+	expect(raster.createRasterizedCursorAsset).toHaveBeenCalledOnce();
+	expect(registry.hasCursorStyleLoadFailure("tahoe")).toBe(false);
+	expect(registry.hasCursorStyleLoadFailure("macos")).toBe(true);
+	expect(registry.getCursorAsset("arrow")).not.toBe(initial);
+	expect(registry.getCursorAsset("arrow")).toMatchObject({ url: "tahoe-arrow" });
+	expect(registry.loadedCursorAssets.arrow).toBe(registry.getCursorAsset("arrow"));
+	expect(registry.getStatefulCursorAsset("tahoe", "pointer")).toBe(hand);
+});
+
+it("repairs an inverted cursor using the original image, without repeating the base retry", async () => {
+	const registry = await import("./cursorAssetRegistry");
+	let attempts = 0;
+	raster.createRasterizedCursorAsset.mockImplementation(async (url) => {
+		if (url === "tahoe-pointer" && attempts++ === 0) throw new Error("first image missing");
+		return { texture: {}, url };
+	});
+	raster.createInvertedCursorAsset.mockImplementation(async (source) => ({
+		texture: {},
+		source,
+	}));
+	await registry.preloadCursorAssets();
+	expect(registry.hasCursorStyleLoadFailure("tahoe-inverted")).toBe(true);
+	const arrow = registry.getStatefulCursorAsset("tahoe-inverted", "arrow");
+	await Promise.all([
+		registry.preloadCursorAssets({ forExport: "tahoe-inverted" }),
+		registry.preloadCursorAssets({ forExport: "tahoe" }),
+	]);
+	expect(attempts).toBe(2);
+	expect(registry.hasCursorStyleLoadFailure("tahoe-inverted")).toBe(false);
+	expect(registry.getStatefulCursorAsset("tahoe-inverted", "arrow")).toBe(arrow);
+	expect(registry.getStatefulCursorAsset("tahoe-inverted", "pointer")).toMatchObject({
+		source: { url: "tahoe-pointer" },
+	});
+});
+
+it("retains warnings and the fallback arrow after a permanent failure", async () => {
+	const registry = await import("./cursorAssetRegistry");
+	let attempts = 0;
+	raster.createRasterizedCursorAsset.mockImplementation(async (url) => {
+		if (url === "tahoe-arrow") {
+			attempts++;
+			throw new Error("permanent");
+		}
+		return { texture: {}, url };
+	});
+	await registry.preloadCursorAssets();
+	const fallback = registry.getCursorAsset("arrow");
+	await registry.preloadCursorAssets({ forExport: "tahoe-inverted" });
+	await registry.preloadCursorAssets({ forExport: "tahoe" });
+	await registry.preloadCursorAssets({ forExport: "tahoe-inverted" });
+	expect(attempts).toBe(2);
+	expect(registry.hasCursorStyleLoadFailure("tahoe")).toBe(true);
+	expect(registry.hasCursorStyleLoadFailure("tahoe-inverted")).toBe(true);
+	expect(registry.getCursorAsset("arrow")).toBe(fallback);
 });
