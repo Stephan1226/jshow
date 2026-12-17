@@ -3,6 +3,9 @@ export interface CustomFont {
 	name: string;
 	fontFamily: string;
 	importUrl: string;
+	// Legacy profiles could already use a web face by its public name
+	// in a caption preset. Keep that binding only for old registrations.
+	isolated?: true;
 }
 
 const KEY = "jshow.customFonts.v1";
@@ -77,6 +80,13 @@ export function googleFontFaceName(name: string): string {
 	return protectedFamilies.has(name.toLowerCase()) ? `jshow web ${name}` : name;
 }
 
+const bundledFamilies = new Set(["inter", "dm sans", "tiktok sans"]);
+export function registeredFontFaceName(font: CustomFont) {
+	return font.isolated || bundledFamilies.has(font.fontFamily.toLowerCase())
+		? googleFontFaceName(font.fontFamily)
+		: font.fontFamily;
+}
+
 // A digit cannot begin an unquoted CSS identifier, even after a space.
 // Keep stored family names stable and leave existing CSS font stacks alone.
 export function annotationFontFamily(name: string): string {
@@ -116,7 +126,13 @@ function readList(value: unknown): CustomFont[] {
 	for (const entry of value) {
 		if (!isValidFont(entry) || hasFont(fonts, entry)) continue;
 		const { id, name, fontFamily, importUrl } = entry;
-		fonts.push({ id, name, fontFamily, importUrl });
+		fonts.push({
+			id,
+			name,
+			fontFamily,
+			importUrl,
+			...(entry.isolated === true ? { isolated: true } : {}),
+		});
 	}
 	return fonts;
 }

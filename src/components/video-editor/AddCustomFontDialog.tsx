@@ -99,6 +99,7 @@ export function AddCustomFontDialog({ onFontAdded, compact = false }: AddCustomF
 				name: normalizedFontName,
 				fontFamily: fontFamily,
 				importUrl: normalizedImportUrl,
+				isolated: true,
 			};
 
 			// Add font (this will load and verify it) - throws if it fails

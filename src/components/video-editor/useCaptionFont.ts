@@ -27,15 +27,16 @@ export function useCaptionFont(
 		() => (onlineFont ? captionGlyphSample(cues, style) : "Hg "),
 		[onlineFont, cues, style],
 	);
-	const inFlight = useRef<{ replayOnError: boolean } | null>(null);
+	const inFlight = useRef(false);
+	const replayOnError = useRef(false);
 	const [revision, setRevision] = useState(0);
 	useEffect(() => {
-		if (!onlineFont || previewOnly) return;
+		if (!fontOverride?.startsWith("google:") || previewOnly) return;
 		const retry = () => setRevision((current) => current + 1);
 		const reconnect = () => {
 			// An in-flight stylesheet or unicode range may still fail after
 			// the network returns. Joining the same promise cannot retry it.
-			if (inFlight.current) inFlight.current.replayOnError = true;
+			if (inFlight.current) replayOnError.current = true;
 			else retry();
 		};
 		window.addEventListener("online", reconnect);
@@ -43,8 +44,9 @@ export function useCaptionFont(
 		return () => {
 			window.removeEventListener("online", reconnect);
 			unsubscribe();
+			replayOnError.current = false;
 		};
-	}, [onlineFont, previewOnly]);
+	}, [previewOnly, fontOverride]);
 
 	const request = useMemo(
 		() => ({ family, fontOverride, style, sample, revision, previewOnly }),
@@ -54,8 +56,7 @@ export function useCaptionFont(
 	useEffect(() => {
 		if (!needsLoad) return;
 		const { family, fontOverride, style, sample } = request;
-		const attempt = { replayOnError: false };
-		inFlight.current = attempt;
+		inFlight.current = true;
 		let active = true;
 		const preset = getCaptionPreset(style);
 		// The shared stylesheet can still finish after an export's deadline.
@@ -78,8 +79,10 @@ export function useCaptionFont(
 			if (!active) return;
 			active = false;
 			clearTimeout(timer);
-			inFlight.current = null;
-			if (fallback && attempt.replayOnError) {
+			inFlight.current = false;
+			const reconnect = replayOnError.current;
+			replayOnError.current = false;
+			if (fallback && reconnect) {
 				setRevision((current) => current + 1);
 				return;
 			}
@@ -94,7 +97,7 @@ export function useCaptionFont(
 		);
 		return () => {
 			active = false;
-			inFlight.current = null;
+			inFlight.current = false;
 			clearTimeout(timer);
 		};
 	}, [needsLoad, request]);

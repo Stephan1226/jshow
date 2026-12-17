@@ -40,10 +40,10 @@ export function getCaptionFontFamily(
 ) {
 	const choice = normalizeCaptionFontChoice(settings?.fontOverride);
 	if (choice) {
-		const name = choice.startsWith("google:")
-			? googleFontFaceName(captionChoiceFamily(choice))
-			: choice;
-		return `"${name}", ${fallback}`;
+		const family = captionChoiceFamily(choice);
+		const name = choice.startsWith("google:") ? googleFontFaceName(family) : family;
+		// Registrations from 3.0.0 still supply the unprefixed name.
+		return name === family ? `"${name}", ${fallback}` : `"${name}", "${family}", ${fallback}`;
 	}
 	// Older TikTok presets saved the system font in fontFamily. The selected style
 	// still owns its typeface, so those projects also receive the real bundled font.

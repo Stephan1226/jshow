@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { annotationFontFamily, findCustomFont, googleFontFaceName } from "@/lib/customFontStore";
+import {
+	annotationFontFamily,
+	findCustomFont,
+	googleFontFaceName,
+	registeredFontFaceName,
+} from "@/lib/customFontStore";
 import { LOCAL_CAPTION_FONTS, normalizeCaptionFontChoice } from "./captionFontChoices";
 import { captionGlyphSample, ensureCaptionFontLoaded, getCaptionFontFamily } from "./captionFonts";
 import { applyCaptionPreset, CAPTION_PRESETS } from "./captionPresets";
@@ -26,6 +31,21 @@ describe("explicit caption typefaces", () => {
 			importUrl: "https://fonts.googleapis.com/css2?family=Inter",
 		};
 		expect(findCustomFont([entry], "inter")).toBe(entry);
+		const legacy = {
+			...entry,
+			fontFamily: "Playfair Display",
+			importUrl: "https://fonts.googleapis.com/css2?family=Playfair+Display",
+		};
+		expect(registeredFontFaceName(legacy)).toBe("Playfair Display");
+		expect(registeredFontFaceName({ ...legacy, isolated: true })).toBe(
+			"jshow web Playfair Display",
+		);
+		expect(getCaptionFontFamily({ ...base, style: "imanLuxury" })).toContain(
+			'"Playfair Display"',
+		);
+		expect(
+			getCaptionFontFamily({ ...base, fontOverride: "google:Playfair Display" }),
+		).toContain('"jshow web Playfair Display", "Playfair Display"');
 	});
 	it.each([
 		...LOCAL_CAPTION_FONTS,

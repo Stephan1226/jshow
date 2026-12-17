@@ -7,7 +7,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useScopedT } from "@/contexts/I18nContext";
-import { findCustomFont, googleFontFaceName } from "@/lib/customFontStore";
+import { findCustomFont, registeredFontFaceName } from "@/lib/customFontStore";
 import { getCustomFonts } from "@/lib/customFonts";
 import { AddCustomFontDialog } from "../AddCustomFontDialog";
 import {
@@ -80,7 +80,7 @@ export function CaptionFontPicker({
 									}
 									aria-label={`${font.name} · Google Fonts`}
 									style={{
-										fontFamily: `"${googleFontFaceName(font.fontFamily)}"`,
+										fontFamily: `"${registeredFontFaceName(font)}"`,
 									}}
 								>
 									{font.name}

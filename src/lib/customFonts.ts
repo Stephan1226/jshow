@@ -1,11 +1,11 @@
 import {
 	type CustomFont,
 	getCustomFonts,
-	googleFontFaceName,
 	hasFont,
 	isValidFont,
 	parseFontFamilyFromImport,
 	readCustomFonts,
+	registeredFontFaceName,
 	updateCustomFonts,
 } from "./customFontStore";
 
@@ -104,7 +104,7 @@ function retryFailedRanges(link: HTMLLinkElement, failed: FontFace[]) {
 export function loadFont(font: CustomFont, signal?: AbortSignal): Promise<void> {
 	if (!isValidFont(font)) return Promise.reject(new Error("Invalid Google Font"));
 	if (signal?.aborted) return Promise.reject(signal.reason);
-	const family = googleFontFaceName(font.fontFamily);
+	const family = registeredFontFaceName(font);
 	const matches = (name: string) =>
 		name.replace(/^["']|["']$/g, "").toLowerCase() === family.toLowerCase();
 	const existing = loads.get(font.id);
