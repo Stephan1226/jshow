@@ -449,6 +449,15 @@ export class PixiCursorOverlay {
 			const sprite =
 				this.visuals.cursorSprites[spriteKey] ?? this.visuals.cursorSprites.arrow!;
 
+			// Export can recover an image while this preview is mounted.
+			// Change the artwork and hotspot before applying its new geometry.
+			if (sprite.texture !== asset.texture || shadowSprite.texture !== asset.texture) {
+				sprite.texture = asset.texture;
+				shadowSprite.texture = asset.texture;
+				sprite.anchor.set(asset.anchorX, asset.anchorY);
+				shadowSprite.anchor.set(asset.anchorX, asset.anchorY);
+			}
+
 			for (const [key, currentShadowSprite] of Object.entries(
 				this.visuals.cursorShadowSprites,
 			) as Array<[CursorAssetKey, Sprite]>) {

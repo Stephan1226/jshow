@@ -67,10 +67,10 @@ export function getCursorAsset(key: CursorAssetKey): LoadedCursorAsset {
 }
 
 export function getAvailableCursorKeys(): CursorAssetKey[] {
-	const loadedKeys = SUPPORTED_CURSOR_KEYS.filter(
-		(key) => loadedCursorAssets[key] || loadedCursorSetAssets.windows11?.[key],
+	// Keep a sprite slot for keys that may still recover after preview startup.
+	return SUPPORTED_CURSOR_KEYS.filter(
+		(key) => cursorSetAssets.tahoe[key] || cursorSetAssets.windows11[key],
 	);
-	return loadedKeys.length > 0 ? loadedKeys : ["arrow"];
 }
 
 export function getCursorStyleAsset(style: SingleCursorStyle) {
