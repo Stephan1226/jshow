@@ -173,7 +173,7 @@
    on the other side stay clear for the editor tool rail. */
 body:has(> .editor-export-card) {
 	--export-alert-bottom: 16px;
-	--export-alert-room: calc(100dvh - var(--export-alert-bottom) - min(60px, 25dvh));
+	--export-alert-room: calc(100dvh - var(--export-alert-bottom) - min(60px, 35dvh));
 }
 
 body:has(> .editor-export-card) [data-slot="toast-region"] {
@@ -206,23 +206,54 @@ body:has(> .editor-export-card) [data-slot="toast-region"] {
 /* Keep the collapsed stack and its live alerts. Only expanded messages
    enter the scroll flow, including in a wide but short viewport. */
 @media (width < 800px) or (height < 500px) {
-	body:has(> .editor-export-card) [data-slot="toast-region"][data-expanded="true"],
-	body:has(> .editor-export-card)
-		[data-slot="toast"][data-frontmost="true"]:not([data-expanded="true"]) {
-		max-height: var(--export-alert-room);
-		overflow-y: auto;
-		overscroll-behavior: contain;
-	}
+	body:has(> .editor-export-card) {
+		[data-slot="toast-region"][data-expanded="true"] {
+			max-height: var(--export-alert-room);
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
 
-	body:has(> .editor-export-card)
+		[data-slot="toast"] {
+			padding-inline-end: 32px;
+			outline-offset: -3px;
+		}
+
+		[data-slot="toast-close"] {
+			inset-block-start: 5px;
+			inset-inline-end: 5px;
+		}
+
+		/* A slide from below would cross the card. Keep the backplates
+		   within the same bounds, including during entry and exit. */
+		[data-slot="toast"]:not([data-expanded="true"]) {
+			max-height: calc(var(--export-alert-room) - 8px);
+			transform: scale(var(--scale-collapsed, 1));
+			transform-origin: top center;
+			transition-property: opacity;
+
+			&[data-frontmost="true"] {
+				overflow-y: auto;
+				overscroll-behavior: contain;
+			}
+
+			&[data-index="1"] {
+				bottom: 4px;
+			}
+
+			&[data-index="2"] {
+				bottom: 8px;
+			}
+		}
+
 		[data-slot="toast"][data-expanded="true"]:not([data-hidden="true"]) {
-		position: relative;
-		height: auto;
-		transform: none;
-	}
+			position: relative;
+			height: auto;
+			transform: none;
+			transition-property: opacity;
 
-	body:has(> .editor-export-card)
-		[data-slot="toast"][data-expanded="true"]:not([data-frontmost="true"]) {
-		margin-block-start: 8px;
+			&:not([data-frontmost="true"]) {
+				margin-block-start: 8px;
+			}
+		}
 	}
 }
