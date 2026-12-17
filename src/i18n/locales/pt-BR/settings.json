@@ -310,7 +310,8 @@
 			"limit": "O texto pode conter até 500.000 caracteres e 100.000 palavras."
 		},
 		"spokenLanguage": "Idioma do áudio",
-		"detectLanguage": "Detectar idioma"
+		"detectLanguage": "Detectar idioma",
+		"fontFallback": "A fonte das legendas está indisponível. A fonte padrão será usada."
 	},
 	"crop": {
 		"title": "Cortar vídeo",

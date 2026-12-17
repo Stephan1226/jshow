@@ -1,12 +1,13 @@
 import {
+	captionGlyphSample,
 	ensureCaptionFontLoaded,
 	getCaptionFontFamily,
+	needsBundledTikTok,
 } from "@/components/video-editor/captionFonts";
 import { prepareCaptionLayout } from "@/components/video-editor/captionLayout";
 import {
 	drawCaptionBoxBorder,
 	getCaptionBackground,
-	getCaptionDisplayText,
 	getCaptionPreset,
 	getCaptionRasterMargin,
 } from "@/components/video-editor/captionPresets";
@@ -57,15 +58,7 @@ export async function ensureCaptionRasterFont(
 				await ensureCaptionFontLoaded(settings);
 				attempt.throwIfAborted();
 				if (typeof document === "undefined" || !document.fonts?.load) return;
-				const glyphs = new Set("Hg ");
-				for (const cue of cues) {
-					const text = cue.words?.length
-						? cue.words.map((word) => word.text).join(" ")
-						: cue.text;
-					for (const glyph of getCaptionDisplayText(text, settings.style))
-						glyphs.add(glyph);
-				}
-				const sample = [...glyphs].join("");
+				const sample = captionGlyphSample(cues, settings.style);
 				const { descriptor, upright } = captionFont(settings, config.width);
 				const fonts =
 					direct && descriptor !== upright ? [descriptor, upright] : [descriptor];
@@ -75,7 +68,7 @@ export async function ensureCaptionRasterFont(
 		);
 	} catch (error) {
 		signal?.throwIfAborted();
-		if (settings.style === "tiktok") throw error;
+		if (needsBundledTikTok(settings)) throw error;
 		// Pin a local fallback so a slow web font cannot change halfway through a clip.
 		console.warn("Caption font unavailable, using a local fallback for this export");
 		return getDefaultCaptionFontFamily();

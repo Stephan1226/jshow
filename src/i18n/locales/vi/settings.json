@@ -328,7 +328,8 @@
 			"limit": "Toàn bộ phụ đề có thể chứa tối đa 500.000 ký tự và 100.000 từ."
 		},
 		"spokenLanguage": "Ngôn ngữ nói",
-		"detectLanguage": "Tự phát hiện"
+		"detectLanguage": "Tự phát hiện",
+		"fontFallback": "Không thể tải phông chữ phụ đề đã chọn. Đang dùng phông chữ mặc định."
 	},
 	"crop": {
 		"title": "Cắt video",

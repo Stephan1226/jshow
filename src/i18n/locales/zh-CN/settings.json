@@ -310,7 +310,8 @@
 			"limit": "字幕总长度不得超过 50 万个字符和 10 万个单词。"
 		},
 		"spokenLanguage": "语音语言",
-		"detectLanguage": "自动检测"
+		"detectLanguage": "自动检测",
+		"fontFallback": "所选字幕字体不可用，已改用默认字体。"
 	},
 	"crop": {
 		"title": "裁剪视频",

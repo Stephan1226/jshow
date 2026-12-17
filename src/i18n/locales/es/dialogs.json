@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Agregar fuente de Google",
 		"heading": "Agregar fuente de Google",
-		"description": "Agrega una fuente personalizada de Google Fonts para usar en tus anotaciones.",
+		"description": "Añade una fuente de Google Fonts para anotaciones y subtítulos. Introduce la URL de una sola familia de fuentes.",
 		"urlLabel": "URL de importación de Google Fonts",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Obtén esto de Google Fonts: Selecciona una fuente → Haz clic en \"Obtener fuente\" → Copia la URL de @import",

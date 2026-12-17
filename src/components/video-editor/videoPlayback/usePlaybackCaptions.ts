@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "@/components/ui/toast";
 import { getCaptionPreset } from "@/components/video-editor/captionPresets";
+import { useScopedT } from "@/contexts/I18nContext";
 import { normalizeCaptionEditText } from "../captionEditing";
 import { prepareCaptionLayout } from "../captionLayout";
 import {
@@ -41,8 +43,13 @@ export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
 		setCaptionEditSession,
 		captionEditInputRef,
 	} = input;
-	const captionFont = useCaptionFont(autoCaptionSettings);
+	const captionFont = useCaptionFont(autoCaptionSettings, autoCaptions);
 
+	const t = useScopedT("settings");
+	const warn = captionFont.fallback && autoCaptionSettings?.enabled && autoCaptions.length > 0;
+	useEffect(() => {
+		if (warn) toast.warning(t("captions.fontFallback"), { id: "caption-font-fallback" });
+	}, [warn, t]);
 	const measurementContextRef = useRef<CanvasRenderingContext2D | null>(null);
 	const getMeasurementContext = useCallback(() => {
 		if (!measurementContextRef.current && typeof document !== "undefined") {
@@ -254,6 +261,7 @@ export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
 
 	return {
 		captionFontReady: captionFont.ready,
+		captionFontFamily: captionFont.fontFamily,
 		activeCaptionLayout,
 		isCaptionEditing,
 		captionEditDraft,

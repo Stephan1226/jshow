@@ -10,6 +10,14 @@ const STORAGE_KEY = "jshow_custom_fonts";
 const LEGACY_KEY = "openscreen_custom_fonts";
 const MAX_FONTS = 128;
 
+export function isGoogleFontFamily(value: string) {
+	return (
+		value.length <= 128 &&
+		value === value.trim() &&
+		/^[\p{L}\p{N}][\p{L}\p{M}\p{N} -]*$/u.test(value)
+	);
+}
+
 export function parseFontFamilyFromImport(importUrl: string): string | null {
 	if (typeof importUrl !== "string" || importUrl.length > 2048) return null;
 	try {
@@ -27,9 +35,7 @@ export function parseFontFamilyFromImport(importUrl: string): string | null {
 		if (families.length !== 1 || families[0].includes("|")) return null;
 		// Accept one family with optional CSS1/CSS2 style or variable-axis selectors.
 		const family = families[0].split(":")[0].trim().replace(/ +/g, " ");
-		return family.length <= 128 && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} -]*$/u.test(family)
-			? family
-			: null;
+		return isGoogleFontFamily(family) ? family : null;
 	} catch {
 		return null;
 	}

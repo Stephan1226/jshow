@@ -812,6 +812,8 @@ export interface AutoCaptionSettings {
 	timelineQuickAdd: boolean;
 	language: string;
 	fontFamily: string;
+	/** Explicit selection. Legacy projects keep their preset's typeface. */
+	fontOverride?: string;
 	fontSize: number;
 	bottomOffset: number;
 	horizontalPosition: number;

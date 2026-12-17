@@ -23,10 +23,11 @@ import {
 import { useScopedT } from "../../contexts/I18nContext";
 
 interface AddCustomFontDialogProps {
+	compact?: boolean;
 	onFontAdded?: (font: CustomFont) => void;
 }
 
-export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
+export function AddCustomFontDialog({ onFontAdded, compact = false }: AddCustomFontDialogProps) {
 	const t = useScopedT("dialogs");
 	const [open, setOpen] = useState(false);
 	const [importUrl, setImportUrl] = useState("");
@@ -143,9 +144,15 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="sm" className="w-full h-9 text-xs">
-					<Plus className="w-3 h-3 mr-1" />
-					{t("addFont.title")}
+				<Button
+					variant="outline"
+					size="sm"
+					aria-label={t("addFont.title")}
+					title={t("addFont.title")}
+					className={compact ? "size-8 min-w-8 p-0" : "w-full h-9 text-xs"}
+				>
+					<Plus className={compact ? "size-4" : "w-3 h-3 mr-1"} />
+					{!compact && t("addFont.title")}
 				</Button>
 			</DialogTrigger>
 			<DialogContent>

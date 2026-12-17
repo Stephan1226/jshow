@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Ajouter une police Google",
 		"heading": "Ajouter une police Google",
-		"description": "Ajoutez une police personnalisée depuis Google Fonts pour l’utiliser dans vos annotations.",
+		"description": "Ajoutez une police Google Fonts pour les annotations et les sous-titres. Saisissez l’URL d’une seule famille de polices.",
 		"urlLabel": "URL d’importation Google Fonts",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Récupérez-la sur Google Fonts : sélectionnez une police → cliquez sur « Obtenir la police » → copiez l’URL @import",

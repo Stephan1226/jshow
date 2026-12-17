@@ -310,7 +310,8 @@
 			"limit": "La transcription est limitée à 500 000 caractères et 100 000 mots."
 		},
 		"spokenLanguage": "Langue parlée",
-		"detectLanguage": "Détection auto"
+		"detectLanguage": "Détection auto",
+		"fontFallback": "La police de sous-titres choisie est indisponible. La police par défaut sera utilisée."
 	},
 	"crop": {
 		"title": "Recadrer la vidéo",

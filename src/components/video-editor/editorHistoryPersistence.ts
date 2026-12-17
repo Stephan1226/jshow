@@ -1,3 +1,4 @@
+import { normalizeCaptionFontChoice } from "./captionFontChoices";
 import {
 	areEditorHistorySnapshotsEqual,
 	createEditorHistoryStack,
@@ -26,7 +27,10 @@ const selections = [
 ] as const;
 type StoredSnapshot = Record<(typeof collections)[number], number[]> &
 	Record<(typeof settings)[number], number> &
-	Record<(typeof selections)[number], string | null> & { captionsEnabled?: boolean };
+	Record<(typeof selections)[number], string | null> & {
+		captionsEnabled?: boolean;
+		captionFontOverride?: string | null;
+	};
 
 /** Pool shared region/caption objects so 3000 edits do not duplicate all project media. */
 export type PersistedEditorHistory = {
@@ -48,6 +52,7 @@ export function createProjectHistorySnapshot(
 		audioRegions: editor.audioRegions ?? [],
 		autoCaptions: editor.autoCaptions ?? [],
 		captionsEnabled: editor.autoCaptionSettings?.enabled ?? false,
+		captionFontOverride: editor.autoCaptionSettings?.fontOverride ?? null,
 		sourceAudioTrackSettingsByClip: editor.sourceAudioTrackSettingsByClip ?? {},
 		defaultSourceAudioTrackSettings: editor.defaultSourceAudioTrackSettings ?? {},
 		selectedZoomId: null,
@@ -73,7 +78,10 @@ export function persistEditorHistory(
 		return id;
 	};
 	const encode = (snapshot: EditorHistorySnapshot): StoredSnapshot => {
-		const result = { captionsEnabled: snapshot.captionsEnabled } as StoredSnapshot;
+		const result = {
+			captionsEnabled: snapshot.captionsEnabled,
+			captionFontOverride: snapshot.captionFontOverride,
+		} as StoredSnapshot;
 		for (const key of collections) result[key] = snapshot[key].map(intern);
 		for (const key of settings) result[key] = intern(snapshot[key]);
 		for (const key of selections) result[key] = snapshot[key];
@@ -126,6 +134,11 @@ export function restoreEditorHistory(
 				typeof snapshot.captionsEnabled === "boolean"
 					? snapshot.captionsEnabled
 					: (editor.autoCaptionSettings?.enabled ?? false);
+			// Null means the preset default. Absent keys predate font undo.
+			normalized.captionFontOverride =
+				snapshot.captionFontOverride === undefined
+					? (editor.autoCaptionSettings?.fontOverride ?? null)
+					: (normalizeCaptionFontChoice(snapshot.captionFontOverride) ?? null);
 			for (const key of selections)
 				normalized[key] = typeof snapshot[key] === "string" ? snapshot[key] : null;
 			recordEditorHistorySnapshot(shared, normalized, { applyingHistory: true });

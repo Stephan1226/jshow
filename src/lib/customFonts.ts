@@ -29,6 +29,14 @@ type FontLoad = {
 };
 const loads = new Map<string, FontLoad>();
 
+const listeners = new Set<() => void>();
+export function onCustomFontsChanged(listener: () => void) {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+}
+
 function discard(id: string) {
 	const task = loads.get(id);
 	if (!task) return;
@@ -40,6 +48,7 @@ function discard(id: string) {
 export function removeCustomFont(fontId: string): CustomFont[] {
 	const fonts = updateCustomFonts((current) => current.filter((item) => item.id !== fontId));
 	discard(fontId);
+	for (const listener of listeners) listener();
 	return fonts;
 }
 
@@ -53,10 +62,12 @@ export async function addCustomFont(font: CustomFont, signal?: AbortSignal): Pro
 	await loadFont(font, signal);
 	try {
 		signal?.throwIfAborted();
-		return updateCustomFonts((current) => {
+		const fonts = updateCustomFonts((current) => {
 			ensureUnique(current);
 			return [...current, font];
 		});
+		for (const listener of listeners) listener();
+		return fonts;
 	} catch (error) {
 		discard(font.id);
 		throw error;

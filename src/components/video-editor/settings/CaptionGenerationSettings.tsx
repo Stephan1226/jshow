@@ -22,6 +22,7 @@ import { applyCaptionPreset } from "../captionPresets";
 import { type CaptionEditorActions, CaptionTools } from "../captions/CaptionTools";
 import { SliderControl } from "../SliderControl";
 import { type AutoCaptionAnimation, type AutoCaptionSettings, type CaptionCue } from "../types";
+import { CaptionFontPicker } from "./CaptionFontPicker";
 import { CaptionStylePicker } from "./CaptionStylePicker";
 
 interface CaptionGenerationSettingsProps {
@@ -285,6 +286,10 @@ export function CaptionGenerationSettings({
 				/>
 				{advanced && (
 					<>
+						<CaptionFontPicker
+							value={autoCaptionSettings.fontOverride}
+							onChange={(fontOverride) => updateAutoCaptionSettings({ fontOverride })}
+						/>
 						<div className="flex items-center justify-between gap-3">
 							<div className="text-xs text-muted-foreground">
 								{tSettings("captions.animation", "Animation")}

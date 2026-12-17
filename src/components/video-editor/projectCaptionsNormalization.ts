@@ -1,3 +1,4 @@
+import { normalizeCaptionFontChoice } from "./captionFontChoices";
 import { getCaptionPreset } from "./captionPresets";
 import type { ProjectEditorState } from "./projectPersistenceTypes";
 import { clamp, isFiniteNumber, normalizeAutoCaptionAnimation } from "./projectPersistenceUtils";
@@ -80,6 +81,7 @@ export function normalizeProjectCaptions(editor: Partial<ProjectEditorState>) {
 		rawAutoCaptionSettings.style === undefined && editor.autoCaptionSettings
 			? "classic"
 			: getCaptionPreset(rawAutoCaptionSettings.style).id;
+	const fontOverride = normalizeCaptionFontChoice(rawAutoCaptionSettings.fontOverride);
 	const defaults = { ...DEFAULT_AUTO_CAPTION_SETTINGS, ...getCaptionPreset(style).settings };
 	const normalizedAutoCaptionSettings: AutoCaptionSettings = {
 		style,
@@ -97,6 +99,7 @@ export function normalizeProjectCaptions(editor: Partial<ProjectEditorState>) {
 				? rawAutoCaptionSettings.language.trim()
 				: defaults.language,
 		fontFamily: getDefaultCaptionFontFamily(),
+		...(fontOverride ? { fontOverride } : {}),
 		fontSize: isFiniteNumber(rawAutoCaptionSettings.fontSize)
 			? clamp(rawAutoCaptionSettings.fontSize, 16, 72)
 			: defaults.fontSize,

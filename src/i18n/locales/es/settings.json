@@ -310,7 +310,8 @@
 			"limit": "El texto admite hasta 500 000 caracteres y 100 000 palabras."
 		},
 		"spokenLanguage": "Idioma del audio",
-		"detectLanguage": "Detección automática"
+		"detectLanguage": "Detección automática",
+		"fontFallback": "La fuente de los subtítulos no está disponible. Se usará la predeterminada."
 	},
 	"crop": {
 		"title": "Recortar video",

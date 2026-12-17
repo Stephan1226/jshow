@@ -328,7 +328,8 @@
 			"limit": "The transcript can contain up to 500,000 characters and 100,000 words."
 		},
 		"spokenLanguage": "Spoken language",
-		"detectLanguage": "Auto-detect"
+		"detectLanguage": "Auto-detect",
+		"fontFallback": "The selected caption font is unavailable. Using the default font."
 	},
 	"crop": {
 		"title": "Crop Video",

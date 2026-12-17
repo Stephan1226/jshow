@@ -12,7 +12,6 @@ import {
 	DEFAULT_WALLPAPER_RELATIVE_PATH,
 	isVideoWallpaperSource,
 } from "@/lib/wallpapers";
-import { getCaptionFontFamily } from "../captionFonts";
 import type { PlaybackProps } from "./playbackProps";
 import { getEffectiveNativeAspectRatio } from "./playbackTypes";
 import { getSceneEffectMetrics } from "./sceneEffects";
@@ -27,7 +26,6 @@ export type usePlaybackWallpaperInput = Pick<
 	| "backgroundBlur"
 	| "showShadow"
 	| "shadowIntensity"
-	| "autoCaptionSettings"
 	| "lockedVideoDimensionsRef"
 	| "cropRegion"
 	| "videoRef"
@@ -42,7 +40,6 @@ export function usePlaybackWallpaper(input: usePlaybackWallpaperInput) {
 		backgroundBlur,
 		showShadow,
 		shadowIntensity,
-		autoCaptionSettings,
 		lockedVideoDimensionsRef,
 		cropRegion,
 		videoRef,
@@ -167,8 +164,6 @@ export function usePlaybackWallpaper(input: usePlaybackWallpaperInput) {
 		shadowIntensity: showShadow ? shadowIntensity : 0,
 	});
 
-	const captionFontFamily = getCaptionFontFamily(autoCaptionSettings);
-
 	// Overscan blurred wallpaper layers so the browser never samples transparent
 	// pixels beyond the preview bounds, which otherwise looks like a vignette.
 	const backgroundBlurOverscan = sceneEffects.backgroundOverscanPx;
@@ -199,7 +194,6 @@ export function usePlaybackWallpaper(input: usePlaybackWallpaperInput) {
 		isImageUrl,
 		backgroundStyle,
 		sceneEffects,
-		captionFontFamily,
 		backgroundBlurOverscan,
 		nativeAspectRatio,
 	};

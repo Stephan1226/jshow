@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Google Font Ekle",
 		"heading": "Google Font Ekle",
-		"description": "Açıklamalarınızda kullanmak için Google Fonts'tan özel bir yazı tipi ekleyin.",
+		"description": "Ek açıklamalar ve altyazılar için Google Fonts’tan yazı tipi ekleyin. Tek bir yazı tipi ailesinin URL’sini girin.",
 		"urlLabel": "Google Fonts İçe Aktarma URL'si",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Bunu Google Fonts'tan alın: Yazı tipi seçin → \"Get font\"a tıklayın → @import URL'sini kopyalayın",

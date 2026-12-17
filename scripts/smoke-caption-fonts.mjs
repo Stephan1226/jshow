@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { _electron as electron, expect } from "@playwright/test";
+import { fixtureEnvironment } from "./fixtures/environment.mjs";
+import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
+import { convert, renderFixture, size } from "./metal-export-fixture.mjs";
+
+if (process.platform !== "darwin" || process.arch !== "arm64") {
+	console.log("SKIP · Apple Silicon required");
+	process.exit(0);
+}
+
+const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-caption-fonts-"));
+const source = path.join(dir, "recordings", "letters.mp4");
+const project = path.join(dir, "Typeface.jshow");
+const url = "https://fonts.googleapis.com/css2?family=Fjalla+One&display=swap";
+const errors = [];
+const readProject = async () => JSON.parse(await readFile(project, "utf8"));
+// Mix wide and narrow letters so a fallback cannot match by chance.
+const label = "WWMiiiiiiiiiiiiii";
+let app;
+
+async function openEditor() {
+	app = await electron.launch({
+		args: [".", "--user-data-dir=" + dir],
+		env: { ...fixtureEnvironment(dir), JSHOW_DEV_OPEN_RECORDING_INPUT: source },
+		timeout: 25000,
+	});
+	await checkFixtureProfile(app, dir);
+	const page = await app.firstWindow({ timeout: 20000 });
+	page.on("pageerror", (err) => errors.push(err.message));
+	page.setDefaultTimeout(15000);
+	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
+	await app.evaluate(
+		({ app }, target) => app.emit("open-file", { preventDefault: () => undefined }, target),
+		project,
+	);
+	await expect(page.locator(".editor-header-title")).toContainText("Typeface");
+	await expect(page.locator('[data-variant="caption"]')).toHaveCount(1);
+	const preview = page.getByRole("button", { name: "Edit current caption", exact: true });
+	await expect(preview).toHaveText(label, { timeout: 15000 });
+	return { page, preview };
+}
+
+async function closeEditor() {
+	await quitElectron(app, dir, { discardScratch: true });
+	app = undefined;
+}
+
+async function selectAndSave() {
+	const { page, preview } = await openEditor();
+	await page.getByRole("radio", { name: "Captions", exact: true }).click();
+	const advanced = page.getByRole("switch", { name: "Advanced settings" });
+	if (!(await advanced.isChecked())) await advanced.press("Space");
+	const picker = page.locator('[aria-haspopup="listbox"][aria-label="Font"]');
+	const select = async (name) => {
+		await picker.click();
+		await page.getByRole("option", { name, exact: true }).click();
+	};
+	await select("Courier New");
+	await expect(preview).toHaveCSS("font-family", /Courier New/);
+	await page.getByRole("button", { name: "TikTok", exact: true }).click();
+	await expect(preview).toHaveCSS("font-family", /Courier New/);
+	await select("Default");
+	await expect(preview).toHaveCSS("font-family", /TikTok Sans/);
+	await page.getByRole("button", { name: "Minimal", exact: true }).click();
+	await page.getByRole("button", { name: "Add Google Font", exact: true }).click();
+	const dialog = page.getByRole("dialog", { name: "Add Google Font" });
+	await dialog.locator("#import-url").fill(url);
+	await dialog.getByRole("button", { name: "Add Font", exact: true }).click();
+	await expect(dialog).toBeHidden({ timeout: 15000 });
+	await expect(preview).toHaveCSS("font-family", /Fjalla One/);
+	await app.evaluate(({ BrowserWindow }) => {
+		const editor = BrowserWindow.getAllWindows().find((w) =>
+			w.webContents.getURL().includes("windowType=editor"),
+		);
+		editor.webContents.send("menu-save-project");
+	});
+	await expect
+		.poll(async () => (await readProject()).editor.autoCaptionSettings.fontOverride, {
+			timeout: 15000,
+		})
+		.toBe("google:Fjalla One");
+	assert(!JSON.stringify(await readProject()).includes("fonts.googleapis.com"));
+	await closeEditor();
+	const restarted = await openEditor();
+	await expect(restarted.preview).toHaveCSS("font-family", /Fjalla One/);
+	await expect
+		.poll(() =>
+			restarted.page.evaluate(() =>
+				Array.from(document.fonts).some(
+					(face) =>
+						face.family.replaceAll('"', "") === "Fjalla One" &&
+						face.status === "loaded",
+				),
+			),
+		)
+		.toBe(true);
+	await restarted.page.keyboard.press("Meta+z");
+	await expect(restarted.preview).toHaveCSS("font-family", /SF Pro Text/);
+	await expect(restarted.preview).not.toHaveCSS("font-family", /Fjalla One/);
+	await restarted.page.keyboard.press("Meta+Shift+z");
+	await expect(restarted.preview).toHaveCSS("font-family", /Fjalla One/);
+	await closeEditor();
+	assert.deepEqual(errors, []);
+	console.log("PASS · Local font override, preset reset, Google Font, save and restart");
+}
+
+async function measure(mode, variant) {
+	const bytes = await renderFixture({ dir, project, source, frames: 60 }, mode, variant);
+	const widths = [];
+	for (const index of [12, 24, 36, 55]) {
+		const pixels = bytes.subarray(index * size, (index + 1) * size);
+		let min = 640,
+			max = -1;
+		for (let i = 0; i < size; i++) {
+			if (pixels[i] < 180) continue;
+			min = Math.min(min, i % 640);
+			max = Math.max(max, i % 640);
+		}
+		widths.push(max >= min ? max - min + 1 : 0);
+	}
+	console.log(variant, mode, "visible text widths at 640px", widths);
+	assert.equal(widths[3], 0);
+	assert(widths[0] > 15 && widths.slice(0, 3).every((x) => Math.abs(x - widths[0]) <= 2));
+	return { width: widths[0], mask: bytes.slice(24 * size, 25 * size) };
+}
+
+// Compare the shapes of the letters, excluding the black background.
+function difference(a, b) {
+	let union = 0,
+		changed = 0;
+	for (let i = 0; i < size; i++) {
+		const left = a[i] >= 180,
+			right = b[i] >= 180;
+		if (left || right) union++;
+		if (left !== right) changed++;
+	}
+	return changed / union;
+}
+
+try {
+	await mkdir(path.dirname(source));
+	await writeFile(
+		path.join(dir, "app-settings.json"),
+		JSON.stringify({ "jshow.locale": "en", "jshow.checkUpdates": false }),
+	);
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=black:s=1280x720:r=30:d=2",
+		"-c:v",
+		"libx264",
+		"-crf",
+		"12",
+		"-preset",
+		"ultrafast",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+		source,
+	);
+	await writeFile(
+		project,
+		JSON.stringify({
+			version: 2,
+			videoPath: source,
+			editor: {
+				wallpaper: "#000000",
+				padding: 0,
+				shadowIntensity: 0,
+				showCursor: false,
+				clipRegions: [{ id: "clip", startMs: 0, endMs: 2000, sourceStartMs: 0, speed: 1 }],
+				autoCaptions: [
+					{ id: "letters", text: label, startMs: 0, endMs: 1600, exactTiming: true },
+				],
+				autoCaptionSettings: {
+					style: "minimal",
+					enabled: true,
+					fontSize: 60,
+					maxWidth: 92,
+					animationStyle: "none",
+				},
+			},
+		}),
+	);
+	// Drive the editor with Playwright. JSHOW_TEST_APP selects the signed executable for the subsequent full exports.
+	await selectAndSave();
+	const widths = {};
+	const masks = {};
+	const data = await readProject();
+	for (const [variant, choice] of [
+		["google", "google:Fjalla One"],
+		["mono", "Courier New"],
+		["default", undefined],
+		["unregistered", "google:Not In This Profile"],
+	]) {
+		data.editor.autoCaptionSettings.fontOverride = choice;
+		await writeFile(project, JSON.stringify(data));
+		const metal = await measure("metal", variant);
+		const stream = await measure("stream", variant);
+		assert(Math.abs(stream.width - metal.width) <= 2);
+		const mismatch = difference(metal.mask, stream.mask);
+		console.log(variant, "exporter mask difference", mismatch);
+		assert(mismatch < 0.15);
+		widths[variant] = metal.width;
+		masks[variant] = metal.mask;
+	}
+	assert(difference(masks.google, masks.default) > 0.25);
+	assert(difference(masks.unregistered, masks.default) < 0.1);
+	assert(widths.mono > widths.google * 1.6);
+	assert(Math.abs(widths.google - widths.default) > 5);
+	assert(Math.abs(widths.unregistered - widths.default) <= 2);
+	console.log(
+		"PASS · The selected face changes decoded caption pixels in both exporters and unregistered families fall back",
+	);
+} finally {
+	await closeEditor();
+	await rm(dir, { recursive: true, force: true, maxRetries: 4 });
+}

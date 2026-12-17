@@ -110,3 +110,18 @@ it.each([
 	expect(sample(clock - 0.001)?.layout.cue.id).toBe("first");
 	expect(sample(clock + 46)).toBeNull();
 });
+
+it("falls back to local metrics when an unregistered Google font replaces a bundled preset", async () => {
+	vi.spyOn(console, "warn").mockImplementation(() => {});
+	vi.stubGlobal("window", {
+		electronAPI: { getAppSettingWithStatus: () => ({ success: true, found: true, value: [] }) },
+	});
+	const settings = {
+		...config.autoCaptionSettings,
+		style: "tiktok" as const,
+		fontOverride: "google:Unavailable",
+	};
+	expect(await ensureCaptionRasterFont({ ...config, autoCaptionSettings: settings })).toEqual(
+		getDefaultCaptionFontFamily(),
+	);
+});

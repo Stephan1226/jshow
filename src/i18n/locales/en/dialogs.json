@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Add Google Font",
 		"heading": "Add Google Font",
-		"description": "Add a custom font from Google Fonts to use in your annotations.",
+		"description": "Add a Google Font for annotations and captions. Enter the URL for one font family.",
 		"urlLabel": "Google Fonts Import URL",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Get this from Google Fonts: Select a font → Click \"Get font\" → Copy the @import URL",
