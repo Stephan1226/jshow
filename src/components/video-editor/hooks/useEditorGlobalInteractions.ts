@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import type { useShortcuts } from "@/contexts/ShortcutsContext";
 import { matchesShortcut } from "@/lib/shortcuts";
 import type { useTimelineState } from "../state/useTimelineState";
@@ -25,7 +25,8 @@ export function useEditorGlobalInteractions({
 }: Input) {
 	const heldPlaybackKey = useRef<string | null>(null);
 
-	useEffect(() => {
+	// Match the keyboard listener to the same commit as the visible controls.
+	useLayoutEffect(() => {
 		const consumePlaybackKey = (event: KeyboardEvent) => {
 			event.preventDefault();
 			// React Aria buttons also handle Space. Own both halves of this shortcut

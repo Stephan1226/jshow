@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { mapTimelineTimeToSourceTime } from "../types";
 import { createClipPlayback, findPreviewClipAtTimelineTime } from "./clipPlayback";
 import type { PlaybackProps } from "./playbackProps";
@@ -51,7 +51,8 @@ export function usePreviewMediaState(
 
 	const currentTimeRef = useRef(0);
 
-	useEffect(() => {
+	// A newly enabled Play button must see the first restored clip immediately.
+	useLayoutEffect(() => {
 		clipRegionsRef.current = clipRegions;
 		clipPlaybackRef.current?.refresh();
 	}, [clipRegions]);
