@@ -115,8 +115,15 @@ async function quitDuringRecognition(child, profile, regenerate) {
 }
 
 const parakeet = process.argv.includes("--parakeet");
+const small = process.argv.includes("--whisper-small");
+assert(!(small && parakeet), "Select one speech model");
+const modelId = parakeet ? "parakeet-v3" : small ? "whisper-small" : "whisper-base";
 const cachedModel = parakeet && process.env.JSHOW_PARAKEET_SMOKE_MODEL;
 const voice = parakeet ? "Daniel" : "Yuna";
+// Both VM models use the same voice and rate. The optional CLI flag
+// requests the slower reading from the earlier comparison.
+const rate = parakeet ? "155" : process.argv.includes("--yuna-140") ? "140" : "160";
+console.log("Speech fixture", { modelId, voice, rate });
 if (process.platform !== "darwin") throw new Error(`Use a Mac with the ${voice} voice installed.`);
 const packaged = process.env.JSHOW_TEST_APP;
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-speech-"));
@@ -124,11 +131,7 @@ const media = path.join(profile, "recordings", parakeet ? "Long pauses.mp4" : "�
 const separateMic = !parakeet && process.env.JSHOW_TEST_MIC_TRACK === "1";
 const combined = separateMic ? path.join(profile, "combined.mp4") : media;
 const wav = path.join(profile, "speech.wav");
-const modelDir = path.join(
-	profile,
-	"captions",
-	parakeet ? "parakeet-tdt-0.6b-v3-int8" : "whisper-base",
-);
+const modelDir = path.join(profile, "captions", parakeet ? "parakeet-tdt-0.6b-v3-int8" : modelId);
 const english = "Welcome to the screen recording. We can edit the video and add subtitles.";
 let browser;
 let child;
@@ -175,7 +178,7 @@ try {
 			"-v",
 			voice,
 			"-r",
-			parakeet ? "155" : "160",
+			rate,
 			"--file-format=WAVE",
 			"--data-format=LEI16@16000",
 			"-o",
@@ -185,6 +188,12 @@ try {
 				: "안녕하세요. 지금부터 화면 녹화를 시작하겠습니다. 자막을 편집하고 원본 영상을 확인해 보세요.",
 		],
 		{ timeout: 20000, signal: fixture.signal },
+	);
+	console.log(
+		"Synthesized WAV SHA-256",
+		createHash("sha256")
+			.update(await readFile(wav))
+			.digest("hex"),
 	);
 	await run(
 		ffmpeg,
@@ -320,7 +329,13 @@ try {
 			"Parakeet v3",
 		);
 	} else {
-		await expect(page.getByRole("button", { name: /음성 모델/ })).toContainText("Whisper Base");
+		const model = page.getByRole("button", { name: /음성 모델/ });
+		await expect(model).toContainText("Whisper Base");
+		if (small) {
+			await model.click();
+			await page.getByRole("option", { name: "Whisper Small", exact: true }).click();
+			await expect(model).toContainText("Whisper Small");
+		}
 		const language = page.getByRole("button", { name: /음성 언어/ });
 		await expect(language).toContainText("자동 감지");
 		await language.click();
@@ -342,13 +357,15 @@ try {
 			);
 		});
 		await button(
-			parakeet ? "Download 670 MB & generate captions" : "148MB 다운로드 및 자막 생성",
+			parakeet
+				? "Download 670 MB & generate captions"
+				: (small ? "488" : "148") + "MB 다운로드 및 자막 생성",
 		).click();
 		if (!parakeet) await expect(page.getByRole("button", { name: /음성 언어/ })).toBeDisabled();
 		await expect
 			.poll(() => page.evaluate(() => window.speechProgress.at(-1)?.status), {
 				intervals: [250, 500, 1000, 1500],
-				timeout: parakeet ? 360000 : 180000,
+				timeout: parakeet || small ? 360000 : 180000,
 			})
 			.toMatch(/downloaded|error/);
 		const progress = await page.evaluate(() => window.speechProgress);
@@ -356,9 +373,7 @@ try {
 		assert.equal(progress.at(-1).progress, 100);
 		assert(
 			progress.every(
-				(p, i) =>
-					p.modelId === (parakeet ? "parakeet-v3" : "whisper-base") &&
-					(!i || p.progress >= progress[i - 1].progress),
+				(p, i) => p.modelId === modelId && (!i || p.progress >= progress[i - 1].progress),
 			),
 		);
 		events = progress.length;
@@ -368,7 +383,9 @@ try {
 		assert.equal(marker.verified, true);
 		if (!parakeet) {
 			const digest = createHash("sha256");
-			for await (const chunk of createReadStream(path.join(modelDir, "ggml-base.bin")))
+			for await (const chunk of createReadStream(
+				path.join(modelDir, small ? "ggml-small.bin" : "ggml-base.bin"),
+			))
 				digest.update(chunk);
 			assert.equal(digest.digest("hex"), marker.sha256);
 		}
@@ -531,7 +548,7 @@ try {
 	console.log(
 		parakeet
 			? "PASS · English Parakeet v3, two window boundaries, local transcription, saved timings"
-			: "PASS · Korean Whisper Base download, hash, local transcription and editing",
+			: `PASS · Korean ${modelId} download, hash, local transcription and editing`,
 		{
 			cues: values.length,
 			words: words.length,
