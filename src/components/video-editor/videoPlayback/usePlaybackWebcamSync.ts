@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { enablePitchPreservingPlayback } from "@/lib/mediaTiming";
 import { findClipAtTimelineTime } from "../types";
 import type { PlaybackProps } from "./playbackProps";
@@ -8,7 +8,10 @@ import type { usePlaybackLayout } from "./usePlaybackLayout";
 import type { usePlaybackState } from "./usePlaybackState";
 import type { usePlaybackWebcamLayout } from "./usePlaybackWebcamLayout";
 import {
+	createWebcamSeeker,
+	decodedWebcamSize,
 	getWebcamMediaTargetTimeSeconds,
+	getWebcamSeekTime,
 	isWebcamMediaSynchronized,
 	shouldSeekWebcamMedia,
 } from "./webcamSync";
@@ -71,9 +74,17 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 		applyWebcamBubbleLayout(animationStateRef.current.appliedScale || 1);
 	}, [applyWebcamBubbleLayout, pixiReady, videoReady, animationStateRef]);
 
+	const seeker = useRef(createWebcamSeeker());
+	const overlayMounted = pixiReady && videoReady;
 	const syncWebcamMedia = useCallback(() => {
 		const webcamVideo = webcamVideoRef.current;
-		if (!webcamVideo || !webcamEnabled || !webcamVideoPath) {
+		if (
+			!overlayMounted ||
+			!webcamVideo ||
+			!webcamEnabled ||
+			!webcamVideoPath ||
+			webcamVideo.currentSrc !== webcamVideo.src
+		) {
 			return;
 		}
 
@@ -84,10 +95,7 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 			timeOffsetMs: webcamTimeOffsetMs,
 			loop: webcam?.loop,
 		});
-		const mediaTargetTime =
-			targetTime <= 0 && webcamDuration !== null && webcamDuration > 0
-				? Math.min(1 / 60, webcamDuration)
-				: targetTime;
+		const mediaTargetTime = getWebcamSeekTime(targetTime, webcamVideo);
 
 		if (
 			webcamSynchronizedPathRef.current !== webcamVideoPath &&
@@ -99,17 +107,11 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 			})
 		) {
 			webcamVideo.pause();
-			if (
-				webcamVideo.readyState >= HTMLMediaElement.HAVE_METADATA &&
-				!webcamVideo.seeking &&
-				Math.abs(webcamVideo.currentTime - mediaTargetTime) > 0.01
-			) {
-				try {
-					webcamVideo.currentTime = mediaTargetTime;
-				} catch {
-					// The next media-ready event retries once the source accepts seeks.
-				}
-			}
+			seeker.current.sync(
+				webcamVideo,
+				mediaTargetTime,
+				webcamVideo.readyState >= HTMLMediaElement.HAVE_METADATA,
+			);
 			return;
 		}
 
@@ -131,7 +133,9 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 		}
 
 		const previousTimelineTime = lastWebcamSyncTimeRef.current;
-		if (
+		seeker.current.sync(
+			webcamVideo,
+			mediaTargetTime,
 			shouldSeekWebcamMedia({
 				desiredTime: mediaTargetTime,
 				isPlaying,
@@ -139,14 +143,9 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 				previousTimelineTime,
 				timelineTime: targetTime,
 				webcamCurrentTime: webcamVideo.currentTime,
-			})
-		) {
-			try {
-				webcamVideo.currentTime = mediaTargetTime;
-			} catch {
-				// no-op
-			}
-		}
+			}),
+			isPlaying,
+		);
 
 		if (isPlaying) {
 			const playPromise = webcamVideo.play();
@@ -159,6 +158,7 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 
 		lastWebcamSyncTimeRef.current = targetTime;
 	}, [
+		overlayMounted,
 		timelineTime,
 		clipRegions,
 		isPlaying,
@@ -176,38 +176,54 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 	const handleWebcamMediaReady = useCallback(
 		(event: React.SyntheticEvent<HTMLVideoElement>) => {
 			const video = event.currentTarget;
-			if (video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2) {
-				setWebcamVideoDimensions({
-					width: video.videoWidth,
-					height: video.videoHeight,
-				});
+			if (video !== webcamVideoRef.current || video.currentSrc !== video.src) return;
+			if (event.type === "progress") {
+				if (
+					video.paused &&
+					video.readyState >= HTMLMediaElement.HAVE_METADATA &&
+					!video.seeking
+				)
+					syncWebcamMedia();
+				return;
 			}
+			const size = decodedWebcamSize(video);
+			if (size) setWebcamVideoDimensions(size);
 			syncWebcamMedia();
 			// Paused preview ticks can finish before the independent camera decoder.
 			applyWebcamBubbleLayout(animationStateRef.current.appliedScale || 1);
 		},
-		[syncWebcamMedia, setWebcamVideoDimensions, applyWebcamBubbleLayout, animationStateRef],
+		[
+			syncWebcamMedia,
+			setWebcamVideoDimensions,
+			applyWebcamBubbleLayout,
+			animationStateRef,
+			webcamVideoRef,
+		],
 	);
 
-	useEffect(() => {
-		syncWebcamMedia();
-	}, [syncWebcamMedia]);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: The media path intentionally triggers source-specific state reset.
-	useEffect(() => {
+	// Reset before synchronization so a cached first frame cannot be cleared afterwards.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: A replacement camera element needs fresh readiness even at the same path.
+	useLayoutEffect(() => {
+		seeker.current.reset();
 		webcamMotionBlurRef.current.reset();
 		webcamSynchronizedPathRef.current = null;
 		setWebcamSynchronizedPath(null);
-		setWebcamVideoDimensions(null);
+		setWebcamVideoDimensions(decodedWebcamSize(webcamVideoRef.current));
 		lastWebcamSyncTimeRef.current = null;
 	}, [
+		overlayMounted,
 		webcamVideoPath,
+		webcamVideoRef,
 		webcamMotionBlurRef,
 		webcamSynchronizedPathRef,
 		setWebcamSynchronizedPath,
 		setWebcamVideoDimensions,
 		lastWebcamSyncTimeRef,
 	]);
+
+	useEffect(() => {
+		syncWebcamMedia();
+	}, [syncWebcamMedia]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: The wallpaper identity intentionally resets media synchronization.
 	useEffect(() => {

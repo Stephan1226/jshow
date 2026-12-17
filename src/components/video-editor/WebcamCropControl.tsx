@@ -1,11 +1,14 @@
 import { Surface } from "@heroui/react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useScopedT } from "@/contexts/I18nContext";
 import { cn } from "@/lib/utils";
 import type { CropRegion } from "./types";
 import {
+	createWebcamSeeker,
+	decodedWebcamSize,
 	getWebcamPreviewTargetTimeSeconds,
+	getWebcamSeekTime,
 	isWebcamMediaSynchronized,
 } from "./videoPlayback/webcamSync";
 import { normalizeWebcamCropRegion } from "./webcamOverlay";
@@ -132,6 +135,7 @@ export function WebcamCropControl({
 	const te = useScopedT("editing");
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+	const seeker = useRef(createWebcamSeeker());
 	const dragStateRef = useRef<DragState | null>(null);
 	const pendingCropRef = useRef<CropRegion | null>(null);
 	const pendingFrameRef = useRef<number | null>(null);
@@ -171,7 +175,7 @@ export function WebcamCropControl({
 	};
 	const syncPreviewMedia = useCallback(() => {
 		const video = previewVideoRef.current;
-		if (!video || !previewSrc) {
+		if (!video || !previewSrc || video.currentSrc !== video.src) {
 			return;
 		}
 
@@ -181,10 +185,7 @@ export function WebcamCropControl({
 			webcamDuration,
 			timeOffsetMs: previewTimeOffsetMs,
 		});
-		const mediaTargetTime =
-			targetTime <= 0 && webcamDuration !== null && webcamDuration > 0
-				? Math.min(1 / 60, webcamDuration)
-				: targetTime;
+		const mediaTargetTime = getWebcamSeekTime(targetTime, video);
 
 		if (
 			synchronizedPreviewSrcRef.current !== previewSrc &&
@@ -196,17 +197,11 @@ export function WebcamCropControl({
 			})
 		) {
 			video.pause();
-			if (
-				video.readyState >= HTMLMediaElement.HAVE_METADATA &&
-				!video.seeking &&
-				Math.abs(video.currentTime - mediaTargetTime) > 0.01
-			) {
-				try {
-					video.currentTime = mediaTargetTime;
-				} catch {
-					/* The next media-ready event retries once the source accepts seeks. */
-				}
-			}
+			seeker.current.sync(
+				video,
+				mediaTargetTime,
+				video.readyState >= HTMLMediaElement.HAVE_METADATA,
+			);
 			return;
 		}
 
@@ -216,13 +211,12 @@ export function WebcamCropControl({
 		}
 		const driftThreshold = previewPlaying ? 0.35 : 0.01;
 
-		if (Math.abs(video.currentTime - mediaTargetTime) > driftThreshold) {
-			try {
-				video.currentTime = mediaTargetTime;
-			} catch {
-				/* Ignore browsers that reject seeks while metadata is settling. */
-			}
-		}
+		seeker.current.sync(
+			video,
+			mediaTargetTime,
+			Math.abs(video.currentTime - mediaTargetTime) > driftThreshold,
+			previewPlaying,
+		);
 
 		if (previewPlaying) {
 			const playPromise = video.play();
@@ -234,28 +228,38 @@ export function WebcamCropControl({
 		}
 	}, [previewCurrentTime, previewPlaying, previewSrc, previewTimeOffsetMs]);
 
-	const handlePreviewFrameReady = useCallback(() => {
-		const video = previewVideoRef.current;
-		if (video && video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2) {
-			setPreviewFrame({
-				src: previewSrc,
-				width: video.videoWidth,
-				height: video.videoHeight,
-			});
-		}
-		syncPreviewMedia();
-	}, [previewSrc, syncPreviewMedia]);
+	const handlePreviewFrameReady = useCallback(
+		(event: React.SyntheticEvent<HTMLVideoElement>) => {
+			const video = event.currentTarget;
+			if (video !== previewVideoRef.current || video.currentSrc !== video.src) return;
+			if (event.type === "progress") {
+				if (
+					video.paused &&
+					video.readyState >= HTMLMediaElement.HAVE_METADATA &&
+					!video.seeking
+				)
+					syncPreviewMedia();
+				return;
+			}
+			const size = decodedWebcamSize(video);
+			if (size) setPreviewFrame({ src: previewSrc, ...size });
+			syncPreviewMedia();
+		},
+		[previewSrc, syncPreviewMedia],
+	);
+
+	// Reset before synchronization. A cached video may already have emitted loadeddata.
+	useLayoutEffect(() => {
+		seeker.current.reset();
+		synchronizedPreviewSrcRef.current = null;
+		setSynchronizedPreviewSrc(null);
+		const size = decodedWebcamSize(previewVideoRef.current);
+		setPreviewFrame(size ? { src: previewSrc, ...size } : null);
+	}, [previewSrc]);
 
 	useEffect(() => {
 		syncPreviewMedia();
 	}, [syncPreviewMedia]);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: The source identity intentionally resets cached synchronization state.
-	useEffect(() => {
-		synchronizedPreviewSrcRef.current = null;
-		setSynchronizedPreviewSrc(null);
-		setPreviewFrame(null);
-	}, [previewSrc]);
 
 	const commitVisualCrop = (nextVisualCrop: CropRegion, immediate = false) => {
 		const nextCrop = mirrored
@@ -410,6 +414,7 @@ export function WebcamCropControl({
 					onLoadedMetadata={handlePreviewFrameReady}
 					onLoadedData={handlePreviewFrameReady}
 					onCanPlay={handlePreviewFrameReady}
+					onProgress={handlePreviewFrameReady}
 					onSeeked={handlePreviewFrameReady}
 				/>
 			) : null}

@@ -1,7 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
+import {
+	DEFAULT_ANNOTATION_STYLE,
+	DEFAULT_AUTO_CAPTION_SETTINGS,
+	DEFAULT_WEBCAM_OVERLAY,
+} from "../../src/components/video-editor/types";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 test.setTimeout(90000);
+
+const cameraPath = "/tests/ui/fixtures/preview.mp4?hover-camera";
+const isCamera = (url: URL) => url.pathname + url.search === cameraPath;
 
 type DelayedLayer =
 	| "webcam"
@@ -17,7 +25,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(
 		page,
-		(layer) => {
+		({ layer, textStyle, captionSettings, webcam, cameraPath }) => {
 			window.electronAPI.listProjectFiles = async () => ({
 				success: true,
 				entries: [
@@ -40,8 +48,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 					success: true,
 					value: {
 						videoUrl: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
-						webcamUrl:
-							layer === "webcam" ? `${location.origin}/hover-camera.mp4` : null,
+						webcamUrl: layer === "webcam" ? `${location.origin}${cameraPath}` : null,
 						project: {
 							version: 1,
 							videoPath: "/recordings/complete-scene.mp4",
@@ -66,6 +73,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 													position: { x: 50, y: 50 },
 													size: { width: 60, height: 25 },
 													style: {
+														...textStyle,
 														fontFamily: '"DM Sans"',
 														fontStyle: "italic",
 													},
@@ -76,6 +84,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 											? [
 													{
 														id: "delayed-image",
+														style: textStyle,
 														type: "image",
 														startMs: 1000,
 														endMs: 6000,
@@ -91,6 +100,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 												]
 											: [],
 								webcam: {
+									...webcam,
 									enabled: layer === "webcam",
 									sourcePath:
 										layer === "webcam" ? "/recordings/camera.mp4" : null,
@@ -99,6 +109,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 									{ id: "cue", startMs: 0, endMs: 6000, text: "Ready together" },
 								],
 								autoCaptionSettings: {
+									...captionSettings,
 									enabled: layer === "caption" || layer === "custom-caption",
 									fontOverride:
 										layer === "custom-caption" ? "TikTok Sans" : undefined,
@@ -121,7 +132,13 @@ async function openProject(page: Page, layer: DelayedLayer) {
 				};
 			};
 		},
-		layer,
+		{
+			layer,
+			textStyle: DEFAULT_ANNOTATION_STYLE,
+			captionSettings: DEFAULT_AUTO_CAPTION_SETTINGS,
+			webcam: DEFAULT_WEBCAM_OVERLAY,
+			cameraPath,
+		},
 	);
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "Home", exact: true }).click();
@@ -166,9 +183,66 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			release = resolve;
 		});
 		let requested = false;
+		let releaseFirst!: () => void;
+		const firstVisit = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		let reentered = false;
+		if (layer === "webcam") {
+			await page.addInitScript((cameraPath) => {
+				// Force only this decoded camera's startup seek to land at zero.
+				// Keep the browser's real media, request and seeked event.
+				document.addEventListener(
+					"loadedmetadata",
+					(event) => {
+						const video = event.target;
+						if (!(video instanceof HTMLVideoElement) || !video.src.endsWith(cameraPath))
+							return;
+						const host = video.closest<HTMLElement>("[data-project-hover-preview]");
+						if (!host) return;
+						const time = Object.getOwnPropertyDescriptor(
+							HTMLMediaElement.prototype,
+							"currentTime",
+						)!;
+						// Simulate a decoder which needs one seek after metadata, even if
+						// this browser has already buffered further by the time it fires.
+						Object.defineProperty(video, "readyState", {
+							configurable: true,
+							value: video.HAVE_METADATA,
+						});
+						Object.defineProperty(video, "currentTime", {
+							...time,
+							set(seconds: number) {
+								if (host.dataset.previewReady !== "false" || seconds > 1 / 60)
+									return time.set!.call(video, seconds);
+								const count = Number(video.dataset.startupSeeks ?? 0) + 1;
+								video.dataset.startupSeeks = String(count);
+								// Stop an accidental loop so the assertion can report the repeat.
+								if (count > 1) return;
+								video.dataset.startupTarget = String(seconds);
+								Reflect.deleteProperty(video, "readyState");
+								video.addEventListener(
+									"seeked",
+									() => {
+										video.dataset.landedAtZero = String(
+											!video.seeking &&
+												video.currentTime === 0 &&
+												video.readyState >= video.HAVE_CURRENT_DATA,
+										);
+									},
+									{ once: true, capture: true },
+								);
+								return time.set!.call(video, 0);
+							},
+						});
+					},
+					true,
+				);
+			}, cameraPath);
+		}
 		const resource =
 			layer === "webcam"
-				? "**/hover-camera.mp4"
+				? isCamera
 				: layer === "background"
 					? "**/hover-wallpaper.png"
 					: layer === "text"
@@ -181,15 +255,18 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 				return;
 			}
 			requested = true;
+			if (layer === "webcam" && !reentered) {
+				await firstVisit;
+				await route.abort("aborted");
+				return;
+			}
 			await pending;
-			if (fontLayer) await route.continue();
+			// Serve the actual video through Vite so Range requests use HTTP 206.
+			if (fontLayer || layer === "webcam") await route.continue();
 			else
 				await route.fulfill({
-					path:
-						layer === "webcam"
-							? "tests/ui/fixtures/preview.mp4"
-							: "tests/ui/fixtures/recording-thumbnail.jpg",
-					contentType: layer === "webcam" ? "video/mp4" : "image/jpeg",
+					path: "tests/ui/fixtures/recording-thumbnail.jpg",
+					contentType: "image/jpeg",
 				});
 		});
 		try {
@@ -220,11 +297,39 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
 			await page.mouse.move(0, 0);
 			await expect(hover).toHaveCount(0);
+			reentered = true;
+			requested = false;
+			releaseFirst();
 			await card.hover();
 			await expect(hover).toHaveCount(1);
+			const camera = hover.locator("[data-webcam-overlay] video");
+			if (layer === "webcam") {
+				await expect.poll(() => requested, { timeout: 10000 }).toBe(true);
+				await expect(camera).toHaveJSProperty("readyState", 0);
+			}
 			const reentry = await sampleLoadingFrames(page, 400);
+			expect(reentry.frames).toBeGreaterThan(8);
 			expect(reentry.exposedFrames).toBe(0);
+			const response =
+				layer === "webcam"
+					? page.waitForResponse(
+							(r) =>
+								isCamera(new URL(r.url())) && Boolean(r.request().headers().range),
+							{
+								timeout: 10000,
+							},
+						)
+					: null;
 			release();
+			if (response) {
+				const received = await response;
+				const range = received.request().headers().range;
+				const content = received.headers()["content-range"];
+				console.info("Camera byte range", range, received.status(), content);
+				expect(range).toBe("bytes=0-");
+				expect(received.status()).toBe(206);
+				expect(content).toMatch(/^bytes 0-\d+\/\d+$/);
+			}
 			await expect(hover).toHaveCSS("opacity", "1", { timeout: 15000 });
 			if (layer === "caption" || layer === "custom-caption") {
 				// A narrow card may put the two words on different lines.
@@ -241,17 +346,23 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 				const frames = await sampleLoadingFrames(page, 500);
 				expect(frames.exposedFrames).toBe(frames.frames);
 			}
-			if (layer === "webcam")
+			if (layer === "webcam") {
 				await expect(hover.locator("[data-webcam-overlay]")).toHaveAttribute(
 					"data-webcam-ready",
 					"true",
 				);
+				await expect(camera).toHaveAttribute("data-startup-target", String(1 / 60));
+				await expect(camera).toHaveAttribute("data-landed-at-zero", "true");
+				await expect(camera).toHaveAttribute("data-startup-seeks", "1");
+				console.info("Camera decoded zero after one startup seek");
+			}
 			const ratio = await hover
 				.locator("[data-preview-captions-ready]")
 				.evaluate((element) => element.clientWidth / element.clientHeight);
 			expect(ratio).toBeCloseTo(8 / 9, 1);
 			await hover.screenshot({ path: test.info().outputPath(`${layer}-complete.png`) });
 		} finally {
+			releaseFirst();
 			release();
 		}
 	});
@@ -313,13 +424,13 @@ test("missing composed media falls back to the static thumbnail", async ({ page 
 	const pending = new Promise<void>((resolve) => {
 		abort = resolve;
 	});
-	await page.route("**/hover-camera.mp4", async (route) => {
+	await page.route(isCamera, async (route) => {
 		await pending;
 		await route.abort("failed");
 	});
 	const card = await openProject(page, "webcam");
 	const failed = page.waitForEvent("requestfailed", {
-		predicate: (request) => request.url().endsWith("/hover-camera.mp4"),
+		predicate: (request) => isCamera(new URL(request.url())),
 		timeout: 10000,
 	});
 	await card.hover();
@@ -428,8 +539,32 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 		let hidden = 0;
 		let sampled = 0;
 		let seeks = 0;
-		background.addEventListener("seeking", () => {
+		let wrapped = false;
+		let pendingScriptSeeks = 0;
+		// A low-refresh display can sample the same phase of every 320ms
+		// loop. Also observe native seeks back to the beginning between paints.
+		background.addEventListener("seeking", (event) => {
+			if (!event.isTrusted) return;
 			seeks++;
+			// Each setter produces a queued seeking event. A late seeked from
+			// an earlier write must not clear a newer script request.
+			if (pendingScriptSeeks > 0) {
+				pendingScriptSeeks--;
+				return;
+			}
+			if (!background.paused && background.currentTime < 0.05) wrapped = true;
+		});
+		// Compare only decoded samples with no intervening JavaScript seek.
+		// A correction to the editor timeline is not evidence of a native loop.
+		let lastTime = Number.NaN;
+		const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime")!;
+		Object.defineProperty(background, "currentTime", {
+			...clock,
+			set(value: number) {
+				pendingScriptSeeks++;
+				lastTime = Number.NaN;
+				clock.set!.call(background, value);
+			},
 		});
 		background.currentTime = Math.max(0, background.duration - 0.1);
 		await background.play();
@@ -438,14 +573,31 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 			function sample() {
 				sampled++;
 				const style = getComputedStyle(element);
-				if (style.visibility === "hidden" || Number(style.opacity) === 0) hidden++;
-				if (performance.now() < end) requestAnimationFrame(sample);
+				if (
+					!element.isConnected ||
+					style.visibility === "hidden" ||
+					Number(style.opacity) === 0
+				)
+					hidden++;
+				if (!background.paused && !background.seeking && background.readyState >= 2) {
+					if (background.currentTime + 0.02 < lastTime) wrapped = true;
+					lastTime = background.currentTime;
+				}
+				// Keep the 1.2-second observation and at least nine submitted
+				// frames even on a virtual display with a low refresh rate.
+				const now = performance.now();
+				if (now < end || ((sampled < 9 || !wrapped) && now < end + 2000))
+					requestAnimationFrame(sample);
 				else resolve();
 			}
 			requestAnimationFrame(sample);
 		});
-		return { hidden, sampled, seeks };
+		Reflect.deleteProperty(background, "currentTime");
+		return { hidden, sampled, seeks, loop: background.loop, wrapped };
 	});
+	console.info("Wallpaper frames sampled", results.sampled, "native wrap", results.wrapped);
+	expect(results.loop).toBe(true);
+	expect(results.wrapped).toBe(true);
 	expect(results.seeks).toBeGreaterThan(0);
 	expect(results.sampled).toBeGreaterThan(8);
 	expect(results.hidden).toBe(0);

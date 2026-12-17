@@ -42,7 +42,7 @@ for (const existing of [true, false]) {
 				window.electronAPI.saveProjectFile = save;
 				window.electronAPI.loadCurrentProjectFile = async () => ({
 					success: !!read(),
-					path: read() ? path : null,
+					path: read() ? path : undefined,
 					project: read(),
 				});
 				window.electronAPI.openVideoFilePicker = async () => ({
@@ -52,7 +52,6 @@ for (const existing of [true, false]) {
 				// Session metadata is deliberately absent: reopen must use the saved project.
 				window.electronAPI.getCurrentRecordingSession = async () => ({
 					success: true,
-					session: null,
 				});
 				window.electronAPI.listProjectFiles = async () => ({
 					success: true,
@@ -118,11 +117,49 @@ for (const existing of [true, false]) {
 			/preview\.mp4/,
 		);
 		await expect(page.locator("[data-webcam-motion-blur]")).toBeVisible();
+		if (existing) {
+			// Losing the main decoder unmounts its overlay. Reusing the same camera
+			// path must not transfer readiness to a new, still loading element.
+			const source = page.locator(
+				'[data-preview-captions-ready] > video[src$="/filmstrip.mp4"]',
+			);
+			const bubble = page.locator("[data-webcam-overlay]");
+			await expect(bubble).toHaveAttribute("data-webcam-ready", "true");
+			await source.dispatchEvent("emptied");
+			await expect(bubble).toHaveCount(0);
+			let release!: () => void;
+			const pending = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const cameraPath = "**/tests/ui/fixtures/preview.mp4";
+			await page.route(cameraPath, async (route) => {
+				await pending;
+				await route.continue();
+			});
+			try {
+				const requested = page.waitForRequest(cameraPath, { timeout: 10000 });
+				await Promise.all([requested, source.dispatchEvent("loadeddata")]);
+				await expect(bubble.locator("video")).toHaveJSProperty("readyState", 0);
+				await expect(bubble).toHaveAttribute("data-webcam-ready", "false");
+				release();
+				await expect(bubble).toHaveAttribute("data-webcam-ready", "true", {
+					timeout: 10000,
+				});
+				console.info("Same-path webcam waited for the replacement decoder");
+			} finally {
+				release();
+				await page.unroute(cameraPath);
+			}
+		}
+		const restarted = Date.now();
 		await page.reload();
+		await expect(page.locator('[data-variant="clip"]')).toHaveCount(1, { timeout: 30000 });
 		await expect(page.locator("[data-webcam-overlay] video")).toHaveAttribute(
 			"src",
 			/preview\.mp4/,
+			{ timeout: 15000 },
 		);
+		console.info("Project restored with webcam after reload (ms)", Date.now() - restarted);
 		await expect(page.locator("[data-webcam-overlay]")).toHaveAttribute(
 			"data-webcam-ready",
 			"true",
