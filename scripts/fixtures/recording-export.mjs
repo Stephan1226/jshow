@@ -48,6 +48,12 @@ export async function exportRecordingWithCaptions({ editor, app, profile, file, 
 		await expect(activity.getByText("Export complete", { exact: true })).toBeVisible({
 			timeout: 60000,
 		});
+		// Keep warnings visible. A persistent warning must never intercept
+		// hover or the real close action on the completed export.
+		const warnings = await editor
+			.locator('[data-slot="toast"].toast--warning')
+			.allTextContents();
+		if (warnings.length) console.log("Export warnings", warnings);
 		await activity.hover();
 		await activity.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(activity).toHaveCount(0);
