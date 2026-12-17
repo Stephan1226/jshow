@@ -151,6 +151,30 @@ pub struct Frame {
 }
 const _: () = assert!(size_of::<Frame>() == 208);
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SourceTarget {
+    AtMs(f64),
+    BeforeEndMs(f64),
+}
+
+impl SourceTarget {
+    pub fn time_ms(self) -> f64 {
+        match self {
+            Self::AtMs(ms) | Self::BeforeEndMs(ms) => ms,
+        }
+    }
+
+    pub fn includes(self, pts_ms: f64) -> bool {
+        match self {
+            // Normal frame selection uses the same microsecond clock as WebCodecs.
+            Self::AtMs(ms) => (pts_ms * 1000.0).round() <= (ms * 1000.0).round(),
+            // At physical EOF a final visible sample and the end of an edit
+            // list can round to the same microsecond. Compare before rounding.
+            Self::BeforeEndMs(end) => pts_ms < end,
+        }
+    }
+}
+
 impl Scene {
     pub fn frame_count(&self) -> u32 {
         let product = self.duration_sec * f64::from(self.frame_rate);
@@ -331,6 +355,35 @@ impl Scene {
         self.timeline_segments
             .last()
             .map_or(self.duration_sec * 1000.0, |s| s.source_end_ms)
+    }
+
+    /// Keep the output clock shared with captions and WebCodecs, which holds
+    /// the last displayed source frame through the end of the editor clip.
+    pub fn last_source_target(&self, media_end_ms: f64) -> Result<SourceTarget, &'static str> {
+        let outside = "Timeline exceeds source video";
+        // Check even a short segment whose only output frame starts in range.
+        if self.source_end_ms() > media_end_ms + 1.0 {
+            return Err(outside);
+        }
+        let last = self.source_ms(self.frame_count() - 1);
+        if last < media_end_ms {
+            return Ok(SourceTarget::AtMs(last));
+        }
+        // The editor rounds a full clip to milliseconds. For example, a
+        // 2866.600 ms recording gets a 2867 ms clip and its 30 fps output
+        // includes 2866.667 ms. Only that last sample can cross the EOF.
+        let [clip] = self.timeline_segments.as_slice() else {
+            return Err(outside);
+        };
+        if clip.source_start_ms != 0.0
+            || clip.output_start_ms != 0.0
+            || clip.speed != 1.0
+            || clip.source_end_ms != clip.output_end_ms
+            || clip.source_end_ms != media_end_ms.round()
+        {
+            return Err(outside);
+        }
+        Ok(SourceTarget::BeforeEndMs(media_end_ms))
     }
 
     pub fn source_ms(&self, index: u32) -> f64 {
@@ -538,6 +591,77 @@ mod tests {
         ]}));
         cut.validate().unwrap();
         assert_eq!(cut.source_ms(2), 66.666);
+    }
+
+    #[test]
+    fn last_sample_of_a_rounded_full_clip_stays_inside_the_track() {
+        for (fps, track_ms) in [(24, 2916.6_f64), (30, 2866.6), (60, 2866.5), (120, 2866.65)] {
+            let clip_ms = track_ms.round();
+            let s = scene(
+                json!({"frameRate":fps,"durationSec":clip_ms/1000.0,"timelineSegments":[
+                    {"sourceStartMs":0,"sourceEndMs":clip_ms,"outputStartMs":0,"outputEndMs":clip_ms,"speed":1}
+                ]}),
+            );
+            s.validate().unwrap();
+            let last = s.frame_count() - 1;
+            assert!(s.source_ms(last) >= track_ms);
+            let target = s.last_source_target(track_ms).unwrap();
+            assert_eq!(target, SourceTarget::BeforeEndMs(track_ms));
+            assert!(target.time_ms() > s.source_ms(last - 1));
+            assert!(target.includes(track_ms - 0.0004));
+            assert!(!target.includes(track_ms));
+            assert!(!target.includes(track_ms + 0.0004));
+            assert_eq!(
+                s.last_source_target(clip_ms).unwrap(),
+                SourceTarget::AtMs(s.source_ms(last))
+            );
+            assert!(s.last_source_target(clip_ms - 0.51).is_err());
+        }
+    }
+
+    #[test]
+    fn only_physical_eof_compares_before_microsecond_rounding() {
+        let end = SourceTarget::BeforeEndMs(2866.6004);
+        assert!(end.includes(2866.6));
+        assert!(!end.includes(2866.6004));
+        let regular = SourceTarget::AtMs(2866.6);
+        assert!(regular.includes(2866.6004));
+        assert!(!regular.includes(2866.6006));
+    }
+
+    #[test]
+    fn rounded_end_does_not_allow_overruns_on_edits_or_unmapped_requests() {
+        let unmapped = scene(json!({"durationSec":2.867}));
+        assert!(unmapped.last_source_target(2866.6).is_err());
+        for segments in [
+            json!([{"sourceStartMs":0.05,"sourceEndMs":2867,"outputStartMs":0,"outputEndMs":2866.95,"speed":1}]),
+            json!([{"sourceStartMs":0,"sourceEndMs":2867,"outputStartMs":0,"outputEndMs":1433.5,"speed":2}]),
+            json!([
+                {"sourceStartMs":0,"sourceEndMs":1000,"outputStartMs":0,"outputEndMs":1000,"speed":1},
+                {"sourceStartMs":1000,"sourceEndMs":2867,"outputStartMs":1000,"outputEndMs":2867,"speed":1}
+            ]),
+        ] {
+            let duration = segments.as_array().unwrap().last().unwrap()["outputEndMs"]
+                .as_f64()
+                .unwrap()
+                / 1000.0;
+            let s = scene(json!({"durationSec":duration,"timelineSegments":segments}));
+            s.validate().unwrap();
+            assert!(s.source_ms(s.frame_count() - 1) >= 2866.6);
+            assert!(s.last_source_target(2866.6).is_err());
+        }
+    }
+
+    #[test]
+    fn check_the_entire_requested_range_even_when_every_sample_is_in_bounds() {
+        let short = scene(json!({"durationSec":0.010}));
+        short.validate().unwrap();
+        assert_eq!(short.frame_count(), 1);
+        assert_eq!(
+            short.last_source_target(9.0).unwrap(),
+            SourceTarget::AtMs(0.0)
+        );
+        assert!(short.last_source_target(8.5).is_err());
     }
 
     #[test]

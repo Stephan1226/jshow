@@ -137,6 +137,53 @@ try {
 		fallback,
 		JSON.stringify({ version: 2, videoPath: p3, editor: { wallpaper: "#004444" } }),
 	);
+	// Exactly 86 frames in 171996/60000 seconds. The editor rounds the
+	// full clip to 2867 ms. Its last two output frames must both be blue.
+	const fractional = path.join(path.dirname(recording), "fractional-end.mp4");
+	mk(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=red:s=320x180:r=430000/14333,drawbox=x=0:y=0:w=320:h=180:color=blue:t=fill:enable='eq(n,85)'",
+		"-frames:v",
+		"86",
+		"-c:v",
+		"libx264",
+		"-preset",
+		"ultrafast",
+		"-pix_fmt",
+		"yuv420p",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+		"-video_track_timescale",
+		"60000",
+		"-movie_timescale",
+		"60000",
+		fractional,
+	);
+	const fractionInfo = JSON.parse(
+		execFileSync(
+			ffmpeg + ".ffprobe",
+			[
+				"-v",
+				"error",
+				"-show_entries",
+				"stream=time_base,duration_ts,nb_frames",
+				"-of",
+				"json",
+				fractional,
+			],
+			{ encoding: "utf8", timeout: 15000 },
+		),
+	).streams[0];
+	assert.equal(fractionInfo.time_base, "1/60000");
+	assert.equal(fractionInfo.duration_ts, 171996);
+	assert.equal(Number(fractionInfo.nb_frames), 86);
+	const fractionalProject = path.join(profile, "Fractional.jshow");
+	await writeFile(
+		fractionalProject,
+		JSON.stringify({ version: 2, videoPath: fractional, editor: { wallpaper: "#101010" } }),
+	);
 	app = await electron.launch({
 		args: [".", "--user-data-dir=" + profile],
 		env: {
@@ -280,6 +327,50 @@ try {
 		"Expected camera over retained blue side, got " + Array.from(center.subarray(at, at + 3)),
 	);
 	console.log("PASS · Hidden cursor after a seek follows retained source in auto zoom");
+	// Let the editor create the full clip from the recording duration.
+	await open(fractionalProject);
+	await expect(segments).toHaveCount(1);
+	await expect(segments.first()).toHaveAttribute("data-end-ms", "2867");
+	const rounded = await start("rounded");
+	await finish();
+	await expect.poll(progress).toContainEqual(["rust-metal", 87, 87]);
+	// A native attempt can still fall back after encoding. Check the successful
+	// route for this export (the preceding projects have different frame counts).
+	await expect
+		.poll(async () => {
+			const snapshot = await page.evaluate(() => window.electronAPI.getExportDiagnostics());
+			assert(snapshot.success);
+			const prefix = "[export] rendered ";
+			const entry = snapshot.logs.filter((line) => line.includes(prefix)).at(-1);
+			const route = entry && JSON.parse(entry.split(prefix)[1]);
+			return [route?.encoderName, route?.frameCount];
+		})
+		.toEqual(["rust-metal", 87]);
+	const rgb = mk(
+		"-i",
+		rounded,
+		"-vf",
+		"scale=64:36",
+		"-fps_mode",
+		"passthrough",
+		"-pix_fmt",
+		"rgb24",
+		"-f",
+		"rawvideo",
+		"-",
+	);
+	assert.equal(rgb.length, 87 * 64 * 36 * 3);
+	for (const index of [84, 85, 86]) {
+		const offset = (index * 64 * 36 + 18 * 64 + 32) * 3;
+		const [red, , blue] = rgb.subarray(offset, offset + 3);
+		assert(
+			index === 84 ? red > 180 && blue < 80 : blue > 180 && red < 80,
+			`Unexpected frame ${index} at the rounded clip end (red=${red}, blue=${blue})`,
+		);
+	}
+	console.log(
+		"PASS · 2866.600 ms recording retains its last image through the 2867 ms editor clip",
+	);
 	await open(fallback);
 	await expect(segments).toHaveCount(1);
 	const wide = await start("fallback");

@@ -8,7 +8,7 @@ mod scene;
 #[cfg(target_os = "macos")]
 fn render() -> Result<(), Box<dyn std::error::Error>> {
     use media::Media;
-    use scene::Scene;
+    use scene::{Scene, SourceTarget};
     use std::{
         collections::VecDeque,
         ffi::CString,
@@ -40,11 +40,7 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
     scene.validate()?;
     let count = scene.frame_count();
     let mut media = Media::open(&scene, &paths)?;
-    // UI times are rounded to milliseconds. Check the entire requested
-    // source range, even when a very short segment has only one output frame.
-    if scene.source_end_ms() > media.end_ms + 1.0 || scene.source_ms(count - 1) >= media.end_ms {
-        return Err("Timeline exceeds source video".into());
-    }
+    let last_target = scene.last_source_target(media.end_ms)?;
     let mut current = media.read()?.ok_or("Video contains no frames")?;
     if current.pts.abs() > 50.0 {
         return Err("Non-zero source offset".into());
@@ -58,28 +54,33 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
     let mut pending = VecDeque::with_capacity(CAPACITY);
     let mut last_report = Instant::now();
     for index in 0..count {
-        let time = scene.source_ms(index);
+        let target = if index == count - 1 {
+            last_target
+        } else {
+            SourceTarget::AtMs(scene.source_ms(index))
+        };
+        let time = target.time_ms();
         // Skip long removed intervals instead of decoding each discarded
         // frame. Keep preroll for variable-rate presentation timestamps.
         if next.as_ref().is_some_and(|s| time - s.pts > 1500.0) {
             media.seek(time - 250.0)?;
             let sample = media.read()?.ok_or("No sample after seek")?;
-            if (sample.pts * 1000.0).round() > (time * 1000.0).round() || sample.size != size {
+            if !target.includes(sample.pts) || sample.size != size {
                 return Err("Source could not seek precisely".into());
             }
             current = sample;
             next = media.read()?;
         }
-        while next
-            .as_ref()
-            .is_some_and(|s| (s.pts * 1000.0).round() <= (time * 1000.0).round())
-        {
+        while next.as_ref().is_some_and(|s| target.includes(s.pts)) {
             let sample = next.take().unwrap();
             if sample.pts < current.pts || sample.size != size {
                 return Err("Source resolution or timestamp order changed".into());
             }
             current = sample;
             next = media.read()?;
+        }
+        if matches!(target, SourceTarget::BeforeEndMs(_)) && !target.includes(current.pts) {
+            return Err("No visible frame before the track end".into());
         }
         if next.is_none() && time > current.pts + current.duration.max(0.0) + 80.0 {
             return Err("Video ended before the requested frame".into());
