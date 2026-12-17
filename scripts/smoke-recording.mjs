@@ -181,11 +181,13 @@ function inspectTake(file) {
 			before++;
 		} else after++;
 	}
+	const resumeAt = Number(frames[before]?.pts_time);
+	console.log({ before, after, resumeAt, duration: video.duration });
 	assert(before >= 15 && after >= 15, "Need frames on both sides of the pause");
 	// The synthetic input emits continuously, including while paused.
 	const gap = Number(video.duration) - (before + after) / 30;
 	assert(Math.abs(gap) < 0.45, "Unexpected recording clock gap " + gap);
-	console.log({ before, after, duration: video.duration });
+	return resumeAt;
 }
 
 async function verifyRecording() {
@@ -375,6 +377,9 @@ async function verifyRecording() {
 		)
 		.toBe(true);
 	await expect.poll(() => hud.isClosed()).toBe(true);
+	const file = path.join(media, kept);
+	assert.deepEqual(await mp4s(), [kept]);
+	const resumeAt = inspectTake(file);
 	// Loading a poster alone is insufficient. Play across the pause cut
 	// using the actual transport and check the media clock and frame count.
 	const play = editor.locator("[data-playback-toggle]");
@@ -398,7 +403,7 @@ async function verifyRecording() {
 				const current = await position();
 				return (
 					current &&
-					current.time > initial.time + 1.8 &&
+					current.time > Math.max(initial.time + 1.8, resumeAt + 0.15) &&
 					current.decoded > initial.decoded + 10
 				);
 			},
@@ -408,9 +413,6 @@ async function verifyRecording() {
 	await play.click();
 	await expect(play).toHaveAttribute("aria-label", "Play");
 	console.log("PASS · Editor plays through the pause boundary", await position());
-	const file = path.join(media, kept);
-	assert.deepEqual(await mp4s(), [kept]);
-	inspectTake(file);
 	const info = JSON.parse(await readFile(file.replace(/\.mp4$/, ".jshow-session.json"), "utf8"));
 	assert.equal(info.videoFileName, kept);
 	assert.equal(info.captureSourceKind, "screen");
@@ -447,7 +449,21 @@ async function verifyRecording() {
 		events.join("\n"),
 		/Recording paused[\s\S]*Recording resumed[\s\S]*Recording stopped/,
 	);
-	assert.deepEqual([...errors, ...mainErrors], []);
+	// The hosted Apple guest reports this driver lookup on stderr even
+	// when both takes encode. Keep the exact line visible after verifying
+	// the decoded files. All other stderr and app errors remain fatal.
+	const unexpected = mainErrors.filter((line) => {
+		if (
+			process.env.RUNNER_ENVIRONMENT === "github-hosted" &&
+			line === "IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver"
+		) {
+			console.warn("Guest driver notice:", line);
+			return false;
+		}
+		return true;
+	});
+	console.log(events.filter((line) => line.includes("Fixture frames")));
+	assert.deepEqual([...errors, ...unexpected], []);
 	console.log(
 		"PASS · Record, pause, resume, finalize, decode, reopen in editor and locate original",
 	);

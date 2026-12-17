@@ -3,8 +3,18 @@ extension ScreenCaptureRecorder {
     func emitPattern(width: Int, height: Int, fps: Int) {
         var previousResume: CMTime?
         var resumeCount = 0
-        let timer = DispatchSource.makeTimerSource(queue: self.queue)
-        timer.schedule(deadline: .now(), repeating: 1.0 / Double(fps))
+        // The test helper has no live SCStream to keep its background timer
+        // responsive. Request prompt delivery without changing system settings.
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+            reason: "Provide real-time frames for the jshow recording test"
+        )
+        var generated = 0
+        var accepted = 0
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: self.queue)
+        timer.setCancelHandler { ProcessInfo.processInfo.endActivity(activity) }
+        timer.schedule(deadline: .now(), repeating: .nanoseconds(1_000_000_000 / fps),
+                       leeway: .nanoseconds(0))
         timer.setEventHandler { [weak self] in
             guard let self, self.isRecording else { timer.cancel(); return }
             // The HUD warms up the writer before countdown and resumes once
@@ -43,7 +53,16 @@ extension ScreenCaptureRecorder {
                 else { fatalError("Missing frame attachments") }
             let info = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: NSMutableDictionary.self)
             info[SCStreamFrameInfo.status.rawValue] = SCFrameStatus.complete.rawValue
+            let before = self.frameCount
             self.handleSampleBuffer(frame, of: .screen)
+            if !self.isPaused {
+                generated += 1
+                if self.frameCount > before { accepted += 1 }
+                if generated == 1 || generated % 15 == 0 {
+                    print("Fixture frames generated=\(generated) accepted=\(accepted) resumes=\(resumeCount)")
+                    fflush(stdout)
+                }
+            }
         }
         timer.resume()
     }
