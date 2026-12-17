@@ -119,6 +119,8 @@ jobs:
           npm run smoke:reopen
       - name: Check native MP4 frame timing, audio continuity and finalization
         if: inputs.suite == 'recording' || inputs.suite == 'full'
+        env:
+          JSHOW_TEST_BUNDLED_FFPROBE: '1'
         run: node_modules/.bin/vitest run electron/native/ScreenCaptureKitRecorder.audio.test.ts --maxWorkers=1 --reporter=verbose
       - name: Synthetic recording, pause, resume, show original and export
         if: inputs.suite == 'recording' || inputs.suite == 'full'

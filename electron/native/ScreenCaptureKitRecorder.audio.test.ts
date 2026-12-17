@@ -1,9 +1,35 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import ffprobe from "ffprobe-static";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+// The recording VM has just built the same FFprobe that ships with the app.
+// Plain unit tests must also work after npm ci without building FFmpeg.
+const useBundledProbe = process.env.JSHOW_TEST_BUNDLED_FFPROBE === "1";
+const probePath = useBundledProbe
+	? fileURLToPath(new URL("../../node_modules/ffmpeg-static/ffmpeg.ffprobe", import.meta.url))
+	: ffprobe.path;
+
+function runProbe(args: string[], timeout: number) {
+	const start = Date.now();
+	const probe = spawnSync(probePath, args, { encoding: "utf8", timeout, killSignal: "SIGKILL" });
+	const elapsed = Date.now() - start;
+	if (probe.error || probe.signal || probe.status !== 0) {
+		throw new Error(
+			`FFprobe ${basename(args[args.length - 1])} failed after ${elapsed}ms (timeout=${timeout}ms, status=${probe.status}, signal=${probe.signal}): ${probe.error?.message ?? ""} ${probe.stderr ?? ""}`,
+		);
+	}
+	return probe.stdout;
+}
+
+function inspectFile(output: string, entries: string, timeout = 5_000) {
+	return JSON.parse(
+		runProbe(["-v", "error", "-show_entries", entries, "-of", "json", output], timeout),
+	);
+}
 
 // Compile the production recorder with synthetic audio and video samples only.
 // This suite never requests screen, camera, or microphone access.
@@ -321,21 +347,20 @@ dispatchMain()
 		expect(result.stderr).not.toContain("CAPTURE_INTERRUPTED");
 	});
 
+	// This suite's version check has its own budget. Do not gate the PCM
+	// tests on a tool that they never use. Installation also verifies the binary.
+	it("reports the FFprobe version used for media inspection", () => {
+		const started = Date.now();
+		const version = runProbe(["-version"], 30_000).split("\n")[0];
+		expect(version).toMatch(/^ffprobe version /);
+		console.info("Recording probe", {
+			bundled: useBundledProbe,
+			version,
+			startupMs: Date.now() - started,
+		});
+	}, 35_000);
+
 	function inspectTracks(output: string) {
-		const probe = spawnSync(
-			ffprobe.path,
-			[
-				"-v",
-				"error",
-				"-show_entries",
-				"stream=codec_type,time_base,start_time,duration:frame=media_type,pts,pkt_pts",
-				"-of",
-				"json",
-				output,
-			],
-			{ encoding: "utf8", timeout: 10_000 },
-		);
-		expect(probe.status, probe.stderr).toBe(0);
 		const {
 			streams,
 			frames,
@@ -347,7 +372,11 @@ dispatchMain()
 				duration: string;
 			}[];
 			frames: { media_type: string; pts?: number; pkt_pts?: number }[];
-		} = JSON.parse(probe.stdout);
+		} = inspectFile(
+			output,
+			"stream=codec_type,time_base,start_time,duration:frame=media_type,pts,pkt_pts",
+			10_000,
+		);
 		expect(streams.map((stream) => stream.codec_type).sort()).toEqual(["audio", "video"]);
 		const video = streams.find((stream) => stream.codec_type === "video")!;
 		const audio = streams.find((stream) => stream.codec_type === "audio")!;
@@ -393,13 +422,7 @@ dispatchMain()
 			timeout: 15_000,
 		});
 		expect(result.status, result.stderr).toBe(0);
-		const probe = spawnSync(
-			ffprobe.path,
-			["-v", "error", "-show_entries", "stream=time_base,duration_ts", "-of", "json", output],
-			{ encoding: "utf8", timeout: 5_000 },
-		);
-		expect(probe.status, probe.stderr).toBe(0);
-		expect(JSON.parse(probe.stdout).streams).toMatchObject([
+		expect(inspectFile(output, "stream=time_base,duration_ts").streams).toMatchObject([
 			{ time_base: "1/60000", duration_ts: 172_899 },
 		]);
 	}, 25_000);
@@ -432,14 +455,8 @@ dispatchMain()
 		expect(result.status, result.stderr).toBe(1);
 		expect(result.stderr).toContain("CAPTURE_INTERRUPTED: Synthetic stream interruption");
 		expect(result.stdout).toContain(`Recording interrupted. Output path: ${output}`);
-		const probe = spawnSync(
-			ffprobe.path,
-			["-v", "error", "-show_entries", "stream=codec_type", "-of", "json", output],
-			{ encoding: "utf8", timeout: 5_000 },
-		);
-		expect(probe.status, probe.stderr).toBe(0);
 		expect(
-			JSON.parse(probe.stdout)
+			inspectFile(output, "stream=codec_type")
 				.streams.map((stream: { codec_type: string }) => stream.codec_type)
 				.sort(),
 		).toEqual(["audio", "video"]);
@@ -452,13 +469,7 @@ dispatchMain()
 			timeout: 15_000,
 		});
 		expect(result.status, result.stderr).toBe(0);
-		const probe = spawnSync(
-			ffprobe.path,
-			["-v", "error", "-show_entries", "stream=duration", "-of", "json", output],
-			{ encoding: "utf8", timeout: 5_000 },
-		);
-		expect(probe.status, probe.stderr).toBe(0);
-		const duration = Number(JSON.parse(probe.stdout).streams[0].duration);
+		const duration = Number(inspectFile(output, "stream=duration").streams[0].duration);
 		// AAC priming and whole packets can add a few frames; a 500ms compaction cannot pass.
 		expect(duration).toBeGreaterThanOrEqual(15);
 		expect(duration).toBeLessThan(15.1);
