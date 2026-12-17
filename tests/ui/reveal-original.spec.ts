@@ -28,6 +28,11 @@ for (const width of [1440, 740]) {
 				source,
 			);
 			await page.goto("/?windowType=editor");
+			// A cold Vite renderer can take longer than a layout assertion.
+			// Wait for the editor and the source clip before checking the header.
+			await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({
+				timeout: 30000,
+			});
 			const reveal = page.getByRole("button", { name: "원본 보기", exact: true });
 			await expect(reveal).toBeInViewport({ ratio: 1 });
 			await expect(reveal.locator("span.editor-header-button-label")).toBeVisible({
