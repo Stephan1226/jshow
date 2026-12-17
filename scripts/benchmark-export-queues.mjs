@@ -1,3 +1,4 @@
+import "./fixtures/desktop-only.mjs";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs/promises";

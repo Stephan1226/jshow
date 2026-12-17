@@ -1,3 +1,4 @@
+import "./scripts/fixtures/desktop-only.mjs";
 import { defineConfig } from "@playwright/test";
 
 const port = Number(process.env.JSHOW_UI_PORT ?? "5179");
