@@ -31,9 +31,21 @@ export const getWebcamPreviewTargetTimeSeconds = getWebcamMediaTargetTimeSeconds
  * They may land back at zero. Do not keep seeking away from that decoded frame. */
 export function getWebcamSeekTime(
 	target: number,
-	video: Pick<HTMLMediaElement, "duration" | "readyState" | "currentTime">,
+	video: Pick<HTMLMediaElement, "duration" | "readyState" | "currentTime"> & {
+		seekable?: Pick<TimeRanges, "length" | "start">;
+	},
 ): number {
-	if (target !== 0 || !Number.isFinite(video.duration) || video.duration <= 0) return target;
+	if (!Number.isFinite(video.duration) || video.duration <= 0) return target;
+	// An edited file can begin after zero. Compare against the first reachable
+	// timestamp without relaxing the sync tolerance for the rest of the clip.
+	if (target < video.currentTime || target === 0) {
+		const ranges = video.seekable;
+		if (ranges?.length) {
+			const first = ranges.start(0);
+			if (target < first && first <= video.duration) return first;
+		}
+	}
+	if (target !== 0) return target;
 	const start = Math.min(1 / 60, video.duration);
 	if (
 		video.readyState >= HAVE_CURRENT_DATA_READY_STATE &&
@@ -55,27 +67,30 @@ export function createWebcamSeeker() {
 		reset() {
 			last = null;
 		},
-		settled(video: WebcamDecoder) {
+		sync(video: WebcamDecoder, target: number, shouldSeek: boolean) {
+			// Even a scrub that needs no write invalidates an older target.
 			if (
-				last?.landed !== null ||
-				!isWebcamMediaSynchronized({
+				last &&
+				(last.target !== target ||
+					(last.landed !== null && last.landed !== video.currentTime))
+			) {
+				last = null;
+			}
+			if (video.seeking) return;
+			// loadeddata/canplay may see a decoded result before seeked is delivered.
+			if (
+				last &&
+				isWebcamMediaSynchronized({
 					currentTime: video.currentTime,
-					targetTime: last.target,
+					targetTime: target,
 					readyState: video.readyState,
 					isSeeking: video.seeking,
 				})
-			)
+			) {
+				last.landed = video.currentTime;
 				return;
-			last.landed = video.currentTime;
-		},
-		seek(video: WebcamDecoder, target: number) {
-			if (video.seeking) return;
-			if (
-				last?.target === target &&
-				last.landed === video.currentTime &&
-				video.readyState >= HAVE_CURRENT_DATA_READY_STATE
-			)
-				return;
+			}
+			if (!shouldSeek) return;
 			try {
 				video.currentTime = target;
 				last = { target, landed: null };

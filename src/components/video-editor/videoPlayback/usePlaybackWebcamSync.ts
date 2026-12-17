@@ -107,13 +107,12 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 			})
 		) {
 			webcamVideo.pause();
-			if (
+			seeker.current.sync(
+				webcamVideo,
+				mediaTargetTime,
 				webcamVideo.readyState >= HTMLMediaElement.HAVE_METADATA &&
-				!webcamVideo.seeking &&
-				Math.abs(webcamVideo.currentTime - mediaTargetTime) > 0.01
-			) {
-				seeker.current.seek(webcamVideo, mediaTargetTime);
-			}
+					Math.abs(webcamVideo.currentTime - mediaTargetTime) > 0.01,
+			);
 			return;
 		}
 
@@ -135,7 +134,9 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 		}
 
 		const previousTimelineTime = lastWebcamSyncTimeRef.current;
-		if (
+		seeker.current.sync(
+			webcamVideo,
+			mediaTargetTime,
 			shouldSeekWebcamMedia({
 				desiredTime: mediaTargetTime,
 				isPlaying,
@@ -143,10 +144,8 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 				previousTimelineTime,
 				timelineTime: targetTime,
 				webcamCurrentTime: webcamVideo.currentTime,
-			})
-		) {
-			seeker.current.seek(webcamVideo, mediaTargetTime);
-		}
+			}),
+		);
 
 		if (isPlaying) {
 			const playPromise = webcamVideo.play();
@@ -178,7 +177,6 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 		(event: React.SyntheticEvent<HTMLVideoElement>) => {
 			const video = event.currentTarget;
 			if (video !== webcamVideoRef.current || video.currentSrc !== video.src) return;
-			if (event.type === "seeked") seeker.current.settled(video);
 			const size = decodedWebcamSize(video);
 			if (size) setWebcamVideoDimensions(size);
 			syncWebcamMedia();

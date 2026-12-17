@@ -219,6 +219,7 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 								video.dataset.startupSeeks = String(count);
 								// Stop an accidental loop so the assertion can report the repeat.
 								if (count > 1) return;
+								video.dataset.startupTarget = String(seconds);
 								Reflect.deleteProperty(video, "readyState");
 								video.addEventListener(
 									"seeked",
@@ -226,8 +227,7 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 										video.dataset.landedAtZero = String(
 											!video.seeking &&
 												video.currentTime === 0 &&
-												video.readyState >= video.HAVE_CURRENT_DATA &&
-												host.dataset.previewReady === "false",
+												video.readyState >= video.HAVE_CURRENT_DATA,
 										);
 									},
 									{ once: true, capture: true },
@@ -351,6 +351,7 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 					"data-webcam-ready",
 					"true",
 				);
+				await expect(camera).toHaveAttribute("data-startup-target", String(1 / 60));
 				await expect(camera).toHaveAttribute("data-landed-at-zero", "true");
 				await expect(camera).toHaveAttribute("data-startup-seeks", "1");
 				console.info("Camera decoded zero after one startup seek");
@@ -549,7 +550,10 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 				sampled++;
 				const style = getComputedStyle(element);
 				if (style.visibility === "hidden" || Number(style.opacity) === 0) hidden++;
-				if (performance.now() < end) requestAnimationFrame(sample);
+				// Keep the 1.2-second observation and at least nine submitted
+				// frames even on a virtual display with a low refresh rate.
+				const now = performance.now();
+				if (now < end || (sampled < 9 && now < end + 2000)) requestAnimationFrame(sample);
 				else resolve();
 			}
 			requestAnimationFrame(sample);

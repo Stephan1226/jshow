@@ -250,20 +250,59 @@ describe("camera seek completion", () => {
 			},
 		};
 		for (let i = 0; i < 6; i++) {
-			writer.seek(video, target);
-			writer.settled(video);
+			writer.sync(video, target, true);
 		}
 		expect(requests).toEqual([target]);
-		writer.seek(video, 1.25);
+		writer.sync(video, 1.25, true);
 		expect(video.currentTime).toBe(1.25);
-		writer.seek(video, target);
-		writer.settled(video);
+		writer.sync(video, target, true);
+		writer.sync(video, target, false);
 		position = 3;
-		writer.seek(video, target);
-		writer.settled(video);
+		writer.sync(video, target, true);
+		writer.sync(video, target, false);
 		writer.reset();
-		writer.seek(video, target);
+		writer.sync(video, target, true);
 		expect(requests).toEqual([target, 1.25, target, target, target]);
+	});
+
+	it("lets an intervening no-write trim invalidate a previous clamped result", () => {
+		const writer = createWebcamSeeker();
+		const calls: number[] = [];
+		let at = 0;
+		const video = {
+			seeking: false,
+			readyState: 4,
+			get currentTime() {
+				return at;
+			},
+			set currentTime(value) {
+				calls.push(value);
+				at = calls.length === 1 ? 0.033 : value;
+			},
+		};
+		writer.sync(video, 0.012, true);
+		// A readiness event can beat the seeked notification.
+		writer.sync(video, 0.012, true);
+		expect(calls).toEqual([0.012]);
+		writer.sync(video, 0.033, false);
+		writer.sync(video, 0.012, true);
+		expect(calls).toEqual([0.012, 0.012]);
+		expect(at).toBe(0.012);
+	});
+
+	it("respects a nonzero first seekable time, even after the seekable range expands", () => {
+		let first = 0.2;
+		const video = {
+			duration: 6,
+			currentTime: 0.2,
+			readyState: 4,
+			seekable: { length: 1, start: () => first },
+		};
+		expect(getWebcamSeekTime(0, video)).toBe(0.2);
+		expect(getWebcamSeekTime(0.012, video)).toBe(0.2);
+		expect(getWebcamSeekTime(0.5, video)).toBe(0.5);
+		first = 0;
+		expect(getWebcamSeekTime(0.012, video)).toBe(0.012);
 	});
 
 	it("allows a later seek after rejection, while waiting for pending and decoded frames", () => {
@@ -280,17 +319,17 @@ describe("camera seek completion", () => {
 				if (attempts === 1) throw new Error(String(time));
 			},
 		};
-		writer.seek(video, 0.012);
+		writer.sync(video, 0.012, true);
 		expect(attempts).toBe(0);
 		video.seeking = false;
-		writer.seek(video, 0.012);
-		writer.seek(video, 0.012);
-		writer.settled(video);
-		writer.seek(video, 0.012);
+		writer.sync(video, 0.012, true);
+		writer.sync(video, 0.012, true);
+		writer.sync(video, 0.012, false);
+		writer.sync(video, 0.012, true);
 		expect(attempts).toBe(3);
 		video.readyState = 4;
-		writer.settled(video);
-		writer.seek(video, 0.012);
+		writer.sync(video, 0.012, false);
+		writer.sync(video, 0.012, true);
 		expect(attempts).toBe(3);
 	});
 });
