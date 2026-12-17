@@ -15,7 +15,7 @@ const probePath = useBundledProbe
 
 function runProbe(args: string[], timeout: number) {
 	const start = Date.now();
-	const probe = spawnSync(probePath, args, { encoding: "utf8", timeout });
+	const probe = spawnSync(probePath, args, { encoding: "utf8", timeout, killSignal: "SIGKILL" });
 	const elapsed = Date.now() - start;
 	if (probe.error || probe.signal || probe.status !== 0) {
 		throw new Error(
@@ -36,17 +36,6 @@ function inspectFile(output: string, entries: string, timeout = 5_000) {
 describe.skipIf(process.platform !== "darwin")("native recording track continuity", () => {
 	let directory: string;
 	let executable: string;
-	// Separate the first macOS process launch from the short media read budgets.
-	beforeAll(() => {
-		const started = Date.now();
-		const version = runProbe(["-version"], 30_000).split("\n")[0];
-		expect(version).toMatch(/^ffprobe version /);
-		console.info("Recording probe", {
-			bundled: useBundledProbe,
-			version,
-			startupMs: Date.now() - started,
-		});
-	}, 35_000);
 	beforeAll(() => {
 		directory = mkdtempSync(join(tmpdir(), "jshow-native-audio-"));
 		executable = join(directory, "probe");
@@ -357,6 +346,19 @@ dispatchMain()
 		expect(result.status, result.stderr).toBe(0);
 		expect(result.stderr).not.toContain("CAPTURE_INTERRUPTED");
 	});
+
+	// This suite's version check has its own budget. Do not gate the PCM
+	// tests on a tool that they never use. Installation also verifies the binary.
+	it("reports the FFprobe version used for media inspection", () => {
+		const started = Date.now();
+		const version = runProbe(["-version"], 30_000).split("\n")[0];
+		expect(version).toMatch(/^ffprobe version /);
+		console.info("Recording probe", {
+			bundled: useBundledProbe,
+			version,
+			startupMs: Date.now() - started,
+		});
+	}, 35_000);
 
 	function inspectTracks(output: string) {
 		const {
