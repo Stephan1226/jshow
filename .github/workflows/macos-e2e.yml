@@ -76,6 +76,10 @@ jobs:
           test "$(node -p process.arch)" = arm64
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           sw_vers
+          if [[ "$SUITE" == ui ]]; then
+            printf 'UI `tests/ui/%s.spec.ts` · commit `%s`\n' "$UI_SPEC" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           xcrun --sdk macosx --show-sdk-version
           cmake --version
           pkg-config --version
@@ -86,20 +90,25 @@ jobs:
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm --version
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          rustc --version
-      - name: Build Electron app and media tools from the checkout
-        id: build
+          if [[ "$SUITE" != ui ]]; then
+            rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+            rustc --version
+          fi
+      - name: Install locked dependencies and check types and translations
         if: inputs.suite != 'package'
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          npm run i18n:check
+          npm run typecheck
+      - name: Build Electron app and media tools from the checkout
+        id: build
+        if: inputs.suite != 'package' && inputs.suite != 'ui'
+        run: |
           node node_modules/electron/install.js
           npm run rebuild:native
           npm run install:ffmpeg
           npm run build:native-helpers
           npm run build:render
-          npm run i18n:check
-          npm run typecheck
           node_modules/.bin/vite build
           npm run normalize:electron-main-cjs
           npm run smoke:electron-main-cjs
@@ -130,6 +139,11 @@ jobs:
       - name: Selected UI specification
         if: inputs.suite == 'ui'
         run: |
+          # Playwright starts renderer-only Vite servers. Only the GIF
+          # optimization fixture also invokes a native media tool.
+          if [[ "$UI_SPEC" == gif-optimization ]]; then
+            npm run install:ffmpeg
+          fi
           node_modules/.bin/playwright install chromium
           node_modules/.bin/playwright test "tests/ui/$UI_SPEC\.spec\.ts$" --workers=1 --timeout=90000 --reporter=line
       - name: Build the Whisper runtime

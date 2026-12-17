@@ -1,11 +1,13 @@
 # 작업 중인 Mac과 E2E 분리하기
 
-[macOS E2E](https://github.com/Stephan1226/jshow/actions/workflows/macos-e2e.yml)에서 **Run workflow**를 선택한다. 검토한 브랜치와 그 커밋의 40자리 SHA, 아래 범위를 지정한다. 최초 등록 때는 GitHub의 수동 실행 규칙에 따라 워크플로가 기본 브랜치에 먼저 있어야 한다. 한 번 실행할 때마다 GitHub가 준비한 Apple Silicon macOS 15 VM 안에서 앱을 빌드한다. GitHub CLI에서도 같은 작업을 요청할 수 있다.
+[macOS E2E](https://github.com/Stephan1226/jshow/actions/workflows/macos-e2e.yml)에서 **Run workflow**를 선택한다. 검토한 브랜치와 그 커밋의 40자리 SHA, 아래 범위를 지정한다. 최초 등록 때는 GitHub의 수동 실행 규칙에 따라 워크플로가 기본 브랜치에 먼저 있어야 한다. 매 실행마다 GitHub가 준비한 별도 Apple Silicon macOS 15 VM을 사용한다. GitHub CLI에서도 같은 작업을 요청할 수 있다.
 
 ```sh
 gh workflow run macos-e2e.yml -R Stephan1226/jshow --ref "$(git branch --show-current)" -f expected_sha="$(git rev-parse HEAD)" -f suite=desktop
 gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 ```
+
+`ui`는 타입과 번역을 확인한 뒤 Vite와 Chromium으로 화면 동작을 검사한다. 데스크톱 API는 테스트 코드가 대신한다. Electron, Rust, Swift 빌드와 GPU 진단을 생략한다. GIF 최적화 검사는 FFmpeg와 FFprobe를 소스에서 빌드한다. 네이티브 동작을 변경했을 때는 해당 Electron 범위도 실행한다.
 
 | 범위 | 확인하는 동작 |
 | --- | --- |
