@@ -1,5 +1,6 @@
 // Cancel a live render, then use an edited project and an unsupported source.
 // The only replaced native UI is the filename picker in this temporary profile.
+import "./fixtures/desktop-only.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";

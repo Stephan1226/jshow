@@ -7,6 +7,7 @@ an isolated test binary, never into the installed helper. Outputs stay in --out.
 import argparse
 import hashlib
 import json
+import os
 import queue
 import platform
 import subprocess
@@ -18,6 +19,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--duration", type=float, default=370)
 parser.add_argument("--out", type=Path, required=True)
 args = parser.parse_args()
+if platform.system() == "Darwin" and os.environ.get("JSHOW_ALLOW_DESKTOP_TESTS") != "1":
+    parser.error("This test opens a window and records it. See docs/macos-e2e.md for dedicated Mac setup.")
 args.out = args.out.resolve()
 args.out.mkdir(parents=True, exist_ok=True)
 root = Path(__file__).resolve().parent.parent

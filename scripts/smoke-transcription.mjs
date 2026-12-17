@@ -1,5 +1,6 @@
 // Opt-in macOS test. Use the production model downloader and local recognizer
 // with a new profile and synthetic speech. No microphone or screen input.
+import "./fixtures/desktop-only.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";

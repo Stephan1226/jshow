@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { requireDesktopAccess } from "./fixtures/desktop-access.mjs";
 export function releaseEnvironment(base) {
 	const env = Object.fromEntries(
 		Object.entries(base).filter(
@@ -22,6 +23,7 @@ export function releaseEnvironment(base) {
 	);
 	return {
 		...env,
+		...(base.JSHOW_ALLOW_DESKTOP_TESTS === "1" ? { JSHOW_ALLOW_DESKTOP_TESTS: "1" } : {}),
 		JSHOW_ARCH: "arm64",
 		JSHOW_REBUILD_WHISPER: "1",
 		WHISPER_RUNTIME_ARCHS: "arm64",
@@ -70,6 +72,7 @@ export function checkoutRevision(repo, checkout, revision) {
 }
 
 function main() {
+	requireDesktopAccess();
 	assert(
 		process.platform === "darwin" && process.arch === "arm64",
 		"Use native arm64 Node on Apple Silicon",

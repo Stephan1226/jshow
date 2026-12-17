@@ -5,6 +5,9 @@
 import { createHash } from "node:crypto";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
+import { guardPlaywright } from "./fixtures/desktop-access.mjs";
+
+guardPlaywright();
 
 process.env.JSHOW_UI_TEST_RUN = "1";
 process.env.JSHOW_RENDERER_ONLY = "1";
