@@ -1,4 +1,4 @@
-import type { MouseEventHandler, ReactNode } from "react";
+import type { MouseEventHandler, PointerEventHandler, ReactNode } from "react";
 import type { useWebcamPreviewOverlay } from "./hooks/useWebcamPreviewOverlay";
 import styles from "./LaunchWindow.module.css";
 import { WebcamUnavailable } from "./WebcamUnavailable";
@@ -7,14 +7,14 @@ import { WebcamUnavailable } from "./WebcamUnavailable";
 export function FloatingWebcamPreviewView({
 	preview,
 	hudBar,
-	finishHudTransition,
+	onHudPointerDownCapture,
 	handleHudMouseEnter,
 	handleHudMouseLeave,
 	title,
 }: {
 	preview: ReturnType<typeof useWebcamPreviewOverlay>;
 	hudBar: ReactNode;
-	finishHudTransition: () => void;
+	onHudPointerDownCapture: PointerEventHandler<HTMLDivElement>;
 	handleHudMouseEnter: () => void;
 	handleHudMouseLeave: MouseEventHandler<HTMLDivElement>;
 	title: string;
@@ -34,7 +34,7 @@ export function FloatingWebcamPreviewView({
 	return (
 		<div
 			ref={recordingWebcamPreviewContainerRef}
-			onPointerDownCapture={finishHudTransition}
+			onPointerDownCapture={onHudPointerDownCapture}
 			data-floating-webcam-preview
 			className={`${styles.recordingWebcamPreview} ${styles.electronNoDrag} pointer-events-auto`}
 			data-hud-interactive

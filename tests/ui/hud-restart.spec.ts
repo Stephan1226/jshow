@@ -1,8 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-for (const scenario of ["none", "stop", "delete", "delete-result", "quick-retake"] as const) {
-	const midTransition = scenario === "quick-retake";
+for (const scenario of [
+	"none",
+	"stop",
+	"delete",
+	"delete-result",
+	"quick-retake",
+	"drag-away",
+] as const) {
+	const midTransition = scenario === "quick-retake" || scenario === "drag-away";
 	const failure = midTransition ? "none" : scenario;
 	test(`HUD discard returns to setup only after capture cleanup (${scenario})`, async ({
 		page,
@@ -136,11 +143,27 @@ for (const scenario of ["none", "stop", "delete", "delete-result", "quick-retake
 						}),
 						{ x, y },
 					);
+					if (scenario === "drag-away") await page.mouse.move(x, y - 85);
 					await page.mouse.up();
 					expect(underPointer, "Record at x=" + before.x).toMatchObject({
 						pressed: true,
 						target: "Record",
 					});
+					if (scenario === "drag-away") {
+						await bar.evaluate((node) => {
+							for (const animation of node.getAnimations())
+								animation.playbackRate = 1;
+						});
+						await expect
+							.poll(() => bar.evaluate((node) => node.getAnimations().length))
+							.toBe(0);
+						await expect(page.locator("html")).toHaveAttribute(
+							"data-capture-events",
+							"start-1,stop,delete",
+						);
+						await expect(record).toBeEnabled();
+						await record.click();
+					}
 				} else {
 					await record.click();
 				}
