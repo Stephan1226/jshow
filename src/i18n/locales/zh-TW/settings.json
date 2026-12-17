@@ -310,7 +310,8 @@
 			"limit": "字幕總長度不得超過 50 萬個字元及 10 萬個單字。"
 		},
 		"spokenLanguage": "語音語言",
-		"detectLanguage": "自動偵測"
+		"detectLanguage": "自動偵測",
+		"fontFallback": "選取的字幕字型無法使用，已改用預設字型。"
 	},
 	"crop": {
 		"title": "裁切影片",

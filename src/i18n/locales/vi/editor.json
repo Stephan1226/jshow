@@ -180,7 +180,8 @@
 		"cursorOmitted": "Không tải được hình ảnh con trỏ, nên bản xuất này không hiển thị con trỏ.",
 		"cursorSubstituted": "Không tải được một số hình ảnh con trỏ, nên một số đoạn của bản xuất này có thể hiển thị con trỏ khác.",
 		"errorCopyFailed": "Không sao chép được. Hãy chọn nội dung lỗi rồi sao chép thủ công.",
-		"copyError": "Sao chép lỗi"
+		"copyError": "Sao chép lỗi",
+		"captionFontFallback": "Không tải được phông chữ phụ đề đã chọn. Video đã xuất sử dụng phông chữ mặc định."
 	},
 	"export": {
 		"processingAudioEdits": "Đang xử lý âm thanh cùng các chỉnh sửa tốc độ/lớp phủ"

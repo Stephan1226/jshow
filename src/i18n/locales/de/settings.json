@@ -310,7 +310,8 @@
 			"limit": "Das Transkript darf bis zu 500.000 Zeichen und 100.000 Wörter enthalten."
 		},
 		"spokenLanguage": "Audiosprache",
-		"detectLanguage": "Automatisch"
+		"detectLanguage": "Automatisch",
+		"fontFallback": "Die ausgewählte Untertitelschrift ist nicht verfügbar. Die Standardschrift wird verwendet."
 	},
 	"crop": {
 		"title": "Video zuschneiden",

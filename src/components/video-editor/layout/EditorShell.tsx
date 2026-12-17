@@ -407,6 +407,8 @@ export function EditorShell(props: Props) {
 								onOpenSettings={() => setAppSettingsOpen(true)}
 								settingsPanelProps={{
 									...settingsPanelProps,
+									// A normal Save can remount playback without switching documents.
+									captionProjectKey: lifecycle.projectActivationRef.current,
 									onClearZooms: () => ui.timelineRef.current?.clearAllZooms(),
 									onShowOnboarding: showOnboarding,
 								}}
@@ -423,6 +425,7 @@ export function EditorShell(props: Props) {
 								}
 								videoPath={project.videoPath}
 								previewVersion={ui.previewVersion}
+								captionProjectKey={lifecycle.projectActivationRef.current}
 								aspectRatio={ui.aspectRatio}
 								setAspectRatio={ui.setAspectRatio}
 								previewAspectRatioValue={previewAspectRatioValue}

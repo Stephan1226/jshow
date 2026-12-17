@@ -20,6 +20,7 @@ function createSnapshot(id: string | null): EditorHistorySnapshot {
 		audioRegions: [],
 		autoCaptions: [],
 		captionsEnabled: false,
+		captionFontOverride: null,
 		sourceAudioTrackSettingsByClip: {},
 		defaultSourceAudioTrackSettings: {},
 		selectedZoomId: id,

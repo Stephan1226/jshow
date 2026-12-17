@@ -310,7 +310,8 @@
 			"limit": "De tekst mag maximaal 500.000 tekens en 100.000 woorden bevatten."
 		},
 		"spokenLanguage": "Gesproken taal",
-		"detectLanguage": "Automatisch"
+		"detectLanguage": "Automatisch",
+		"fontFallback": "Het gekozen lettertype voor ondertitels is niet beschikbaar. Het standaardlettertype wordt gebruikt."
 	},
 	"crop": {
 		"title": "Video bijsnijden",

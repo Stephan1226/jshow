@@ -151,6 +151,7 @@ export interface SettingsPanelProps {
 	onAnnotationBlurColorChange?: (id: string, color: string) => void;
 	onAnnotationDelete?: (id: string) => void;
 	autoCaptions?: CaptionCue[];
+	captionProjectKey?: number;
 	autoCaptionSettings?: AutoCaptionSettings;
 	whisperExecutablePath?: string | null;
 	captionModelId?: CaptionModelId;
@@ -160,7 +161,7 @@ export interface SettingsPanelProps {
 	whisperModelDownloadStatus?: "idle" | "downloading" | "downloaded" | "error";
 	whisperModelDownloadProgress?: number;
 	isGeneratingCaptions?: boolean;
-	onAutoCaptionSettingsChange?: (settings: AutoCaptionSettings) => void;
+	onAutoCaptionSettingsChange?: React.Dispatch<React.SetStateAction<AutoCaptionSettings>>;
 	onPickWhisperExecutable?: () => void;
 	onPickWhisperModel?: () => void;
 	onGenerateAutoCaptions?: () => void;

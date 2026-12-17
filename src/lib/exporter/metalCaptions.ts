@@ -21,7 +21,7 @@ import type { NativeStaticLayoutTimelineSegment } from "./nativeExportTimeline";
 
 type Config = Pick<
 	VideoExporterConfig,
-	"width" | "height" | "frameRate" | "autoCaptions" | "autoCaptionSettings"
+	"width" | "height" | "frameRate" | "autoCaptions" | "autoCaptionSettings" | "onDiagnostic"
 >;
 type Tile = { rect: CaptionRect; state: CaptionRenderState };
 export class CaptionAtlasLimit extends Error {

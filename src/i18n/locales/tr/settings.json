@@ -328,7 +328,8 @@
 			"limit": "Altyazılar toplamda en fazla 500.000 karakter ve 100.000 sözcük içerebilir."
 		},
 		"spokenLanguage": "Konuşma dili",
-		"detectLanguage": "Otomatik algıla"
+		"detectLanguage": "Otomatik algıla",
+		"fontFallback": "Seçilen altyazı yazı tipi kullanılamıyor. Varsayılan yazı tipi kullanılacak."
 	},
 	"crop": {
 		"title": "Videoyu Kırp",

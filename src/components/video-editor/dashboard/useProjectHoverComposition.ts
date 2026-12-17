@@ -202,6 +202,9 @@ export function useProjectHoverComposition({
 					videos.delete(video);
 				}
 			for (const video of required) {
+				// A camera or background can fail before the main renderer is
+				// ready. Media error events are not replayed to a late listener.
+				if (video.error) return false;
 				if (videos.has(video)) continue;
 				const events = ["loadedmetadata", "loadeddata", "canplay", "seeked", "emptied"];
 				for (const event of events) video.addEventListener(event, refresh);
@@ -211,6 +214,7 @@ export function useProjectHoverComposition({
 					video.removeEventListener("error", fail);
 				});
 			}
+			return true;
 		};
 		refresh = () => {
 			if (!active) return;
@@ -222,7 +226,10 @@ export function useProjectHoverComposition({
 				fail();
 				return;
 			}
-			listenToMedia();
+			if (!listenToMedia()) {
+				fail();
+				return;
+			}
 			gate.refresh();
 		};
 		refreshRef.current = refresh;

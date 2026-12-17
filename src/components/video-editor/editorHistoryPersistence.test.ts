@@ -171,3 +171,30 @@ it("round-trips visibility and subtitles together, with fallback for older snaps
 	const legacy = restoreEditorHistory(saved, next);
 	expect(undoEditorHistoryStack(legacy, legacy.current!)?.captionsEnabled).toBe(true);
 });
+
+it("round-trips explicit caption font choices, preset defaults and legacy undo history", () => {
+	const stack = createEditorHistoryStack();
+	const current = editor("Original");
+	for (const font of [undefined, "Courier New", undefined, "google:Fjalla One"]) {
+		current.autoCaptionSettings.fontOverride = font;
+		recordEditorHistorySnapshot(stack, createProjectHistorySnapshot(current));
+	}
+	const saved = JSON.parse(JSON.stringify(persistEditorHistory(stack)));
+	const restored = restoreEditorHistory(saved, current);
+	expect(undoEditorHistoryStack(restored, restored.current!)?.captionFontOverride).toBeNull();
+	expect(undoEditorHistoryStack(restored, restored.current!)?.captionFontOverride).toBe(
+		"Courier New",
+	);
+	expect(redoEditorHistoryStack(restored, restored.current!)?.captionFontOverride).toBeNull();
+	expect(redoEditorHistoryStack(restored, restored.current!)?.captionFontOverride).toBe(
+		"google:Fjalla One",
+	);
+	delete saved.past[2].captionFontOverride;
+	const legacy = restoreEditorHistory(saved, current);
+	expect(undoEditorHistoryStack(legacy, legacy.current!)?.captionFontOverride).toBe(
+		"google:Fjalla One",
+	);
+	saved.past[2].captionFontOverride = "google:https://example.com";
+	const untrusted = restoreEditorHistory(saved, current);
+	expect(undoEditorHistoryStack(untrusted, untrusted.current!)?.captionFontOverride).toBeNull();
+});

@@ -310,7 +310,8 @@
 			"limit": "La trascrizione può contenere fino a 500.000 caratteri e 100.000 parole."
 		},
 		"spokenLanguage": "Lingua parlata",
-		"detectLanguage": "Rileva automaticamente"
+		"detectLanguage": "Rileva automaticamente",
+		"fontFallback": "Il carattere selezionato per i sottotitoli non è disponibile. Verrà usato quello predefinito."
 	},
 	"crop": {
 		"title": "Ritaglia video",

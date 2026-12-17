@@ -142,6 +142,28 @@ async function harness() {
 }
 
 describe("Google Fonts loading", () => {
+	it("only refreshes active subscribers of the changed family", async () => {
+		const { addCustomFont, removeCustomFont, onCustomFontChanged, cssReady } = await harness();
+		const active = vi.fn();
+		const unsubscribe = onCustomFontChanged("NOTO sans KR", active);
+		const other = addCustomFont(en);
+		cssReady(0, en.fontFamily);
+		await other;
+		removeCustomFont(en.id);
+		expect(active).not.toHaveBeenCalled();
+		const first = addCustomFont(ko);
+		cssReady(1);
+		await first;
+		expect(active).toHaveBeenCalledTimes(1);
+		removeCustomFont(ko.id);
+		removeCustomFont(ko.id);
+		expect(active).toHaveBeenCalledTimes(2);
+		unsubscribe();
+		const next = addCustomFont(ko);
+		cssReady(2);
+		await next;
+		expect(active).toHaveBeenCalledTimes(2);
+	});
 	it("does not save missing or unrelated faces, and can retry", async () => {
 		const { load, cssReady, addCustomFont, links, current } = await harness();
 		for (const family of [null, "Other", ko.fontFamily]) {

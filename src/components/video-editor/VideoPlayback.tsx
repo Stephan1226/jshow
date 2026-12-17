@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import { useCaptionFont } from "./useCaptionFont";
 import { PlaybackView } from "./videoPlayback/PlaybackView";
 import { resolveVideoPlaybackProps } from "./videoPlayback/playbackProps";
 import type { VideoPlaybackProps, VideoPlaybackRef } from "./videoPlayback/playbackTypes";
@@ -19,10 +20,12 @@ import { usePlaybackWebcamSync } from "./videoPlayback/usePlaybackWebcamSync";
 
 export type { VideoPlaybackRef } from "./videoPlayback/playbackTypes";
 
-const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>((props, ref) => {
+type SessionProps = VideoPlaybackProps & { captionFont: ReturnType<typeof useCaptionFont> };
+
+const PlaybackSession = forwardRef<VideoPlaybackRef, SessionProps>((props, ref) => {
 	const input = { ...resolveVideoPlaybackProps(props), ref };
 	const state = usePlaybackState({ ...input });
-	const captions = usePlaybackCaptions({ ...input, ...state });
+	const captions = usePlaybackCaptions({ ...input, ...state }, props.captionFont);
 	const webcamLayout = usePlaybackWebcamLayout({ ...input, ...state });
 	const layout = usePlaybackLayout({ ...input, ...state, ...webcamLayout });
 	const controls = usePlaybackControls({ ...input, ...state, ...layout, ...captions });
@@ -51,6 +54,20 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>((props, r
 			{...wallpaper}
 		/>
 	);
+});
+PlaybackSession.displayName = "PlaybackSession";
+
+type Props = VideoPlaybackProps & { sessionKey?: string };
+
+const VideoPlayback = forwardRef<VideoPlaybackRef, Props>(({ sessionKey, ...props }, ref) => {
+	// Save can reset the video player. Keep the document's font request
+	// (including a queued reconnect) alive across that media reset.
+	const captionFont = useCaptionFont(
+		props.autoCaptionSettings,
+		props.autoCaptions,
+		!props.onEditAutoCaption,
+	);
+	return <PlaybackSession key={sessionKey} {...props} ref={ref} captionFont={captionFont} />;
 });
 VideoPlayback.displayName = "VideoPlayback";
 export default VideoPlayback;

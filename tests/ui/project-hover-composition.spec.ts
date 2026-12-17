@@ -7,6 +7,7 @@ type DelayedLayer =
 	| "webcam"
 	| "background"
 	| "caption"
+	| "custom-caption"
 	| "text"
 	| "video"
 	| "metadata"
@@ -98,8 +99,11 @@ async function openProject(page: Page, layer: DelayedLayer) {
 									{ id: "cue", startMs: 0, endMs: 6000, text: "Ready together" },
 								],
 								autoCaptionSettings: {
-									enabled: layer === "caption",
+									enabled: layer === "caption" || layer === "custom-caption",
+									fontOverride:
+										layer === "custom-caption" ? "TikTok Sans" : undefined,
 									style: "tiktok",
+									maxRows: 2,
 									animationStyle: "none",
 								},
 								clipRegions: [
@@ -140,7 +144,11 @@ async function sampleLoadingFrames(page: Page, milliseconds = 900) {
 					const style = getComputedStyle(element);
 					if (Number(style.opacity) > 0 && style.visibility !== "hidden") exposedFrames++;
 				}
-				if (performance.now() >= end) resolve();
+				// A virtual display can deliver fewer than 15 animation frames
+				// per second. Observe the same number of frames and at least
+				// the same elapsed time, including any transient exposure.
+				const now = performance.now();
+				if ((now >= end && frames >= 10) || now >= end + 2500) resolve();
 				else requestAnimationFrame(sample);
 			}
 			requestAnimationFrame(sample);
@@ -149,7 +157,7 @@ async function sampleLoadingFrames(page: Page, milliseconds = 900) {
 	}, milliseconds);
 }
 
-for (const layer of ["webcam", "background", "caption", "text"] as const) {
+for (const layer of ["webcam", "background", "caption", "custom-caption", "text"] as const) {
 	test(`hover keeps its thumbnail for every frame while ${layer} loads, including reentry`, async ({
 		page,
 	}) => {
@@ -166,7 +174,7 @@ for (const layer of ["webcam", "background", "caption", "text"] as const) {
 					: layer === "text"
 						? /DMSans-Italic-Variable\.ttf(?:\?.*)?$/
 						: /TikTokSans-Variable\.ttf(?:\?.*)?$/;
-		const fontLayer = layer === "caption" || layer === "text";
+		const fontLayer = layer === "caption" || layer === "custom-caption" || layer === "text";
 		await page.route(resource, async (route) => {
 			if (fontLayer && route.request().resourceType() !== "font") {
 				await route.continue();
@@ -189,19 +197,26 @@ for (const layer of ["webcam", "background", "caption", "text"] as const) {
 			await card.hover();
 			const hover = card.locator("[data-project-hover-preview]");
 			await expect(hover).toHaveCount(1);
-			await expect.poll(() => requested).toBe(true);
 			if (layer === "text")
 				await expect(hover.locator('[data-annotation-id="later-text"]')).toHaveCount(0);
-			await expect
-				.poll(() =>
-					hover
-						.locator('video[src$="/filmstrip.mp4"]')
-						.evaluate((video: HTMLVideoElement) => video.readyState),
-				)
-				.toBeGreaterThanOrEqual(2);
+			// Let both network requests start and the actual video decode
+			// before sampling. This stays below the preview's 15s deadline.
+			await Promise.all([
+				expect.poll(() => requested, { timeout: 10000 }).toBe(true),
+				expect
+					.poll(
+						() =>
+							hover
+								.locator('video[src$="/filmstrip.mp4"]')
+								.evaluate((video: HTMLVideoElement) => video.readyState),
+						{ timeout: 10000 },
+					)
+					.toBeGreaterThanOrEqual(2),
+			]);
 			const first = await sampleLoadingFrames(page);
 			expect(first.frames).toBeGreaterThan(8);
 			expect(first.exposedFrames).toBe(0);
+			await expect(hover).toHaveCount(1);
 			await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
 			await page.mouse.move(0, 0);
 			await expect(hover).toHaveCount(0);
@@ -211,7 +226,16 @@ for (const layer of ["webcam", "background", "caption", "text"] as const) {
 			expect(reentry.exposedFrames).toBe(0);
 			release();
 			await expect(hover).toHaveCSS("opacity", "1", { timeout: 15000 });
-			if (layer === "caption") await expect(hover.getByText("Ready together")).toBeVisible();
+			if (layer === "caption" || layer === "custom-caption") {
+				// A narrow card may put the two words on different lines.
+				// Verify the real preset, both words and their visibility.
+				const words = hover.locator("[data-caption-word-visual]");
+				await expect(words).toHaveText(["READY", "TOGETHER"]);
+				for (const word of [words.first(), words.last()]) {
+					await expect(word).toBeVisible();
+					await expect(word).toHaveCSS("font-family", /TikTok Sans/);
+				}
+			}
 			if (layer === "text") {
 				await expect(hover.getByText("Later words")).toBeVisible();
 				const frames = await sampleLoadingFrames(page, 500);
@@ -294,10 +318,54 @@ test("missing composed media falls back to the static thumbnail", async ({ page 
 		await route.abort("failed");
 	});
 	const card = await openProject(page, "webcam");
+	const failed = page.waitForEvent("requestfailed", {
+		predicate: (request) => request.url().endsWith("/hover-camera.mp4"),
+		timeout: 10000,
+	});
 	await card.hover();
 	await expect(card.locator("[data-project-hover-preview]")).toHaveCount(1);
 	abort();
+	await failed;
 	await expect(card.locator("[data-project-hover-preview]")).toHaveCount(0, { timeout: 10000 });
+	await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
+});
+
+test("an already failed video wallpaper cannot wait out the hover watchdog", async ({ page }) => {
+	const card = await openProject(page, "video");
+	let release!: () => void;
+	const stalled = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	let requested = false;
+	await page.route("**/filmstrip.mp4", async (route) => {
+		requested = true;
+		await stalled;
+		await route.continue();
+	});
+	await page.route("**/background.webm", (route) => route.abort("failed"));
+	const hover = card.locator("[data-project-hover-preview]");
+	await card.hover();
+	const started = Date.now();
+	try {
+		// The video background mounts before the main video decodes. Force
+		// its DOM error before rendererReady attaches the media listeners.
+		await expect.poll(() => requested, { timeout: 10000 }).toBe(true);
+		const wallpaper = hover.locator("video[data-preview-background]");
+		await expect
+			.poll(() => wallpaper.evaluate((video: HTMLVideoElement) => Boolean(video.error)), {
+				timeout: 10000,
+			})
+			.toBe(true);
+		await expect(hover.locator('video[src$="/filmstrip.mp4"]')).toHaveJSProperty(
+			"readyState",
+			0,
+		);
+		await expect(hover).toHaveCSS("opacity", "0");
+	} finally {
+		release();
+	}
+	await expect(hover).toHaveCount(0, { timeout: 10000 });
+	expect(Date.now() - started).toBeLessThan(15000);
 	await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
 });
 

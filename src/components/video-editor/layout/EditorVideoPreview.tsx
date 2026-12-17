@@ -69,7 +69,7 @@ export function EditorVideoPreview({
 	return (
 		<VideoPlayback
 			clipRegions={timeline.clipRegions}
-			key={`${videoPath || "no-video"}:${previewVersion}:inline`}
+			sessionKey={`${videoPath || "no-video"}:${previewVersion}:inline`}
 			aspectRatio={aspectRatio}
 			ref={playbackRef}
 			videoPath={videoPath || ""}

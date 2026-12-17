@@ -124,6 +124,9 @@ jobs:
         run: |
           node_modules/.bin/playwright install chromium
           node_modules/.bin/playwright test '(caption-.*|online-fonts|project-hover-composition)\.spec\.ts$' --workers=1 --timeout=90000 --reporter=line
+      - name: Saved caption font and decoded MP4 glyphs
+        if: "!cancelled() && steps.build.outcome == 'success' && (inputs.suite == 'captions' || inputs.suite == 'full')"
+        run: npm run smoke:caption-fonts
       - name: Selected UI specification
         if: inputs.suite == 'ui'
         run: |

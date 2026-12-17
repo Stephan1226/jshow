@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "添加 Google 字体",
 		"heading": "添加 Google 字体",
-		"description": "从 Google Fonts 添加自定义字体用于注释。",
+		"description": "为标注和字幕添加 Google Fonts 字体。请输入仅包含一个字体系列的网址。",
 		"urlLabel": "Google Fonts 导入 URL",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "从 Google Fonts 获取：选择字体 → 点击「获取字体」→ 复制 @import URL",

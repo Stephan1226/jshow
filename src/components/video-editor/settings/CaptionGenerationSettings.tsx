@@ -22,6 +22,7 @@ import { applyCaptionPreset } from "../captionPresets";
 import { type CaptionEditorActions, CaptionTools } from "../captions/CaptionTools";
 import { SliderControl } from "../SliderControl";
 import { type AutoCaptionAnimation, type AutoCaptionSettings, type CaptionCue } from "../types";
+import { CaptionFontPicker } from "./CaptionFontPicker";
 import { CaptionStylePicker } from "./CaptionStylePicker";
 
 interface CaptionGenerationSettingsProps {
@@ -36,7 +37,7 @@ interface CaptionGenerationSettingsProps {
 	whisperModelDownloadStatus: "idle" | "downloading" | "downloaded" | "error";
 	whisperModelDownloadProgress: number;
 	isGeneratingCaptions: boolean;
-	onAutoCaptionSettingsChange?: (settings: AutoCaptionSettings) => void;
+	onAutoCaptionSettingsChange?: React.Dispatch<React.SetStateAction<AutoCaptionSettings>>;
 	onPickWhisperModel?: () => void;
 	onGenerateAutoCaptions?: () => void;
 	onClearAutoCaptions?: () => void;
@@ -285,6 +286,15 @@ export function CaptionGenerationSettings({
 				/>
 				{advanced && (
 					<>
+						<CaptionFontPicker
+							value={autoCaptionSettings.fontOverride}
+							onChange={(fontOverride) =>
+								onAutoCaptionSettingsChange?.((current) => ({
+									...current,
+									fontOverride,
+								}))
+							}
+						/>
 						<div className="flex items-center justify-between gap-3">
 							<div className="text-xs text-muted-foreground">
 								{tSettings("captions.animation", "Animation")}

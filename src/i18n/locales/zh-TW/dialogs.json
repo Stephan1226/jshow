@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "新增 Google 字型",
 		"heading": "新增 Google 字型",
-		"description": "從 Google Fonts 新增自訂字型，用於註解文字。",
+		"description": "從 Google Fonts 新增註解和字幕用的字型。請輸入僅包含一個字型系列的網址。",
 		"urlLabel": "Google Fonts 匯入 URL",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "可在 Google Fonts 取得：選擇字型 → 點選「Get font」→ 複製 @import URL",

@@ -59,6 +59,7 @@
 		"smoke:parakeet": "node scripts/smoke-transcription.mjs --parakeet",
 		"smoke:caption-quit": "node scripts/smoke-transcription.mjs --parakeet --quit",
 		"smoke:fonts": "node scripts/smoke-fonts.mjs",
+		"smoke:caption-fonts": "node scripts/smoke-caption-fonts.mjs",
 		"smoke:captions": "node scripts/smoke-captions.mjs",
 		"smoke:caption-scale": "node scripts/smoke-caption-scale.mjs",
 		"checksums:release": "node scripts/write-release-checksums.mjs",

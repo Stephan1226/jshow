@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "@/components/ui/toast";
 import { getCaptionPreset } from "@/components/video-editor/captionPresets";
+import { useScopedT } from "@/contexts/I18nContext";
 import { normalizeCaptionEditText } from "../captionEditing";
 import { prepareCaptionLayout } from "../captionLayout";
 import {
@@ -7,7 +9,7 @@ import {
 	getCaptionScaledFontSize,
 	getCaptionTextMaxWidth,
 } from "../captionStyle";
-import { useCaptionFont } from "../useCaptionFont";
+import type { useCaptionFont } from "../useCaptionFont";
 import type { PlaybackProps } from "./playbackProps";
 import type { usePlaybackState } from "./usePlaybackState";
 export type usePlaybackCaptionsInput = Pick<
@@ -26,7 +28,10 @@ export type usePlaybackCaptionsInput = Pick<
 	| "captionEditInputRef"
 	| "captionBoxRef"
 >;
-export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
+export function usePlaybackCaptions(
+	input: usePlaybackCaptionsInput,
+	captionFont: ReturnType<typeof useCaptionFont>,
+) {
 	const {
 		autoCaptionSettings,
 		autoCaptions,
@@ -41,8 +46,11 @@ export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
 		setCaptionEditSession,
 		captionEditInputRef,
 	} = input;
-	const captionFont = useCaptionFont(autoCaptionSettings);
-
+	const t = useScopedT("settings");
+	const warn = captionFont.fallback && !!onEditAutoCaption;
+	useEffect(() => {
+		if (warn) toast.warning(t("captions.fontFallback"), { id: "caption-font-fallback" });
+	}, [warn, t]);
 	const measurementContextRef = useRef<CanvasRenderingContext2D | null>(null);
 	const getMeasurementContext = useCallback(() => {
 		if (!measurementContextRef.current && typeof document !== "undefined") {
@@ -254,6 +262,7 @@ export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
 
 	return {
 		captionFontReady: captionFont.ready,
+		captionFontFamily: captionFont.fontFamily,
 		activeCaptionLayout,
 		isCaptionEditing,
 		captionEditDraft,

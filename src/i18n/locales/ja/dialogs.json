@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Google Fontsを追加",
 		"heading": "Google Fontsを追加",
-		"description": "注釈に使うカスタムフォントをGoogle Fontsから追加します。",
+		"description": "注釈と字幕用の Google Fonts を追加します。フォントファミリーを 1 つ指定した URL を入力してください。",
 		"urlLabel": "Google Fontsの読み込みURL",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Google Fontsでフォントを選択 →「Get font」をクリック → @importのURLをコピーしてください",

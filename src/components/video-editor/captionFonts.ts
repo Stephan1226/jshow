@@ -1,15 +1,50 @@
 import tikTokSansUrl from "@/assets/fonts/tiktok-sans/TikTokSans-Variable.ttf?url";
-import { getCaptionPreset } from "./captionPresets";
-import { type AutoCaptionSettings, getDefaultCaptionFontFamily } from "./types";
+import { findCustomFont, googleFontFaceName } from "@/lib/customFontStore";
+import { getCustomFonts, loadFont } from "@/lib/customFonts";
+import {
+	availableCaptionFont,
+	captionChoiceFamily,
+	normalizeCaptionFontChoice,
+	TIKTOK_CAPTION_FONT_NAME,
+} from "./captionFontChoices";
+import { getCaptionDisplayText, getCaptionPreset } from "./captionPresets";
+import { type AutoCaptionSettings, type CaptionCue, getDefaultCaptionFontFamily } from "./types";
 
-type CaptionFontSettings = Pick<AutoCaptionSettings, "style" | "fontFamily">;
+export type CaptionFontSettings = Pick<
+	AutoCaptionSettings,
+	"style" | "fontFamily" | "fontOverride"
+>;
 
-export const TIKTOK_CAPTION_FONT_NAME = "TikTok Sans";
+export { TIKTOK_CAPTION_FONT_NAME };
+
+export function captionGlyphSample(
+	cues: readonly CaptionCue[],
+	style: AutoCaptionSettings["style"],
+) {
+	const glyphs = new Set("Hg ");
+	for (const cue of cues) {
+		const text = cue.words?.length ? cue.words.map((word) => word.text).join(" ") : cue.text;
+		for (const glyph of getCaptionDisplayText(text, style)) glyphs.add(glyph);
+	}
+	return [...glyphs].join("");
+}
+
+export function needsBundledTikTok(settings?: CaptionFontSettings) {
+	const choice = normalizeCaptionFontChoice(settings?.fontOverride);
+	return choice ? choice === TIKTOK_CAPTION_FONT_NAME : settings?.style === "tiktok";
+}
 
 export function getCaptionFontFamily(
 	settings?: CaptionFontSettings,
 	fallback = getDefaultCaptionFontFamily(),
 ) {
+	const choice = normalizeCaptionFontChoice(settings?.fontOverride);
+	if (choice) {
+		const family = captionChoiceFamily(choice);
+		const name = choice.startsWith("google:") ? googleFontFaceName(family) : family;
+		// Registrations from 3.0.0 still supply the unprefixed name.
+		return name === family ? `"${name}", ${fallback}` : `"${name}", "${family}", ${fallback}`;
+	}
 	// Older TikTok presets saved the system font in fontFamily. The selected style
 	// still owns its typeface, so those projects also receive the real bundled font.
 	return settings?.style === "tiktok"
@@ -19,9 +54,19 @@ export function getCaptionFontFamily(
 
 let tikTokFontReady: Promise<void> | undefined;
 
-/** Await before measuring/rasterizing TikTok captions; no runtime network font request. */
+/** Only locally registered Google fonts may trigger stylesheet requests. */
 export function ensureCaptionFontLoaded(settings?: CaptionFontSettings): Promise<void> {
-	if (settings?.style !== "tiktok") return Promise.resolve();
+	const choice = normalizeCaptionFontChoice(settings?.fontOverride);
+	if (choice && !availableCaptionFont(choice))
+		return Promise.reject(new Error("System font unavailable"));
+	if (choice?.startsWith("google:")) {
+		const family = captionChoiceFamily(choice);
+		const font = findCustomFont(getCustomFonts(), family);
+		if (!font)
+			return Promise.reject(new Error("Caption font is not registered on this device"));
+		return loadFont(font);
+	}
+	if (!needsBundledTikTok(settings)) return Promise.resolve();
 	if (tikTokFontReady) return tikTokFontReady;
 	if (typeof document === "undefined" || typeof FontFace === "undefined" || !document.fonts) {
 		return Promise.reject(new Error("TikTok Sans requires browser font loading support"));

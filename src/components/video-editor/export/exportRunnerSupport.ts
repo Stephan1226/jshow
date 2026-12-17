@@ -3,6 +3,7 @@ import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
 import type { ExportQuality, SupportedMp4Dimensions } from "@/lib/exporter";
 import {
+	RENDERER_CAPTION_FONT_EVENT,
 	RENDERER_LAYER_OMITTED_EVENT,
 	RENDERER_LAYER_SUBSTITUTED_EVENT,
 } from "@/lib/exporter/rendererMedia";
@@ -61,6 +62,7 @@ export function trackOmittedExportLayers(
 	let webcamOmitted = false;
 	let cursorOmitted = false;
 	let cursorSubstituted = false;
+	let captionFontFallback = false;
 	return {
 		onDiagnostic(event: string, details: Record<string, unknown>) {
 			if (event === RENDERER_LAYER_OMITTED_EVENT && details.asset === "webcam")
@@ -69,15 +71,26 @@ export function trackOmittedExportLayers(
 				cursorOmitted = true;
 			if (event === RENDERER_LAYER_SUBSTITUTED_EVENT && details.asset === "cursor")
 				cursorSubstituted = true;
+			if (event === RENDERER_CAPTION_FONT_EVENT)
+				captionFontFallback = details.fallback === true;
 			record(event, details);
 		},
 		resetAttempt() {
 			webcamOmitted = false;
 			cursorOmitted = false;
 			cursorSubstituted = false;
+			captionFontFallback = false;
 		},
 		warnIfOmitted(result: { success: boolean }) {
 			if (!result.success) return;
+			if (captionFontFallback)
+				toast.warning(
+					translate(
+						"editor.exportStatus.captionFontFallback",
+						"The selected caption font could not be loaded. This export uses the default font.",
+					),
+					{ duration: Infinity },
+				);
 			if (webcamOmitted)
 				toast.warning(
 					translate(

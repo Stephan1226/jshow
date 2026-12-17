@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Aggiungi Google Font",
 		"heading": "Aggiungi Google Font",
-		"description": "Aggiungi un font personalizzato da Google Fonts da usare nelle annotazioni.",
+		"description": "Aggiungi un carattere Google Fonts per le annotazioni e i sottotitoli. Inserisci l’URL di una sola famiglia di caratteri.",
 		"urlLabel": "URL di importazione Google Fonts",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Recupera l'URL da Google Fonts: seleziona un font → clicca \"Get font\" → copia l'URL @import",

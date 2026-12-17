@@ -1,6 +1,8 @@
 import {
+	captionGlyphSample,
 	ensureCaptionFontLoaded,
 	getCaptionFontFamily,
+	needsBundledTikTok,
 } from "@/components/video-editor/captionFonts";
 import { prepareCaptionLayout } from "@/components/video-editor/captionLayout";
 import {
@@ -24,10 +26,11 @@ import { sourceMicros } from "@/shared/sourceTime";
 import { drawCaptionLine } from "./captionText";
 import { withMediaDeadline } from "./mediaDeadline";
 import type { CaptionRenderState, FrameRenderConfig } from "./modernFrameTypes";
+import { RENDERER_CAPTION_FONT_EVENT } from "./rendererMedia";
 
 type CaptionConfig = Pick<
 	FrameRenderConfig,
-	"width" | "height" | "autoCaptionSettings" | "autoCaptions"
+	"width" | "height" | "autoCaptionSettings" | "autoCaptions" | "onDiagnostic"
 >;
 type CaptionSettings = NonNullable<CaptionConfig["autoCaptionSettings"]>;
 
@@ -57,25 +60,19 @@ export async function ensureCaptionRasterFont(
 				await ensureCaptionFontLoaded(settings);
 				attempt.throwIfAborted();
 				if (typeof document === "undefined" || !document.fonts?.load) return;
-				const glyphs = new Set("Hg ");
-				for (const cue of cues) {
-					const text = cue.words?.length
-						? cue.words.map((word) => word.text).join(" ")
-						: cue.text;
-					for (const glyph of getCaptionDisplayText(text, settings.style))
-						glyphs.add(glyph);
-				}
-				const sample = [...glyphs].join("");
+				const sample = captionGlyphSample(cues, settings.style);
 				const { descriptor, upright } = captionFont(settings, config.width);
 				const fonts =
-					direct && descriptor !== upright ? [descriptor, upright] : [descriptor];
+					(direct || !!settings.fontOverride) && descriptor !== upright
+						? [descriptor, upright]
+						: [descriptor];
 				await Promise.all(fonts.map((font) => document.fonts.load(font, sample)));
 			},
 			{ signal, timeoutMs: 8000, message: "Caption font load timed out" },
 		);
 	} catch (error) {
 		signal?.throwIfAborted();
-		if (settings.style === "tiktok") throw error;
+		if (needsBundledTikTok(settings)) throw error;
 		// Pin a local fallback so a slow web font cannot change halfway through a clip.
 		console.warn("Caption font unavailable, using a local fallback for this export");
 		return getDefaultCaptionFontFamily();
@@ -97,9 +94,9 @@ export function prepareCaptionRaster(
 		descriptor,
 		upright,
 	} = captionFont(settings, config.width, override);
-	// Legacy MP4 and GIF use upright wrapping (as in preview) but paint in
-	// italics. Preserve both their page boundaries and their text positions.
-	const separatePaintMetrics = direct && descriptor !== upright;
+	// Use preview's upright wrapping for explicit choices in every exporter.
+	// Preserve the historical wrapping of projects without an override.
+	const separatePaintMetrics = (direct || !!settings.fontOverride) && descriptor !== upright;
 	measureCtx.font = separatePaintMetrics ? upright : descriptor;
 	const widths = new Map<string, number>([[" ", measureCtx.measureText(" ").width]]);
 
@@ -126,6 +123,7 @@ export function prepareCaptionRaster(
 		for (const text of widths.keys()) widths.set(text, measureCtx.measureText(text).width);
 	}
 	const metrics = { baseline: measureCtx.measureText("Hg"), widths };
+	let reportedFont = false;
 	return (timeMs: number) => {
 		// The decoder computes in seconds, the native planner in milliseconds.
 		// Compare cue and word boundaries on the WebCodecs microsecond grid.
@@ -134,6 +132,12 @@ export function prepareCaptionRaster(
 			return null;
 		}
 
+		// Removed footage can contain all the source cues. Only report a
+		// substitution once an output frame actually contains a caption.
+		if (!reportedFont && settings.fontOverride && layout.opacity > 0) {
+			reportedFont = true;
+			config.onDiagnostic?.(RENDERER_CAPTION_FONT_EVENT, { fallback: !!override });
+		}
 		const padding = getCaptionPadding(fontSize, settings.style);
 		const lineHeight = fontSize * CAPTION_LINE_HEIGHT;
 		const textBlockHeight = layout.visibleLines.length * lineHeight;
@@ -155,14 +159,29 @@ export function prepareCaptionRaster(
 			bottomOffset: settings.bottomOffset,
 		});
 
+		// Wrap and position the box as in the preview. An italic face can
+		// paint wider than its upright measurements, including word spaces.
+		let paintWidth = maxMeasuredWidth;
+		if (separatePaintMetrics && settings.fontOverride) {
+			for (const line of layout.visibleLines) {
+				let length = 0;
+				for (const word of line.words) {
+					if (word.leadingSpace) length += widths.get(" ") ?? 0;
+					length += widths.get(getCaptionDisplayText(word.text, settings.style)) ?? 0;
+				}
+				paintWidth = Math.max(paintWidth, length);
+			}
+		}
+		const rasterMargin = getCaptionRasterMargin(settings.style, fontSize, paintWidth, boxWidth);
+		if (paintWidth > maxMeasuredWidth) {
+			rasterMargin.x = Math.max(
+				rasterMargin.x,
+				Math.ceil((paintWidth - boxWidth) / 2 + fontSize * 0.3),
+			);
+		}
 		return {
 			metrics,
-			rasterMargin: getCaptionRasterMargin(
-				settings.style,
-				fontSize,
-				maxMeasuredWidth,
-				boxWidth,
-			),
+			rasterMargin,
 			key: `${layout.blockKey}:${layout.visiblePageIndex}:${layout.activeWordIndex}:${layout.visibleLines.flatMap((line) => line.words.map((word) => word.revealProgress?.toFixed(4) ?? "")).join(",")}`,
 			layout,
 			fontFamily,

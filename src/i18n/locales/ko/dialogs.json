@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Google 폰트 추가",
 		"heading": "Google 폰트 추가",
-		"description": "주석에 사용할 Google Fonts의 사용자 지정 글꼴을 추가합니다.",
+		"description": "주석과 자막에 사용할 Google Fonts 글꼴을 추가합니다. 한 가지 글꼴의 주소를 입력하세요.",
 		"urlLabel": "Google Fonts 가져오기 URL",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Google Fonts에서 가져오세요: 글꼴 선택 → \"Get font\" 클릭 → @import URL 복사",

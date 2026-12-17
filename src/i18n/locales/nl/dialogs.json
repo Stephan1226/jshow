@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Google-lettertype toevoegen",
 		"heading": "Google-lettertype toevoegen",
-		"description": "Voeg een aangepast lettertype van Google Fonts toe om te gebruiken in je annotaties.",
+		"description": "Voeg een lettertype van Google Fonts toe voor annotaties en ondertitels. Voer de URL van één lettertypefamilie in.",
 		"urlLabel": "Google Fonts import-URL",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Haal dit op via Google Fonts: selecteer een lettertype → klik op \"Get font\" → kopieer de @import-URL",

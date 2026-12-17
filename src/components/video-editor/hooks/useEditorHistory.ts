@@ -37,7 +37,7 @@ export function useEditorHistory({
 		annotationRegions,
 		audioRegions,
 		autoCaptions,
-		autoCaptionSettings: { enabled: captionsEnabled },
+		autoCaptionSettings: { enabled: captionsEnabled, fontOverride: captionFontOverride },
 		sourceAudioTrackSettingsByClip,
 		defaultSourceAudioTrackSettings,
 		selectedZoomId,
@@ -79,6 +79,7 @@ export function useEditorHistory({
 			audioRegions,
 			autoCaptions,
 			captionsEnabled,
+			captionFontOverride: captionFontOverride ?? null,
 			sourceAudioTrackSettingsByClip,
 			defaultSourceAudioTrackSettings,
 			selectedZoomId,
@@ -94,6 +95,7 @@ export function useEditorHistory({
 			audioRegions,
 			autoCaptions,
 			captionsEnabled,
+			captionFontOverride,
 			sourceAudioTrackSettingsByClip,
 			defaultSourceAudioTrackSettings,
 			selectedZoomId,
@@ -113,9 +115,14 @@ export function useEditorHistory({
 			setAudioRegions(cloned.audioRegions);
 			setAutoCaptions(cloned.autoCaptions);
 			setAutoCaptionSettings((current) =>
-				current.enabled === cloned.captionsEnabled
+				current.enabled === cloned.captionsEnabled &&
+				(current.fontOverride ?? null) === cloned.captionFontOverride
 					? current
-					: { ...current, enabled: cloned.captionsEnabled },
+					: {
+							...current,
+							enabled: cloned.captionsEnabled,
+							fontOverride: cloned.captionFontOverride ?? undefined,
+						},
 			);
 			setSourceAudioTrackSettingsByClip(cloned.sourceAudioTrackSettingsByClip);
 			setDefaultSourceAudioTrackSettings(cloned.defaultSourceAudioTrackSettings);

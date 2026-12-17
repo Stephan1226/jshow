@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Thêm phông chữ Google",
 		"heading": "Thêm phông chữ Google",
-		"description": "Thêm phông chữ tùy chỉnh từ Google Fonts để dùng trong chú thích.",
+		"description": "Thêm phông chữ từ Google Fonts cho chú thích và phụ đề. Nhập URL của một họ phông chữ.",
 		"urlLabel": "URL nhập Google Fonts",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "Lấy URL từ Google Fonts: Chọn phông chữ → Bấm \"Get font\" → Sao chép URL @import",

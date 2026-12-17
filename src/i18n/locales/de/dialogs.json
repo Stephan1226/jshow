@@ -24,7 +24,7 @@
 	"addFont": {
 		"title": "Google-Schriftart hinzufügen",
 		"heading": "Google-Schriftart hinzufügen",
-		"description": "Fügen Sie eine benutzerdefinierte Schriftart aus Google Fonts hinzu, um sie in Ihren Anmerkungen zu verwenden.",
+		"description": "Füge eine Google-Schriftart für Anmerkungen und Untertitel hinzu. Gib die URL einer einzelnen Schriftfamilie ein.",
 		"urlLabel": "Google Fonts-Import-URL",
 		"urlPlaceholder": "https://fonts.googleapis.com/css2?family=Roboto&display=swap",
 		"urlHelp": "So erhalten Sie diese von Google Fonts: Wählen Sie eine Schriftart aus → Klicken Sie auf \"Schriftart abrufen\" → Kopieren Sie die @import-URL",

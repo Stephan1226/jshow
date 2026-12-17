@@ -23,6 +23,7 @@ export function reportRendererMediaFailure(
 	});
 }
 
+export const RENDERER_CAPTION_FONT_EVENT = "renderer-caption-font";
 export const RENDERER_LAYER_OMITTED_EVENT = "renderer-layer-omitted";
 export const RENDERER_LAYER_SUBSTITUTED_EVENT = "renderer-layer-substituted";
 
