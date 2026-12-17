@@ -121,6 +121,7 @@ for (const dpr of [1, 2])
 					},
 				});
 			});
+			let submittedFrames = 0;
 			for (let cycle = 0; cycle < 6; cycle++) {
 				const started = Date.now();
 				await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -142,15 +143,21 @@ for (const dpr of [1, 2])
 				}, cycle);
 				await page.getByRole("button", { name: "Pause", exact: true }).click();
 				await page.getByRole("button", { name: "Run export cycle", exact: true }).click();
-				await expect(page.locator("[data-export-status]")).toHaveText("done", {
+				// A stale "done" from the last cycle must not satisfy this one.
+				const output = page.locator("[data-export-status]");
+				await expect(output).toHaveAttribute("data-completed-exports", String(cycle + 1), {
 					timeout: 15_000,
 				});
+				await expect(output).toHaveText("done");
+				const frames = await page.evaluate(() => window.flickerProbe.frames);
+				expect(frames).toBeGreaterThan(submittedFrames);
 				console.info("Preview cycle", {
 					dpr,
 					cycle: cycle + 1,
 					elapsedMs: Date.now() - started,
-					submittedFrames: await page.evaluate(() => window.flickerProbe.frames),
+					submittedFrames: frames - submittedFrames,
 				});
+				submittedFrames = frames;
 			}
 			const result = await page.evaluate(() => window.flickerProbe);
 			await testInfo.attach("submitted-preview-frames", {
