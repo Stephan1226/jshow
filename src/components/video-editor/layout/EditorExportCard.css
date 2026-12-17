@@ -183,13 +183,21 @@ body:has(> .editor-export-card) [data-slot="toast-region"] {
 	width: min(var(--toast-width), calc(100vw - 496px));
 }
 
-body:has(> .editor-export-card) [data-slot="toast"]:focus-visible {
+body:has(> .editor-export-card) :is([data-slot="toast"], [data-slot="toast-close"]):focus-visible {
 	outline: 2px solid var(--focus);
 	outline-offset: -3px;
 }
 
+body:has(> .editor-export-card)
+	[data-slot="toast"]:not([data-exiting="true"])
+	[data-slot="toast-close"]:focus-visible {
+	opacity: 1;
+	pointer-events: auto;
+}
+
 @media (forced-colors: active) {
-	body:has(> .editor-export-card) [data-slot="toast"]:focus-visible {
+	body:has(> .editor-export-card)
+		:is([data-slot="toast"], [data-slot="toast-close"]):focus-visible {
 		outline-color: Highlight;
 	}
 }

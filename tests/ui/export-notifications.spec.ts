@@ -106,36 +106,48 @@ for (const [width, height] of [
 	});
 }
 
-test("a compact warning stays above the card from entry and can be dismissed independently", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 400, height: 300 });
-	await page.goto("/tests/ui/export-progress.html?modern&saving&finish-save&warning");
-	const activity = page.getByRole("region", { name: "Export", exact: true });
-	await expect(activity.getByRole("progressbar")).toBeVisible({ timeout: 30000 });
-	await page.evaluate(() => {
-		const observer = new MutationObserver(() => {
-			const alert = document.querySelector('[data-slot="toast"]');
-			const result = document.querySelector(".editor-export-card");
-			if (!alert || !result) return;
-			observer.disconnect();
-			const bounds = alert.getBoundingClientRect();
-			document.documentElement.dataset.clearOnEntry = String(
-				bounds.top >= 56 && bounds.bottom <= result.getBoundingClientRect().top,
-			);
+for (const input of ["mouse", "keyboard"]) {
+	test(`a compact warning stays clear and can be dismissed by ${input}`, async ({ page }) => {
+		await page.setViewportSize({ width: 400, height: 300 });
+		await page.goto("/tests/ui/export-progress.html?modern&saving&finish-save&warning");
+		const activity = page.getByRole("region", { name: "Export", exact: true });
+		await expect(activity.getByRole("progressbar")).toBeVisible({ timeout: 30000 });
+		await page.evaluate(() => {
+			const observer = new MutationObserver(() => {
+				const alert = document.querySelector('[data-slot="toast"]');
+				const result = document.querySelector(".editor-export-card");
+				if (!alert || !result) return;
+				observer.disconnect();
+				const bounds = alert.getBoundingClientRect();
+				document.documentElement.dataset.clearOnEntry = String(
+					bounds.top >= 56 && bounds.bottom <= result.getBoundingClientRect().top,
+				);
+			});
+			observer.observe(document.body, { childList: true, subtree: true });
 		});
-		observer.observe(document.body, { childList: true, subtree: true });
+		await page.getByRole("button", { name: "Finish saving", exact: true }).click();
+		await expect(page.locator("html")).toHaveAttribute("data-clear-on-entry", "true");
+		const warning = page.getByRole("alertdialog");
+		const close = warning.locator('[data-slot="toast-close"]');
+		if (input === "mouse") {
+			await warning.hover();
+			await expect(close).toBeInViewport({ ratio: 1 });
+			await close.click();
+		} else {
+			await page.keyboard.press("Alt+t");
+			await page.keyboard.press("Tab");
+			await expect(warning).toBeFocused();
+			await page.keyboard.press("Tab");
+			await expect(close).toBeFocused();
+			await expect(close).toBeInViewport({ ratio: 1 });
+			await expect(close).toHaveCSS("opacity", "1");
+			await expect(close).toHaveCSS("outline-style", "solid");
+			await page.keyboard.press("Enter");
+		}
+		await expect(warning).toHaveCount(0);
+		await expect(activity).toBeVisible();
+		await activity.hover();
+		await activity.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(activity).toHaveCount(0);
 	});
-	await page.getByRole("button", { name: "Finish saving", exact: true }).click();
-	await expect(page.locator("html")).toHaveAttribute("data-clear-on-entry", "true");
-	const warning = page.getByRole("alertdialog");
-	await warning.hover();
-	const close = warning.locator('[data-slot="toast-close"]');
-	await expect(close).toBeInViewport({ ratio: 1 });
-	await close.click();
-	await expect(warning).toHaveCount(0);
-	await expect(activity).toBeVisible();
-	await activity.hover();
-	await activity.getByRole("button", { name: "Close", exact: true }).click();
-	await expect(activity).toHaveCount(0);
-});
+}
