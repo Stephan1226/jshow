@@ -582,12 +582,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
 		]
 
-		let videoInput = AVAssetWriterInput(
-			mediaType: .video,
-			outputSettings: outputSettings,
-			sourceFormatHint: sourceVideoFormat
-		)
-		videoInput.expectsMediaDataInRealTime = true
+		let videoInput = Self.makeVideoInput(outputSettings: outputSettings, sourceVideoFormat: sourceVideoFormat)
 
 		guard let assetWriter = assetWriter, assetWriter.canAdd(videoInput) else {
 			throw NSError(domain: "JshowCapture", code: 7, userInfo: [NSLocalizedDescriptionKey: "Unable to add video writer input"])
@@ -799,10 +794,9 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 				  videoInput.isReadyForMoreMediaData else { return }
 
 			// Only a complete frame that the writer can accept may establish time zero.
-			guard let presentationTime = adjustedPresentationTime(for: sampleBuffer, outputType: outputType) else { return }
-			if frameCount > 0 && CMTimeCompare(presentationTime, lastVideoPresentationTime) <= 0 {
-				return
-			}
+			guard sampleBuffer.presentationTimeStamp.isNumeric,
+				  let adjusted = adjustedPresentationTime(for: sampleBuffer, outputType: outputType),
+				  let presentationTime = nextVideoPresentationTime(adjusted) else { return }
 
 			let accepted: CMSampleBuffer?
 			if videoPixelBufferAdaptor != nil {
@@ -1127,7 +1121,8 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			}
 		}
 		stream = nil
-		let videoEndTime = lastVideoPresentationTime + (lastSampleBuffer.map { frameDuration(for: $0) } ?? .zero)
+		let tailDuration = lastSampleBuffer.map { frameDuration(for: $0) } ?? .zero
+		let videoEndTime = lastVideoPresentationTime + tailDuration
 		let endTime = stopTimelineTime.map { max($0, videoEndTime) } ?? resolvedCaptureEndTime(videoEndTime: videoEndTime)
 
 		// The tail frame only gives the last captured frame its full duration, so
@@ -1139,15 +1134,14 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		// the frame rather than lose the recording.
 		if let originalBuffer = lastSampleBuffer,
 		   let videoInput = videoInput,
+		   let additionalTime = nextVideoPresentationTime(max(videoEndTime, endTime - tailDuration)),
 		   await waitUntilReady(videoInput, of: assetWriter) {
-			let tailDuration = frameDuration(for: originalBuffer)
-			let additionalTime = max(lastVideoPresentationTime + tailDuration, endTime - tailDuration)
 			if let adaptor = videoPixelBufferAdaptor, let pixelBuffer = lastCroppedPixelBuffer {
 				adaptor.append(pixelBuffer, withPresentationTime: additionalTime)
 			} else {
 				let timing = CMSampleTimingInfo(duration: tailDuration, presentationTimeStamp: additionalTime, decodeTimeStamp: originalBuffer.decodeTimeStamp)
 				if let additionalSampleBuffer = try? CMSampleBuffer(copying: originalBuffer, withNewTiming: [timing]) {
-				videoInput.append(additionalSampleBuffer)
+					videoInput.append(additionalSampleBuffer)
 				}
 			}
 		}
@@ -1337,8 +1331,8 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			  let videoInput,
 			  assetWriter?.status == .writing,
 			  videoInput.isReadyForMoreMediaData,
-			  let now = timelineTime(atHostTime: CMClockGetTime(CMClockGetHostTimeClock())) else { return }
-		let repeatTime = now - CMTime(seconds: 0.1, preferredTimescale: 600)
+			  let now = timelineTime(atHostTime: CMClockGetTime(CMClockGetHostTimeClock())),
+			  let repeatTime = nextVideoPresentationTime(now - CMTime(seconds: 0.1, preferredTimescale: 600)) else { return }
 		guard CMTimeCompare(repeatTime - lastVideoPresentationTime, CMTime(seconds: 1, preferredTimescale: 600)) >= 0 else { return }
 		let appended: Bool
 		if let adaptor = videoPixelBufferAdaptor {
@@ -1434,6 +1428,30 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 		// Track offered time, including queued samples, when calculating the MP4 tail.
 		lastPresentationTime = presentationTime
 		if input === inlineAudioInput { lastInlineAudioDuration = sampleBuffer.duration }
+	}
+
+	// A writer-selected 600 Hz track can round distinct callbacks to the same
+	// timestamp. Compare and write in the same units without moving the audio clock.
+	private static let videoTimeScale: CMTimeScale = 60_000
+
+	private func nextVideoPresentationTime(_ time: CMTime) -> CMTime? {
+		let presentationTime = CMTimeConvertScale(time, timescale: Self.videoTimeScale, method: .roundHalfAwayFromZero)
+		guard presentationTime.isNumeric else { return nil }
+		if frameCount > 0 && CMTimeCompare(presentationTime, lastVideoPresentationTime) <= 0 {
+			return nil
+		}
+		return presentationTime
+	}
+
+	private static func makeVideoInput(outputSettings: [String: Any], sourceVideoFormat: CMVideoFormatDescription) -> AVAssetWriterInput {
+		let videoInput = AVAssetWriterInput(
+			mediaType: .video,
+			outputSettings: outputSettings,
+			sourceFormatHint: sourceVideoFormat
+		)
+		videoInput.mediaTimeScale = videoTimeScale
+		videoInput.expectsMediaDataInRealTime = true
+		return videoInput
 	}
 
 	static func videoCompressionSettings(width: Int, height: Int, fps: Int) -> [String: Any] {

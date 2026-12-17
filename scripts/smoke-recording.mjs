@@ -122,9 +122,12 @@ function inspectTake(file) {
 		),
 	);
 	assert.equal(frames.length, Number(video.nb_read_frames));
+	assert.equal(video.time_base, "1/60000");
+	let shortestStep = Infinity;
 	for (let i = 1; i < frames.length; ++i) {
 		const step = Number(frames[i].pts_time) - Number(frames[i - 1].pts_time);
 		assert(step > 0 && step < 0.4, "Unexpected timestamp step " + step + " at frame " + i);
+		shortestStep = Math.min(shortestStep, step);
 	}
 	assert.equal(others.length, 0);
 	assert.equal(video.codec_name, "h264");
@@ -182,7 +185,14 @@ function inspectTake(file) {
 		} else after++;
 	}
 	const resumeAt = Number(frames[before]?.pts_time);
-	console.log({ before, after, resumeAt, duration: video.duration });
+	console.log({
+		before,
+		after,
+		resumeAt,
+		duration: video.duration,
+		timeBase: video.time_base,
+		shortestStep,
+	});
 	assert(before >= 15 && after >= 15, "Need frames on both sides of the pause");
 	// The synthetic input emits continuously, including while paused.
 	const gap = Number(video.duration) - (before + after) / 30;

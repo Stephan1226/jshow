@@ -5,9 +5,9 @@ import { join } from "node:path";
 import ffprobe from "ffprobe-static";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-// Compile and execute the production PCM queue, with synthetic samples only.
+// Compile the production recorder with synthetic audio and video samples only.
 // This suite never requests screen, camera, or microphone access.
-describe.skipIf(process.platform !== "darwin")("native recording audio continuity", () => {
+describe.skipIf(process.platform !== "darwin")("native recording track continuity", () => {
 	let directory: string;
 	let executable: string;
 	beforeAll(() => {
@@ -18,6 +18,10 @@ describe.skipIf(process.platform !== "darwin")("native recording audio continuit
 			"utf8",
 		);
 		const queueSource = source.slice(0, source.indexOf("final class RecorderService"));
+		const timingProbe = readFileSync(
+			new URL("../../scripts/fixtures/RecordingTrackTimes.swift", import.meta.url),
+			"utf8",
+		);
 		writeFileSync(
 			join(directory, "main.swift"),
 			`${queueSource}
@@ -118,7 +122,12 @@ extension ScreenCaptureRecorder {
         self.deliverAudioSampleBuffer(empty!, of: .audio, from: nil)
     }
 }
+${timingProbe}
 func run(_ mode: String) async {
+    if mode == "video-ticks" {
+        try! await ScreenCaptureRecorder().simulateVideoTicks(CommandLine.arguments[2], crop: CommandLine.arguments[3] == "crop")
+        return
+    }
     if mode == "empty-callback" {
         let recorder = ScreenCaptureRecorder()
         try! recorder.simulateInterruptedStream(CommandLine.arguments[2], interrupt: false)
@@ -305,6 +314,38 @@ dispatchMain()
 		expect(result.status, result.stderr).toBe(0);
 		expect(result.stderr).not.toContain("CAPTURE_INTERRUPTED");
 	});
+
+	it.each([
+		"display",
+		"crop",
+	])("writes strictly increasing MP4 ticks for burst frames (%s)", (mode) => {
+		const output = join(directory, `ticks-${mode}.mp4`);
+		const result = spawnSync(executable, ["video-ticks", output, mode], {
+			encoding: "utf8",
+			timeout: 15_000,
+		});
+		expect(result.status, result.stderr).toBe(0);
+		const probe = spawnSync(
+			ffprobe.path,
+			[
+				"-v",
+				"error",
+				"-show_entries",
+				"stream=time_base:frame=pts,pkt_pts",
+				"-of",
+				"json",
+				output,
+			],
+			{ encoding: "utf8", timeout: 5_000 },
+		);
+		expect(probe.status, probe.stderr).toBe(0);
+		const { streams, frames } = JSON.parse(probe.stdout);
+		expect(streams[0].time_base).toBe("1/60000");
+		// ffprobe 4 reports pkt_pts, newer versions use pts. Never infer a missing timestamp.
+		expect(
+			frames.map((frame: { pts?: number; pkt_pts?: number }) => frame.pts ?? frame.pkt_pts),
+		).toEqual([0, 2000, 4000, 4002, 6000, 8000, 10000, 12000]);
+	}, 25_000);
 
 	// Allow both bounded native processes to finish under the full suite's CPU load.
 	it.each([
