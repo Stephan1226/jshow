@@ -317,7 +317,7 @@ describe("camera seek completion", () => {
 				duration: 6,
 				readyState: 1,
 				seeking: false,
-				seekable: { length: 1, start: () => 0.2 },
+				seekable: { length: 1, start: () => 0.2, end: () => 6 },
 				get currentTime() {
 					return at;
 				},
@@ -358,7 +358,7 @@ describe("camera seek completion", () => {
 		const video = {
 			seeking: false,
 			readyState: 1,
-			seekable: { length: 0 },
+			seekable: { length: 0, start: () => 0, end: () => 6 },
 			get currentTime() {
 				return 0;
 			},
@@ -372,6 +372,35 @@ describe("camera seek completion", () => {
 		writer.sync(video, 1 / 60, true);
 		writer.sync(video, 1 / 60, true);
 		expect(calls).toEqual([1 / 60]);
+	});
+
+	it.each([
+		3.1, 1,
+	])("retries a paused trim when the seekable end advances from %s", (initialEnd) => {
+		const writer = createWebcamSeeker();
+		const calls: number[] = [];
+		let end = initialEnd;
+		let at = 0;
+		const video = {
+			readyState: 4,
+			seeking: false,
+			seekable: { length: 1, start: () => 0, end: () => end },
+			get currentTime() {
+				return at;
+			},
+			set currentTime(value) {
+				calls.push(value);
+				at = Math.min(end, value);
+			},
+		};
+		writer.sync(video, 3.15, true);
+		writer.sync(video, 3.15, true);
+		expect(at).toBe(initialEnd);
+		expect(calls).toEqual([3.15]);
+		end = 4;
+		writer.sync(video, 3.15, true);
+		expect(at).toBe(3.15);
+		expect(calls).toEqual([3.15, 3.15]);
 	});
 
 	it("allows a later seek after rejection, while waiting for pending and decoded frames", () => {
