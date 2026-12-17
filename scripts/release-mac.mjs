@@ -20,6 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import JSON5 from "json5";
+import { requireDesktopAccess } from "./fixtures/desktop-access.mjs";
 import { checkedRevision, releaseEnvironment } from "./isolated-release.mjs";
 import { whisperSourceSha256, whisperVersion } from "./whisper-source.mjs";
 
@@ -213,6 +214,7 @@ export async function checkBuildPaths(dir, forbidden = [root, os.homedir()]) {
 }
 
 async function main() {
+	requireDesktopAccess();
 	process.chdir(root);
 	assert(
 		process.platform === "darwin" && process.arch === "arm64",

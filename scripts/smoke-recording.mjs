@@ -1,5 +1,6 @@
 // Exercise the actual Electron HUD, Swift sample processing/AVAssetWriter,
 // recording finalizer and editor. Never request or capture the user's screen.
+import "./fixtures/desktop-only.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -206,6 +207,7 @@ async function verifyRecording() {
 		env: {
 			...fixtureEnvironment(scratch),
 			JSHOW_FIXTURE_PROFILE: profile,
+			JSHOW_ALLOW_DESKTOP_TESTS: process.env.JSHOW_ALLOW_DESKTOP_TESTS,
 		},
 		timeout: 20000,
 	});

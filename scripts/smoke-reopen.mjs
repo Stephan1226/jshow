@@ -1,5 +1,6 @@
 // Delay an in-flight diagnostic write in a disposable profile so the
 // follow-up launch is delivered after will-quit but before its drain ends.
+import "./fixtures/desktop-only.mjs";
 import assert from "node:assert/strict";
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";

@@ -1,5 +1,6 @@
 // Use the actual app and its normal compositor selection. Changing only the
 // preload flag lets us compare the same checked-out build to its fallback.
+import "./fixtures/desktop-only.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";

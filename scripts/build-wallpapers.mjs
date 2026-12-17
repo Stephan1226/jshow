@@ -6,6 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import ffmpeg from "ffmpeg-static";
+import { guardPlaywright } from "./fixtures/desktop-access.mjs";
+
+guardPlaywright();
 
 // Sky, light, middle ground, accent, foreground and deep shadow.
 const scenes = [

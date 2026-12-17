@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+import { guardPlaywright } from "./scripts/fixtures/desktop-access.mjs";
+
+guardPlaywright();
 
 const port = Number(process.env.JSHOW_UI_PORT ?? "5179");
 if (!Number.isInteger(port) || port < 1 || port > 65535)

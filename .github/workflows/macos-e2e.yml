@@ -1,0 +1,160 @@
+name: macOS E2E
+run-name: macOS E2E · ${{ inputs.suite }} · ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Scope of the isolated desktop check
+        required: true
+        default: desktop
+        type: choice
+        options:
+          - desktop
+          - recording
+          - captions
+          - render
+          - full
+          - speech
+          - ui
+          - package
+      expected_sha:
+        description: Reviewed 40 character commit SHA to check before building
+        type: string
+        required: true
+      ui_spec:
+        description: For ui only, one file name from tests/ui without .spec.ts
+        type: string
+        default: app-settings-navigation
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      JSHOW_ALLOW_DESKTOP_TESTS: '1'
+      JSHOW_ARCH: arm64
+      WHISPER_RUNTIME_ARCHS: arm64
+      RUSTUP_TOOLCHAIN: '1.100.0'
+      UI_SPEC: ${{ inputs.ui_spec }}
+      SUITE: ${{ inputs.suite }}
+    steps:
+      - name: Check the reviewed commit before checkout
+        env:
+          REVIEWED: ${{ inputs.expected_sha }}
+        run: test "$REVIEWED" = "$GITHUB_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Identify runner, revision and Metal device
+        run: |
+          case "$SUITE" in
+            ui)
+              [[ "$UI_SPEC" =~ ^[a-zA-Z0-9_-]+$ ]]
+              test -f "tests/ui/$UI_SPEC.spec.ts"
+              ;;
+            desktop|recording|captions|render|full|speech|package) ;;
+            *) exit 2 ;;
+          esac
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(node -p process.arch)" = arm64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sw_vers
+          xcrun --sdk macosx --show-sdk-version
+          cmake --version
+          pkg-config --version
+          gpu=$(xcrun swift scripts/fixtures/RenderCapabilities.swift)
+          echo "$gpu"
+          printf 'Suite `%s` · commit `%s` · Metal `%s`\n' "$SUITE" "$GITHUB_SHA" "$gpu" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare locked build tools
+        run: |
+          npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+          npm --version
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustc --version
+      - name: Build Electron app and media tools from the checkout
+        if: inputs.suite != 'package'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/electron/install.js
+          npm run rebuild:native
+          npm run install:ffmpeg
+          npm run build:native-helpers
+          npm run build:render
+          npm run i18n:check
+          npm run typecheck
+          node_modules/.bin/vite build
+          npm run normalize:electron-main-cjs
+          npm run smoke:electron-main-cjs
+      - name: Desktop settings, shutdown and project reopen
+        if: inputs.suite == 'desktop' || inputs.suite == 'full'
+        run: |
+          npm run smoke:desktop
+          npm run smoke:reopen
+      - name: Synthetic recording, pause, resume, show original and export
+        if: inputs.suite == 'recording' || inputs.suite == 'full'
+        run: |
+          node scripts/smoke-recording.mjs --quit-before-ready
+          node scripts/smoke-recording.mjs
+      - name: Caption editing, burn warning, files and online fonts
+        if: inputs.suite == 'captions' || inputs.suite == 'full'
+        run: |
+          npm run smoke:captions
+          npm run smoke:caption-scale
+          npm run smoke:fonts
+      - name: Caption and font UI
+        if: inputs.suite == 'captions' || inputs.suite == 'full'
+        run: |
+          node_modules/.bin/playwright install chromium
+          node_modules/.bin/playwright test '(caption-.*|online-fonts|project-hover-composition)\.spec\.ts$' --workers=1 --timeout=90000 --reporter=line
+      - name: Selected UI specification
+        if: inputs.suite == 'ui'
+        run: |
+          node_modules/.bin/playwright install chromium
+          node_modules/.bin/playwright test "tests/ui/$UI_SPEC\.spec\.ts$" --workers=1 --timeout=90000 --reporter=line
+      - name: Korean Whisper and English Parakeet download, editing and quit
+        if: inputs.suite == 'speech'
+        run: |
+          /usr/bin/say -v '?' > "$RUNNER_TEMP/voices.txt"
+          for voice in Yuna Daniel; do
+            grep -E "^$voice[[:space:]]" "$RUNNER_TEMP/voices.txt" || { echo "::error::Missing $voice voice"; exit 1; }
+          done
+          npm run build:whisper-runtime
+          npm run smoke:transcription
+          npm run smoke:caption-quit
+      - name: Rust, Metal, cursor and caption frames
+        if: inputs.suite == 'render' || inputs.suite == 'full'
+        run: |
+          npm run test:render
+          npm run smoke:render
+          npm run smoke:metal-app
+          npm run smoke:metal-pointer
+          npm run smoke:metal-idle
+          npm run smoke:metal-captions
+      - name: Build ad hoc release and verify freshly extracted app
+        if: inputs.suite == 'package'
+        run: |
+          rustup component add rust-docs
+          npm run release:mac
+      - name: Keep only the verified release files for manual download
+        if: inputs.suite == 'package'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jshow-mac-${{ github.sha }}
+          path: |
+            release/*/jshow-*-arm64.zip
+            release/*/jshow-*-source.tar.gz
+            release/*/jshow-*-ffmpeg-sources.tar.gz
+            release/*/whisper.cpp-*.tar.gz
+            release/*/SHA256SUMS.txt
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

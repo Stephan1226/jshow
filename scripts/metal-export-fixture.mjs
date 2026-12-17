@@ -1,3 +1,4 @@
+import "./fixtures/desktop-only.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
