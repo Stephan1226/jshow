@@ -1,7 +1,12 @@
-import { DOMAdapter, Texture } from "pixi.js";
+import { DOMAdapter, detectVideoAlphaMode, Texture } from "pixi.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createPreviewRenderLoop } from "./previewRenderLoop";
 import { PreviewVideoSource } from "./previewVideoSource";
+
+vi.mock("pixi.js", async (importOriginal) => {
+	const pixi = await importOriginal<typeof import("pixi.js")>();
+	return { ...pixi, detectVideoAlphaMode: vi.fn(pixi.detectVideoAlphaMode) };
+});
 
 class TestVideo extends EventTarget {
 	videoWidth = 5120;
@@ -131,6 +136,57 @@ describe("preview element detach lifetime", () => {
 afterAll(() => DOMAdapter.set(originalAdapter));
 
 describe("PreviewVideoSource", () => {
+	it("keeps the new video alive if the shared alpha probe completes after a switch", async () => {
+		let finish!: (mode: Awaited<ReturnType<typeof detectVideoAlphaMode>>) => void;
+		const probe = new Promise<Awaited<ReturnType<typeof detectVideoAlphaMode>>>((resolve) => {
+			finish = resolve;
+		});
+		vi.mocked(detectVideoAlphaMode).mockReturnValueOnce(probe).mockReturnValueOnce(probe);
+		const owner = new PreviewVideoSource();
+		const first = new TestVideo();
+		owner.setVideo(first.asElement());
+		const old = owner.getSource();
+		const second = new TestVideo();
+		second.videoWidth = 960;
+		second.videoHeight = 540;
+		owner.setVideo(second.asElement());
+		const current = owner.getSource();
+		expect(old.destroyed).toBe(true);
+		const disposedAlpha = old.alphaMode;
+		finish("premultiplied-alpha");
+		await probe;
+		expect(old.alphaMode).toBe(disposedAlpha);
+		expect(current.alphaMode).toBe("premultiplied-alpha");
+		expect(current.resource).toBe(second);
+		expect(current.pixelWidth).toBe(960);
+		expect(current.pixelHeight).toBe(540);
+		expect(second.load).not.toHaveBeenCalled();
+		expect(second.play).not.toHaveBeenCalled();
+		expect(second.listeners.size).toBe(0);
+		owner.setVideo(null);
+	});
+
+	it("retains a usable default when alpha detection is unavailable", async () => {
+		const error = new Error("WebGL unavailable");
+		vi.mocked(detectVideoAlphaMode).mockRejectedValueOnce(error);
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const owner = new PreviewVideoSource();
+		try {
+			owner.setVideo(new TestVideo().asElement());
+			const source = owner.getSource();
+			await Promise.resolve();
+			expect(warn).toHaveBeenCalledWith(
+				expect.stringContaining("default video alpha"),
+				error,
+			);
+			expect(source.alphaMode).toBe("premultiply-alpha-on-upload");
+			expect(source.isValid).toBe(true);
+		} finally {
+			owner.setVideo(null);
+			warn.mockRestore();
+		}
+	});
+
 	it("reuses a single source and listener set across repeated texture lifecycles", async () => {
 		const video = new TestVideo();
 		const owner = new PreviewVideoSource();
