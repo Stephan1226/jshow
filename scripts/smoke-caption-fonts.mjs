@@ -31,6 +31,8 @@ const errors = [];
 const readProject = async () => JSON.parse(await readFile(project, "utf8"));
 // Mix wide and narrow letters so a fallback cannot match by chance.
 const label = "WWMiiiiiiiiiiiiii";
+const frames = 60;
+const captionFrames = 48; // [0, 1600 ms) at 30 fps
 let app;
 
 async function openEditor() {
@@ -120,9 +122,9 @@ async function selectAndSave() {
 }
 
 async function measure(mode, variant) {
-	const bytes = await renderFixture({ dir, project, source, frames: 60 }, mode, variant);
+	const bytes = await renderFixture({ dir, project, source, frames }, mode, variant);
 	const widths = [];
-	for (const index of [12, 24, 36, 55]) {
+	for (let index = 0; index < frames; index++) {
 		const pixels = bytes.subarray(index * size, (index + 1) * size);
 		let min = 640,
 			max = -1;
@@ -133,9 +135,20 @@ async function measure(mode, variant) {
 		}
 		widths.push(max >= min ? max - min + 1 : 0);
 	}
-	console.log(variant, mode, "visible text widths at 640px", widths);
-	assert.equal(widths[3], 0);
-	assert(widths[0] > 15 && widths.slice(0, 3).every((x) => Math.abs(x - widths[0]) <= 2));
+	console.log(
+		variant,
+		mode,
+		"width at 640px",
+		widths[24],
+		"last visible frame",
+		widths.findLastIndex((width) => width > 0),
+	);
+	assert(widths[24] > 15);
+	for (const [index, width] of widths.entries()) {
+		const message = variant + " " + mode + " frame " + index + " width " + width;
+		if (index < captionFrames) assert(Math.abs(width - widths[24]) <= 2, message);
+		else assert.equal(width, 0, message);
+	}
 	return { width: widths[0], mask: bytes.slice(24 * size, 25 * size) };
 }
 
@@ -203,9 +216,13 @@ try {
 	const widths = {};
 	const masks = {};
 	const data = await readProject();
+	// Selecting Minimal in the UI can restore its fade. Use the same
+	// non-animated glyphs through the exact cue boundary on both paths.
+	data.editor.autoCaptionSettings.animationStyle = "none";
 	for (const [variant, choice] of [
 		...(packaged ? [] : [["google", "google:Fjalla One"]]),
 		["mono", "Courier New"],
+		["bundled", "TikTok Sans"],
 		["default", undefined],
 		["unregistered", "google:Not In This Profile"],
 	]) {
@@ -225,6 +242,7 @@ try {
 		assert(widths.mono > widths.google * 1.6);
 		assert(Math.abs(widths.google - widths.default) > 5);
 	}
+	assert(difference(masks.bundled, masks.default) > 0.1, "Missing bundled font");
 	assert(difference(masks.mono, masks.default) > 0.25);
 	assert(widths.mono > widths.default * 1.3);
 	assert(difference(masks.unregistered, masks.default) < 0.1);
