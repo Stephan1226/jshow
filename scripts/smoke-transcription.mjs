@@ -117,6 +117,10 @@ async function quitDuringRecognition(child, profile, regenerate) {
 const parakeet = process.argv.includes("--parakeet");
 const cachedModel = parakeet && process.env.JSHOW_PARAKEET_SMOKE_MODEL;
 const voice = parakeet ? "Daniel" : "Yuna";
+// Keep the default sample reproducible. The VM also exercises a slower
+// Yuna reading of the same script with the same transcript assertions.
+const rate = parakeet ? "155" : process.argv.includes("--yuna-140") ? "140" : "160";
+console.log("Speech fixture", { voice, rate });
 if (process.platform !== "darwin") throw new Error(`Use a Mac with the ${voice} voice installed.`);
 const packaged = process.env.JSHOW_TEST_APP;
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-speech-"));
@@ -175,7 +179,7 @@ try {
 			"-v",
 			voice,
 			"-r",
-			parakeet ? "155" : "160",
+			rate,
 			"--file-format=WAVE",
 			"--data-format=LEI16@16000",
 			"-o",

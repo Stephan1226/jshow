@@ -15,7 +15,7 @@ gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 | `render` | Rust 단위 검사, Metal 내보내기와 커서·자막 픽셀 검사 |
 | `full` | 위 네 범위 |
 | `ui` | `ui_spec`에 `tests/ui`의 검사 파일 이름 하나를 지정한다. 예를 들어 `-f suite=ui -f ui_spec=reveal-original`로 원본 찾기 화면을 확인한다. |
-| `speech` | Yuna와 Daniel 음성으로 Whisper Base와 Parakeet v3 다운로드, 음성 인식, 편집과 종료 검사 |
+| `speech` | Yuna(속도 140)와 Daniel(속도 155) 음성으로 Whisper Base와 Parakeet v3 다운로드, 음성 인식, 편집과 종료 검사 |
 | `package` | 깨끗한 커밋에서 서명한 앱을 패키징하고 ZIP에서 다시 실행해 내보내기 검사 |
 
 - 인코더 검사가 필요한 경우 실행 요약의 Apple7 지원 여부와 하드웨어 H.264 세션 상태를 확인한다. 장치 탐지만으로 Rust 경로의 성공을 판단할 수 없다. 실제 내보내기 검사가 통과했는지 로그를 확인한다.
@@ -24,3 +24,9 @@ gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 - 일반 검사는 테스트 자료와 브라우저 추적 파일을 업로드하지 않는다. 공개 저장소의 실행 로그는 공개된다. `package`만 검증된 공개 배포용 파일 다섯 개를 하루 동안 보관한다. 릴리스 생성이나 탭 갱신은 하지 않는다.
 - 개발용 Mac에서는 `npm test`, `npm run typecheck`, `npm run i18n:check` 등 창이 뜨지 않는 검사를 사용한다. macOS의 Electron 스모크 테스트, 앱 벤치마크, 창을 여는 Playwright 옵션과 `release:mac`은 명시적으로 허용하기 전에는 실행되지 않는다. 수동 재현이 꼭 필요하면 전용 테스트 Mac에서만 해당 명령 앞에 `JSHOW_ALLOW_DESKTOP_TESTS=1`을 붙인다. 이를 셸 프로필에 저장하지 않는다. 창을 열지 않는 Playwright 기본 모드와 목록 조회는 이 설정이 필요 없다.
 - `scripts/test-macos-capture-recovery.py`는 테스트 창을 실제로 녹화한다. 화면 기록 권한이 있는 전용 테스트 Mac에서만 별도로 허용하여 실행한다. VM의 합성 녹화 검사는 이 테스트를 실행하지 않는다.
+
+## 음성 인식 검사 해석
+
+첫 [macOS 15 검사](https://github.com/Stephan1226/jshow/actions/runs/49947429222)에서 Whisper Base는 Yuna 속도 160의 ‘화면 녹화’를 ‘화면 로카’로 인식했다. 같은 합성 음성 이름도 macOS와 모델에 따라 결과가 달라질 수 있다. VM에서는 동일한 문장을 속도 140으로 읽고 ‘화면 녹화’와 ‘자막’의 인식 및 단어 시간 순서, 편집·저장을 확인한다. 앱의 음성 인식 설정과 성공 기준은 유지한다. 기존 입력은 전용 테스트 Mac에서 `npm run smoke:transcription`으로 재현할 수 있다.
+
+한국어 검사 결과와 관계없이 앱 빌드 성공 후 영어 검사를 별도로 시도한다. 두 결과 중 하나라도 실패하면 실행 전체가 실패한 것으로 표시된다.

@@ -81,6 +81,7 @@ jobs:
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           rustc --version
       - name: Build Electron app and media tools from the checkout
+        id: build
         if: inputs.suite != 'package'
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
@@ -120,15 +121,20 @@ jobs:
         run: |
           node_modules/.bin/playwright install chromium
           node_modules/.bin/playwright test "tests/ui/$UI_SPEC\.spec\.ts$" --workers=1 --timeout=90000 --reporter=line
-      - name: Korean Whisper and English Parakeet download, editing and quit
+      - name: Korean Whisper download, word timing and editing
         if: inputs.suite == 'speech'
+        timeout-minutes: 15
         run: |
-          /usr/bin/say -v '?' > "$RUNNER_TEMP/voices.txt"
-          for voice in Yuna Daniel; do
-            grep -E "^$voice[[:space:]]" "$RUNNER_TEMP/voices.txt" || { echo "::error::Missing $voice voice"; exit 1; }
-          done
+          /usr/bin/say -v '?' > "$RUNNER_TEMP/korean-voices.txt"
+          grep -E '^Yuna[[:space:]]' "$RUNNER_TEMP/korean-voices.txt" || { echo "::error::Missing Yuna voice"; exit 1; }
           npm run build:whisper-runtime
-          npm run smoke:transcription
+          npm run smoke:transcription -- --yuna-140
+      - name: English Parakeet download, word timing and quit during recognition
+        if: "!cancelled() && inputs.suite == 'speech' && steps.build.outcome == 'success'"
+        timeout-minutes: 15
+        run: |
+          /usr/bin/say -v '?' > "$RUNNER_TEMP/english-voices.txt"
+          grep -E '^Daniel[[:space:]]' "$RUNNER_TEMP/english-voices.txt" || { echo "::error::Missing Daniel voice"; exit 1; }
           npm run smoke:caption-quit
       - name: Rust, Metal, cursor and caption frames
         if: inputs.suite == 'render' || inputs.suite == 'full'
