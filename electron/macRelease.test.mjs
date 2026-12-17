@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import JSON5 from "json5";
@@ -164,3 +164,56 @@ it("catches an ordinary checkout path across a stream boundary even with a trail
 		await rm(dir, { force: true, recursive: true });
 	}
 });
+
+const hostedHome = path.join("/Users", "runner");
+const speechPackage = "node_modules/sherpa-onnx-darwin-arm64";
+const unpacked = "Contents/Resources/app.asar.unpacked";
+
+it("rejects lookalike runtime paths and jshow checkout data on a hosted Mac", async () => {
+	const dir = await mkdtemp(path.join(os.tmpdir(), "jshow hosted "));
+	try {
+		const vendor = path.join(dir, unpacked, speechPackage);
+		await mkdir(vendor, { recursive: true });
+		const file = path.join(vendor, "sherpa-onnx.node");
+		await writeFile(file, path.join(hostedHome, "work/jshow/jshow/private.c"));
+		await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow("Build path in");
+		await writeFile(file, path.join(hostedHome, "work/sherpa-onnx/sherpa-onnx/test"));
+		await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow();
+	} finally {
+		await rm(dir, { force: true, recursive: true });
+	}
+});
+
+it.skipIf(process.platform !== "darwin" || process.arch !== "arm64")(
+	"only accepts pinned upstream runner paths in the exact packaged speech binaries",
+	async () => {
+		const dir = await mkdtemp(path.join(os.tmpdir(), "jshow hosted "));
+		try {
+			const vendor = path.join(dir, unpacked, speechPackage);
+			await mkdir(vendor, { recursive: true });
+			for (const binary of [
+				"libonnxruntime.dylib",
+				"libsherpa-onnx-c-api.dylib",
+				"sherpa-onnx.node",
+			]) {
+				await copyFile(path.join(speechPackage, binary), path.join(vendor, binary));
+			}
+			await expect(checkBuildPaths(dir, [hostedHome])).resolves.toBeUndefined();
+			const other = path.join(hostedHome, "work/sherpa-onnx");
+			await expect(checkBuildPaths(dir, [hostedHome, other])).rejects.toThrow(
+				"Build path in",
+			);
+			const file = path.join(vendor, "sherpa-onnx.node");
+			const misplaced = path.join(dir, "sherpa-onnx.node");
+			await copyFile(file, misplaced);
+			await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow("Build path in");
+			await rm(misplaced);
+			const bytes = readFileSync(file);
+			bytes[Math.floor(bytes.length / 2)] ^= 1;
+			await writeFile(file, bytes);
+			await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow("Build path in");
+		} finally {
+			await rm(dir, { force: true, recursive: true });
+		}
+	},
+);

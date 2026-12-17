@@ -53,6 +53,12 @@ For 3.0.1, publish all five files together on the [release page](https://github.
 | `whisper.cpp-1.8.4.tar.gz` | Original verified CLI source archive |
 | `SHA256SUMS.txt` | SHA-256 checksums of the four archives |
 
+### Paths in prebuilt speech libraries
+
+The hosted Mac shares a home directory name with the builders of three speech binaries. For `sherpa-onnx-darwin-arm64` 2.0.1 the release scan recognizes the exact package locations, project prefixes, occurrence counts, and Mach-O content digests in [the release script](scripts/release-mac.mjs). The digests exclude the signing metadata so that ad hoc signing can run. The scan checks path occurrences across the entire signed file and verifies the bundle signature separately.
+
+When updating the dependency, verify the npm archive against the lockfile integrity field before reviewing its paths and regenerating the digests with [machoContentHash](scripts/macho-content-hash.mjs). Recheck the extracted signed ZIP and the source bundle.
+
 ## Compare export queue settings
 
 `npm run benchmark:export-queues` starts each run with a fresh profile. Directory creation is outside the measured interval. The default synthetic input runs at 60 fps and the export runs at 30 fps. Set `JSHOW_BENCH_EXPORT_FPS` to change the input and `JSHOW_BENCH_EXPORT_OUTPUT_FPS` to select a 24, 30 or 60 fps export. The older `JSHOW_SMOKE_EXPORT_FPS` variable works when no benchmark output rate is specified.
