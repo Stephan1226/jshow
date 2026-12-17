@@ -1,6 +1,6 @@
 # 작업 중인 Mac과 E2E 분리하기
 
-[macOS E2E](https://github.com/Stephan1226/jshow/actions/workflows/macos-e2e.yml)에서 **Run workflow**를 선택한다. 검토한 브랜치와 그 커밋의 40자리 SHA, 아래 범위를 지정한다. 최초 등록 때는 GitHub의 수동 실행 규칙에 따라 워크플로가 기본 브랜치에 먼저 있어야 한다. 한 번 실행할 때마다 GitHub가 준비한 Apple Silicon macOS 15 VM 안에서 앱을 빌드한다. GitHub CLI에서도 같은 작업을 요청할 수 있다.
+[macOS E2E](https://github.com/Stephan1226/jshow/actions/workflows/macos-e2e.yml)에서 **Run workflow**를 선택한다. 검토한 브랜치와 그 커밋의 40자리 SHA, 아래 범위를 지정한다. 최초 등록 때는 GitHub의 수동 실행 규칙에 따라 워크플로가 기본 브랜치에 먼저 있어야 한다. 매 실행마다 GitHub가 준비한 별도 Apple Silicon macOS 15 VM을 사용한다. GitHub CLI에서도 같은 작업을 요청할 수 있다.
 
 ```sh
 gh workflow run macos-e2e.yml -R Stephan1226/jshow --ref "$(git branch --show-current)" -f expected_sha="$(git rev-parse HEAD)" -f suite=desktop
@@ -18,6 +18,7 @@ gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 | `speech` | Yuna와 Daniel 음성으로 Whisper Base와 Parakeet v3 다운로드, 음성 인식, 편집과 종료 검사 |
 | `package` | 깨끗한 커밋에서 서명한 앱을 패키징하고 ZIP에서 다시 실행해 내보내기 검사 |
 
+- `ui`는 Chromium과 테스트용 데스크톱 연결을 사용해 화면 동작만 검사한다. Vite에서 화면 코드를 직접 읽으므로 Electron 패키지와 Rust 렌더러를 빌드하지 않는다. GIF 최적화 검사는 실제 FFmpeg도 사용한다. 네이티브 동작을 변경했을 때는 해당 Electron 범위도 실행한다.
 - 인코더 검사가 필요한 경우 실행 요약의 Apple7 지원 여부와 하드웨어 H.264 세션 상태를 확인한다. 장치 탐지만으로 Rust 경로의 성공을 판단할 수 없다. 실제 내보내기 검사가 통과했는지 로그를 확인한다.
 - 실행 요약의 커밋이 PR의 최종 커밋인지 확인한다. PR에 링크, 검사 범위, 실패나 미검증 항목을 남긴다. 수동 실행만 가능하며 푸시·PR·예약 실행 트리거는 없다.
 - 실행 권한이 있는 사람이 코드를 검토한 브랜치에서 실행한다. 작업 권한은 저장소 읽기로 제한하고 체크아웃에 인증 정보를 남기지 않는다. 개인 녹화나 실제 장치가 필요 없다. 합성 프레임으로 검증할 수 없는 실제 화면·마이크·카메라 권한은 별도 장치에서 확인한다.

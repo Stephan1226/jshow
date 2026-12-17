@@ -36,7 +36,7 @@ brew install --cask stephan1226/tap/jshow
 
 녹화·편집·내보내기와 음성 인식은 이 컴퓨터에서 실행합니다. 가입하거나 서버를 운영할 필요가 없습니다. GitHub의 업데이트 확인, Google Fonts, Hugging Face의 자막 모델 다운로드에는 인터넷을 사용합니다.
 
-[개발 및 배포](RELEASING.md) · [작업 및 검증 기록](docs/2026-12-16-jshow.md) · [로고 원본과 제작 기록](branding/README.md)
+[개발 및 배포](RELEASING.md) · [macOS VM에서 E2E 실행](docs/macos-e2e.md) · [작업 및 검증 기록](docs/2026-12-16-jshow.md) · [로고 원본과 제작 기록](branding/README.md)
 
 ## 출처와 라이선스
 

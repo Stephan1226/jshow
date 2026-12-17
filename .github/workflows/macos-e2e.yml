@@ -78,12 +78,17 @@ jobs:
         run: |
           npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
           npm --version
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          rustc --version
-      - name: Build Electron app and media tools from the checkout
+          if [[ "$SUITE" != ui ]]; then
+            rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+            rustc --version
+          fi
+      - name: Install the locked project dependencies
         if: inputs.suite != 'package'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build Electron app and media tools from the checkout
+        id: build
+        if: inputs.suite != 'package' && inputs.suite != 'ui'
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
           node node_modules/electron/install.js
           npm run rebuild:native
           npm run install:ffmpeg
@@ -118,6 +123,12 @@ jobs:
       - name: Selected UI specification
         if: inputs.suite == 'ui'
         run: |
+          # Playwright starts renderer-only Vite servers. Only the GIF
+          # optimization fixture also invokes a native media tool.
+          echo "Selected test: tests/ui/$UI_SPEC.spec.ts" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$UI_SPEC" == gif-optimization ]]; then
+            npm run install:ffmpeg
+          fi
           node_modules/.bin/playwright install chromium
           node_modules/.bin/playwright test "tests/ui/$UI_SPEC\.spec\.ts$" --workers=1 --timeout=90000 --reporter=line
       - name: Korean Whisper and English Parakeet download, editing and quit
