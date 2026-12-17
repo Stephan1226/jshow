@@ -39,17 +39,25 @@ From the clean Git commit to distribute, install the prerequisites above and run
 
 The command builds the native tools and renderer, checks types and translations, runs the desktop smoke test and asks electron-builder to sign the bundle and nested executables with the ad hoc identity `-`. It disables identity discovery, notarization and publishing. This does not establish a verified publisher identity. Use a separate process for [Developer ID signing and Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
-The build produces a single `release/<version>/` directory. Move an existing output directory aside before rebuilding the same version. The script verifies both the staged app and a fresh extraction of the ZIP with `codesign --verify --deep --strict`, checks the version, CPU architecture, helper list, license inventory, source revision and local paths, then launches the extracted app to export a clip on both render paths. It compiles and tests the renderer from the source archive with an empty offline Cargo home. The ZIP preserves executable modes and symbolic links. It omits AppleDouble sidecars and UID/GID metadata.
+The build produces a single `release/<version>/` directory. Move an existing output directory aside before rebuilding the same version. The script verifies both the staged app and a fresh extraction of the ZIP with `codesign --verify --deep --strict`, checks the version, CPU architecture, helper list, license inventory, source revision and local paths, then launches the extracted app to export a clip on both render paths. The same extracted executable exports a caption using Courier New, the bundled TikTok Sans, the preset default, and an unregistered family through both encoders. The check decodes all 60 frames of each MP4, compares letter shapes, and verifies 48 frames with text followed by 12 frames without it. These eight exports use a new profile and require no Google Fonts download. The separate `captions` suite covers a real online font, editing and restart. The release script also compiles and tests the renderer from the source archive with an empty offline Cargo home. The ZIP preserves executable modes and symbolic links. It omits AppleDouble sidecars and UID/GID metadata.
 
-For 3.0.0, publish all five files together on the [release page](https://github.com/Stephan1226/jshow/releases/tag/v3.0.0).
+For a remote build, dispatch the [macOS VM workflow](docs/macos-e2e.md) with `suite=package` at the reviewed main commit. Verify the run’s repository, head SHA, event and successful conclusion before downloading `jshow-mac-<full commit SHA>`. The artifact expires after one day. Compare its checksums, the source archive’s `GIT_REVISION` and the app’s license manifest against the reviewed commit. Check the release assets again after upload. Run `suite=full` at the same commit to exercise desktop, recording, caption and rendering behavior. Run the independent speech suite after any speech changes.
+
+For 3.0.1, publish all five files together on the [release page](https://github.com/Stephan1226/jshow/releases/tag/v3.0.1).
 
 | File | Contents |
 | --- | --- |
-| `jshow-3.0.0-arm64.zip` | Signed `jshow.app` for Apple Silicon |
-| `jshow-3.0.0-source.tar.gz` | Git tree at `GIT_REVISION`, Rust crates, offline Cargo configuration and uiohook-napi sources |
-| `jshow-3.0.0-ffmpeg-sources.tar.gz` | Sources, licenses and build records copied from the verified app |
+| `jshow-3.0.1-arm64.zip` | Signed `jshow.app` for Apple Silicon |
+| `jshow-3.0.1-source.tar.gz` | Git tree at `GIT_REVISION`, Rust crates, offline Cargo configuration and uiohook-napi sources |
+| `jshow-3.0.1-ffmpeg-sources.tar.gz` | Sources, licenses and build records copied from the verified app |
 | `whisper.cpp-1.8.4.tar.gz` | Original verified CLI source archive |
 | `SHA256SUMS.txt` | SHA-256 checksums of the four archives |
+
+### Paths in prebuilt speech libraries
+
+The hosted Mac shares a home directory name with the builders of three speech binaries. For `sherpa-onnx-darwin-arm64` 2.0.1 the release scan recognizes the exact package locations, project prefixes, occurrence counts, and Mach-O content digests in [the release script](scripts/release-mac.mjs). The digests exclude the signing metadata so that ad hoc signing can run. The scan checks path occurrences across the entire signed file and verifies the bundle signature separately.
+
+When updating the dependency, verify the npm archive against the lockfile integrity field before reviewing its paths and regenerating the digests with [machoContentHash](scripts/macho-content-hash.mjs). Recheck the extracted signed ZIP and the source bundle.
 
 ## Compare export queue settings
 
@@ -59,7 +67,9 @@ For 3.0.0, publish all five files together on the [release page](https://github.
 
 The sRGB render benchmark requires macOS 15 or newer for the Metal path. The app itself supports macOS 14.
 
-Run from the checkout with the prepared npm dependencies and the matching Apple Silicon tools. The online transcription test uses the installed macOS Yuna voice, synthesizes a Korean sentence and downloads Whisper Base into an isolated, temporary profile. Use `npm run smoke:transcription -- --whisper-small` to select Small in the editor and check the same sentence, voice and rate. Compare synthesized WAV hashes in the logs before assuming that samples from different runners are identical. The optional `--yuna-140` flag selects the slower speech fixture. Run `JSHOW_TEST_MIC_TRACK=1 npm run smoke:transcription` for a video-only recording with a separate synthetic microphone file. The recording test exercises the production sample processing and writer using synthetic frames. It never grants recording permissions or captures the user's screen. Test real ScreenCaptureKit and microphone permissions separately on the target system.
+Run from the checkout with the prepared npm dependencies and the matching Apple Silicon tools. The online transcription test uses the macOS Yuna voice to synthesize a Korean sentence. The app and `npm run smoke:transcription` default to Whisper Base. The VM speech suite defaults to Small. Run `npm run smoke:transcription -- --whisper-small` on a dedicated test Mac to match it. Each run downloads the selected model into an isolated, temporary profile. Compare synthesized WAV hashes in the logs before assuming that samples from different runners are identical. The optional `--yuna-140` flag selects the slower speech fixture. See the [speech model comparison](docs/macos-e2e.md#음성-인식-검사-해석).
+
+Run `JSHOW_TEST_MIC_TRACK=1 npm run smoke:transcription` for a video-only recording with a separate synthetic microphone file. The recording test exercises the production sample processing and writer using synthetic frames. It never grants recording permissions or captures the user's screen. Test real ScreenCaptureKit and microphone permissions separately on the target system.
 
 The English timing test uses the macOS Daniel voice twice across two 30-second window boundaries. It checks the text, word timings and intervening silence in the saved project. By default it downloads Parakeet v3 (670 MB) to a temporary profile. To repeat the test offline, set `JSHOW_PARAKEET_SMOKE_MODEL` to the absolute path of a trusted, verified `parakeet-tdt-0.6b-v3-int8` directory from jshow. Five files, including the installation marker, are copied to an isolated profile. The original directory stays untouched.
 
@@ -88,14 +98,15 @@ node scripts/smoke-recording.mjs --quit-before-ready
 npm run smoke:reopen
 npm run smoke:captions
 npm run smoke:fonts
+npm run smoke:caption-fonts
 npm run smoke:metal-app
 npm run smoke:metal-pointer
 npm run smoke:metal-idle
 npm run smoke:metal-captions
-out=release/3.0.0
+out=release/3.0.1
 (cd "$out" && shasum -a 256 -c SHA256SUMS.txt)
 scratch=$(mktemp -d)
-ditto -x -k "$out/jshow-3.0.0-arm64.zip" "$scratch"
+ditto -x -k "$out/jshow-3.0.1-arm64.zip" "$scratch"
 codesign --verify --deep --strict "$scratch/jshow.app"
 app="$scratch/jshow.app/Contents/MacOS/jshow"
 JSHOW_RELEASE_DIR="$scratch" npm run smoke:packaged-binaries
@@ -109,6 +120,8 @@ JSHOW_BENCH_APP="$app" JSHOW_BENCH_MOTION=1 npm run benchmark:render
 Tag the verified commit only. Verify each uploaded archive against the checksums, update `Casks/jshow.rb` in [homebrew-tap](https://github.com/Stephan1226/homebrew-tap) with the published ZIP's SHA-256 and test a fresh cask installation. Keep the matching source and license files publicly accessible alongside the app. App update checks use the latest stable GitHub release in `Stephan1226/jshow`.
 
 ### Homebrew verification
+
+Use the [tap’s manual macOS check](https://github.com/Stephan1226/homebrew-tap/actions/workflows/jshow-install.yml) on the proposed cask commit and on the merged tap commit. It installs the published ZIP into a temporary directory, checks the archive and signature, compares its manifest with the release tag, assesses Gatekeeper and uninstalls the app. Record the Gatekeeper result separately. Installation can succeed even if first launch is blocked. The following procedure covers verification on a dedicated Mac.
 
 Start on a Mac where Homebrew can use the active developer tools. A shell-scoped `DEVELOPER_DIR` used to compile jshow may be filtered by the Homebrew launcher. If needed, add the jshow tap with `brew tap stephan1226/tap`. Check its remote, commit, ZIP checksum and cask declaration before running this installation test. This example is for Homebrew 7 with [explicit cask trust](https://docs.brew.sh/Manpage#trust-options-target-). It uses temporary configuration and an isolated app directory. The Homebrew installation record is still shared. Use a test Mac with no existing jshow installation. Do not uninstall a user's copy.
 
@@ -170,7 +183,7 @@ The automated check above removes the temporary app on exit and does not ask for
 
 ## Rebuild from a source archive
 
-Extract `jshow-3.0.0-source.tar.gz`, then follow the development steps above from its root. Cargo resolves bundled dependencies without the registry. Node packages and Electron still require their usual downloads. To reuse the published native inputs, place the verified Whisper archive at `.tmp/whisper-runtime/v1.8.4.tar.gz`. The FFmpeg builder checks `~/Library/Caches/jshow/ffmpeg-source/<MAC_BUILD_ID>/<sha256>-<name>` before downloading each archive. Use the names and SHA-256 values in [the builder](scripts/build-redistributable-ffmpeg.mjs). Build the editor with `npx --no-install vite build`, normalize it with `npm run normalize:electron-main-cjs` and run the app with `npx --no-install electron .`.
+Extract `jshow-3.0.1-source.tar.gz`, then follow the development steps above from its root. Cargo resolves bundled dependencies without the registry. Node packages and Electron still require their usual downloads. To reuse the published native inputs, place the verified Whisper archive at `.tmp/whisper-runtime/v1.8.4.tar.gz`. The FFmpeg builder checks `~/Library/Caches/jshow/ffmpeg-source/<MAC_BUILD_ID>/<sha256>-<name>` before downloading each archive. Use the names and SHA-256 values in [the builder](scripts/build-redistributable-ffmpeg.mjs). Build the editor with `npx --no-install vite build`, normalize it with `npm run normalize:electron-main-cjs` and run the app with `npx --no-install electron .`.
 
 The publication command requires Git metadata. To regenerate a release directory, check out the exact public Git commit in `GIT_REVISION` and use the local release procedure.
 

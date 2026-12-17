@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import packageJson from "../../package.json" with { type: "json" };
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 async function openSettings(page: Page) {
@@ -94,7 +95,7 @@ test("Updates checks the public fork on demand and remembers the launch setting"
 	});
 	await page.goto("/?windowType=editor");
 	const settings = await openSettings(page);
-	await expect(settings.getByText("jshow 3.0.0", { exact: true })).toBeVisible();
+	await expect(settings.getByText(`jshow ${packageJson.version}`, { exact: true })).toBeVisible();
 	await settings.locator('.settings-info[aria-label="Check for updates on launch"]').hover();
 	await expect(page.getByText("GitHub · Stephan1226/jshow")).toBeVisible();
 	const toggle = settings.getByRole("switch", {

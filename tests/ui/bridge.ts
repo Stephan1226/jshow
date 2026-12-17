@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import packageJson from "../../package.json" with { type: "json" };
 
 declare global {
 	interface Window {
@@ -8,7 +9,7 @@ declare global {
 }
 export async function installDesktopBridge(page: Page, videoFixture = "preview.mp4") {
 	await page.addInitScript(
-		({ videoFixture }) => {
+		({ videoFixture, version }) => {
 			let applicationPreferences = {
 				success: true,
 				showInDock: true,
@@ -128,7 +129,7 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 						window.addEventListener("test-window-chrome", listener);
 						return () => window.removeEventListener("test-window-chrome", listener);
 					},
-					getAppVersion: async () => "3.0.0",
+					getAppVersion: async () => version,
 					getProjectsDirectory: async () => ({
 						success: true,
 						path: "/projects",
@@ -284,7 +285,7 @@ export async function installDesktopBridge(page: Page, videoFixture = "preview.m
 			window.__jshowTestBridgeReady = true;
 			for (const applyOverride of overrides) applyOverride();
 		},
-		{ videoFixture },
+		{ videoFixture, version: packageJson.version },
 	);
 }
 

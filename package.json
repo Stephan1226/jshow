@@ -10,7 +10,7 @@
 	},
 	"private": true,
 	"packageManager": "npm@11.21.3",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"type": "module",
 	"scripts": {
 		"dev": "vite --config vite.config.ts",

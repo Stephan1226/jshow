@@ -13,6 +13,16 @@ if (process.platform !== "darwin" || process.arch !== "arm64") {
 	process.exit(0);
 }
 
+// The release executable has the Node inspector disabled. Drive its
+// normal export path with local cases and no web font dependency.
+const packaged = process.argv.includes("--packaged");
+if (packaged) {
+	assert(
+		path.isAbsolute(process.env.JSHOW_TEST_APP ?? ""),
+		"An absolute JSHOW_TEST_APP is required",
+	);
+}
+
 const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-caption-fonts-"));
 const source = path.join(dir, "recordings", "letters.mp4");
 const project = path.join(dir, "Typeface.jshow");
@@ -21,6 +31,8 @@ const errors = [];
 const readProject = async () => JSON.parse(await readFile(project, "utf8"));
 // Mix wide and narrow letters so a fallback cannot match by chance.
 const label = "WWMiiiiiiiiiiiiii";
+const frames = 60;
+const captionFrames = 48; // [0, 1600 ms) at 30 fps
 let app;
 
 async function openEditor() {
@@ -110,9 +122,9 @@ async function selectAndSave() {
 }
 
 async function measure(mode, variant) {
-	const bytes = await renderFixture({ dir, project, source, frames: 60 }, mode, variant);
+	const bytes = await renderFixture({ dir, project, source, frames }, mode, variant);
 	const widths = [];
-	for (const index of [12, 24, 36, 55]) {
+	for (let index = 0; index < frames; index++) {
 		const pixels = bytes.subarray(index * size, (index + 1) * size);
 		let min = 640,
 			max = -1;
@@ -123,9 +135,20 @@ async function measure(mode, variant) {
 		}
 		widths.push(max >= min ? max - min + 1 : 0);
 	}
-	console.log(variant, mode, "visible text widths at 640px", widths);
-	assert.equal(widths[3], 0);
-	assert(widths[0] > 15 && widths.slice(0, 3).every((x) => Math.abs(x - widths[0]) <= 2));
+	console.log(
+		variant,
+		mode,
+		"width at 640px",
+		widths[24],
+		"last visible frame",
+		widths.findLastIndex((width) => width > 0),
+	);
+	assert(widths[24] > 15);
+	for (const [index, width] of widths.entries()) {
+		const message = variant + " " + mode + " frame " + index + " width " + width;
+		if (index < captionFrames) assert(Math.abs(width - widths[24]) <= 2, message);
+		else assert.equal(width, 0, message);
+	}
 	return { width: widths[0], mask: bytes.slice(24 * size, 25 * size) };
 }
 
@@ -187,14 +210,18 @@ try {
 			},
 		}),
 	);
-	// Drive the editor with Playwright. JSHOW_TEST_APP selects the signed executable for the subsequent full exports.
-	await selectAndSave();
-	const widths = {};
-	const masks = {};
+	// The separate desktop test also exercises the picker, Google Fonts,
+	// undo and reopening the project with a fresh Electron process.
+	if (!packaged) await selectAndSave();
+	const exportsByMode = { metal: {}, stream: {} };
 	const data = await readProject();
+	// Selecting Minimal in the UI can restore its fade. Use the same
+	// non-animated glyphs through the exact cue boundary on both paths.
+	data.editor.autoCaptionSettings.animationStyle = "none";
 	for (const [variant, choice] of [
-		["google", "google:Fjalla One"],
+		...(packaged ? [] : [["google", "google:Fjalla One"]]),
 		["mono", "Courier New"],
+		["bundled", "TikTok Sans"],
 		["default", undefined],
 		["unregistered", "google:Not In This Profile"],
 	]) {
@@ -206,14 +233,24 @@ try {
 		const mismatch = difference(metal.mask, stream.mask);
 		console.log(variant, "exporter mask difference", mismatch);
 		assert(mismatch < 0.15);
-		widths[variant] = metal.width;
-		masks[variant] = metal.mask;
+		exportsByMode.metal[variant] = metal;
+		exportsByMode.stream[variant] = stream;
 	}
-	assert(difference(masks.google, masks.default) > 0.25);
-	assert(difference(masks.unregistered, masks.default) < 0.1);
-	assert(widths.mono > widths.google * 1.6);
-	assert(Math.abs(widths.google - widths.default) > 5);
-	assert(Math.abs(widths.unregistered - widths.default) <= 2);
+	// A close cross-renderer match alone could hide one path falling
+	// back to the default face. Check every selected face in each path.
+	for (const [mode, results] of Object.entries(exportsByMode)) {
+		const { google, mono, bundled, default: preset, unregistered } = results;
+		if (!packaged) {
+			assert(difference(google.mask, preset.mask) > 0.25, mode + " missing Google font");
+			assert(mono.width > google.width * 1.6);
+			assert(Math.abs(google.width - preset.width) > 5);
+		}
+		assert(difference(bundled.mask, preset.mask) > 0.1, mode + " missing bundled font");
+		assert(difference(mono.mask, preset.mask) > 0.25, mode + " missing Courier New");
+		assert(mono.width > preset.width * 1.3);
+		assert(difference(unregistered.mask, preset.mask) < 0.1, mode + " unexpected fallback");
+		assert(Math.abs(unregistered.width - preset.width) <= 2);
+	}
 	console.log(
 		"PASS · The selected face changes decoded caption pixels in both exporters and unregistered families fall back",
 	);
