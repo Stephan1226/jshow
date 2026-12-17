@@ -8,6 +8,9 @@ import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 test.setTimeout(90000);
 
+const cameraPath = "/tests/ui/fixtures/preview.mp4?hover-camera";
+const isCamera = (url: URL) => url.pathname + url.search === cameraPath;
+
 type DelayedLayer =
 	| "webcam"
 	| "background"
@@ -22,7 +25,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(
 		page,
-		({ layer, textStyle, captionSettings, webcam }) => {
+		({ layer, textStyle, captionSettings, webcam, cameraPath }) => {
 			window.electronAPI.listProjectFiles = async () => ({
 				success: true,
 				entries: [
@@ -45,10 +48,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 					success: true,
 					value: {
 						videoUrl: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
-						webcamUrl:
-							layer === "webcam"
-								? `${location.origin}/tests/ui/fixtures/preview.mp4?hover-camera`
-								: null,
+						webcamUrl: layer === "webcam" ? `${location.origin}${cameraPath}` : null,
 						project: {
 							version: 1,
 							videoPath: "/recordings/complete-scene.mp4",
@@ -137,6 +137,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 			textStyle: DEFAULT_ANNOTATION_STYLE,
 			captionSettings: DEFAULT_AUTO_CAPTION_SETTINGS,
 			webcam: DEFAULT_WEBCAM_OVERLAY,
+			cameraPath,
 		},
 	);
 	await page.goto("/?windowType=editor");
@@ -188,34 +189,60 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 		});
 		let reentered = false;
 		if (layer === "webcam") {
-			await page.addInitScript(() => {
-				// Emulate a decoder which lands a startup seek on its actual
-				// first sample at zero. Keep real requests, events and decoding.
-				const media = HTMLMediaElement.prototype;
-				const time = Object.getOwnPropertyDescriptor(media, "currentTime")!;
-				Object.defineProperty(media, "currentTime", {
-					...time,
-					set(this: HTMLVideoElement, seconds: number) {
-						if (
-							this.src.endsWith("?hover-camera") &&
-							seconds > 0 &&
-							seconds <= 1 / 60 &&
-							this.closest('[data-project-hover-preview][data-preview-ready="false"]')
-						) {
-							const count = Number(this.dataset.startupSeeks ?? 0) + 1;
-							this.dataset.startupSeeks = String(count);
-							// Stop a regression after its first repeat and report it below.
-							if (count > 1) return;
-							return time.set!.call(this, 0);
-						}
-						return time.set!.call(this, seconds);
+			await page.addInitScript((cameraPath) => {
+				// Force only this decoded camera's startup seek to land at zero.
+				// Keep the browser's real media, request and seeked event.
+				document.addEventListener(
+					"loadedmetadata",
+					(event) => {
+						const video = event.target;
+						if (!(video instanceof HTMLVideoElement) || !video.src.endsWith(cameraPath))
+							return;
+						const host = video.closest<HTMLElement>("[data-project-hover-preview]");
+						if (!host) return;
+						const time = Object.getOwnPropertyDescriptor(
+							HTMLMediaElement.prototype,
+							"currentTime",
+						)!;
+						// Simulate a decoder which needs one seek after metadata, even if
+						// this browser has already buffered further by the time it fires.
+						Object.defineProperty(video, "readyState", {
+							configurable: true,
+							value: video.HAVE_METADATA,
+						});
+						Object.defineProperty(video, "currentTime", {
+							...time,
+							set(seconds: number) {
+								if (host.dataset.previewReady !== "false" || seconds > 1 / 60)
+									return time.set!.call(video, seconds);
+								const count = Number(video.dataset.startupSeeks ?? 0) + 1;
+								video.dataset.startupSeeks = String(count);
+								// Stop an accidental loop so the assertion can report the repeat.
+								if (count > 1) return;
+								Reflect.deleteProperty(video, "readyState");
+								video.addEventListener(
+									"seeked",
+									() => {
+										video.dataset.landedAtZero = String(
+											!video.seeking &&
+												video.currentTime === 0 &&
+												video.readyState >= video.HAVE_CURRENT_DATA &&
+												host.dataset.previewReady === "false",
+										);
+									},
+									{ once: true, capture: true },
+								);
+								return time.set!.call(video, 0);
+							},
+						});
 					},
-				});
-			});
+					true,
+				);
+			}, cameraPath);
 		}
 		const resource =
 			layer === "webcam"
-				? /\/tests\/ui\/fixtures\/preview\.mp4\?hover-camera$/
+				? isCamera
 				: layer === "background"
 					? "**/hover-wallpaper.png"
 					: layer === "text"
@@ -285,16 +312,23 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			expect(reentry.exposedFrames).toBe(0);
 			const response =
 				layer === "webcam"
-					? page.waitForResponse((r) => r.url().endsWith("?hover-camera"), {
-							timeout: 10000,
-						})
+					? page.waitForResponse(
+							(r) =>
+								isCamera(new URL(r.url())) && Boolean(r.request().headers().range),
+							{
+								timeout: 10000,
+							},
+						)
 					: null;
 			release();
 			if (response) {
 				const received = await response;
 				const range = received.request().headers().range;
-				expect(received.status()).toBe(range ? 206 : 200);
-				if (range) expect(received.headers()["content-range"]).toMatch(/^bytes 0-/);
+				const content = received.headers()["content-range"];
+				console.info("Camera byte range", range, received.status(), content);
+				expect(range).toBe("bytes=0-");
+				expect(received.status()).toBe(206);
+				expect(content).toMatch(/^bytes 0-\d+\/\d+$/);
 			}
 			await expect(hover).toHaveCSS("opacity", "1", { timeout: 15000 });
 			if (layer === "caption" || layer === "custom-caption") {
@@ -317,11 +351,9 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 					"data-webcam-ready",
 					"true",
 				);
-				const seeks = await camera.evaluate((element) =>
-					Number(element.getAttribute("data-startup-seeks") ?? 0),
-				);
-				console.info("Camera startup seeks before reveal", seeks);
-				expect(seeks).toBeLessThanOrEqual(1);
+				await expect(camera).toHaveAttribute("data-landed-at-zero", "true");
+				await expect(camera).toHaveAttribute("data-startup-seeks", "1");
+				console.info("Camera decoded zero after one startup seek");
 			}
 			const ratio = await hover
 				.locator("[data-preview-captions-ready]")
@@ -391,13 +423,13 @@ test("missing composed media falls back to the static thumbnail", async ({ page 
 	const pending = new Promise<void>((resolve) => {
 		abort = resolve;
 	});
-	await page.route("**/hover-camera.mp4", async (route) => {
+	await page.route(isCamera, async (route) => {
 		await pending;
 		await route.abort("failed");
 	});
 	const card = await openProject(page, "webcam");
 	const failed = page.waitForEvent("requestfailed", {
-		predicate: (request) => request.url().endsWith("/hover-camera.mp4"),
+		predicate: (request) => isCamera(new URL(request.url())),
 		timeout: 10000,
 	});
 	await card.hover();
