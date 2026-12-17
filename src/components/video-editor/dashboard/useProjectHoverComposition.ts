@@ -3,7 +3,7 @@ import type { ProjectPreviewData } from "@/types/projectPreview";
 import type { AnnotationRegion, WebcamOverlaySettings } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { preloadProjectHoverFonts } from "./projectHoverFonts";
-import { createHoverCompositionGate } from "./projectHoverReadiness";
+import { createHoverCompositionGate, createHoverSourceMatcher } from "./projectHoverReadiness";
 
 /** Keep every layer below one visibility gate until the same, complete scene is drawn. */
 export function useProjectHoverComposition({
@@ -61,6 +61,7 @@ export function useProjectHoverComposition({
 			if (active) onFailure();
 		};
 		const expectedSource = new URL(data.videoUrl, location.href).href;
+		const matchesSource = createHoverSourceMatcher(expectedSource);
 		const imageReady = (source: string) => {
 			const existing = images.get(source);
 			if (existing) return existing.ready;
@@ -129,7 +130,7 @@ export function useProjectHoverComposition({
 			const frameMatches = Boolean(
 				frame &&
 					geometryReady &&
-					frame.source === expectedSource &&
+					matchesSource(frame.source, video) &&
 					Math.abs(frame.width - width) <= 1 &&
 					Math.abs(frame.height - height) <= 1 &&
 					Math.abs(app.screen.width - width) <= 1 &&

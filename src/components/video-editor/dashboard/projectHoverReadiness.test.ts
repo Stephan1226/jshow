@@ -1,13 +1,72 @@
 import { describe, expect, it, vi } from "vitest";
+import { createPreviewLoad } from "@/lib/feedback/previewDiagnostics";
 import type { ProjectPreviewData } from "@/types/projectPreview";
 import { ProjectHoverPreview } from "./ProjectHoverPreview";
-import { createHoverCompositionGate, type HoverCompositionStatus } from "./projectHoverReadiness";
+import {
+	createHoverCompositionGate,
+	createHoverSourceMatcher,
+	type HoverCompositionStatus,
+} from "./projectHoverReadiness";
 
 vi.mock("react", async (importOriginal) => ({
 	...(await importOriginal<typeof import("react")>()),
 	useMemo: (create: () => unknown) => create(),
 }));
 vi.mock("../VideoPlayback", () => ({ default: () => null }));
+
+describe("project hover video identity", () => {
+	const expected = `http://127.0.0.1:5188/video?path=${encodeURIComponent("/녹화 #2 + (edit).mp4")}&token=fixture`;
+	const live = (src: string) => ({ src, currentSrc: src });
+
+	it("accepts the player's tagged local request, including a new load of the same file", () => {
+		const matches = createHoverSourceMatcher(expected);
+		const first = createPreviewLoad(expected).url;
+		const second = createPreviewLoad(expected).url;
+		expect(first).not.toBe(expected);
+		expect(second).not.toBe(first);
+		expect(matches(first, live(first))).toBe(true);
+		expect(matches(first, { src: second, currentSrc: first })).toBe(false);
+		expect(matches(second, { src: second, currentSrc: first })).toBe(false);
+		expect(matches(first, live(second))).toBe(false);
+		expect(matches(second, live(second))).toBe(true);
+		expect(matches(second, null)).toBe(false);
+	});
+
+	it("requires the exact server, path and capability, even after a matching frame", () => {
+		const matches = createHoverSourceMatcher(expected);
+		const current = createPreviewLoad(expected).url;
+		expect(matches(current, live(current))).toBe(true);
+		for (const other of [
+			current.replace("5188", "5189"),
+			current.replace("127.0.0.1", "localhost"),
+			current.replace("edit", "other"),
+			current.replace("token=fixture", "token=other"),
+			current.replace("&token=fixture", ""),
+			current + "&extra=1",
+			current + "&previewLoad=1111111111111111",
+			current.replace(/previewLoad=.+$/, "previewLoad=invalid"),
+			"invalid",
+		]) {
+			expect(other).not.toBe(current);
+			expect(matches(other, live(other))).toBe(false);
+		}
+		expect(matches(current, live(current))).toBe(true);
+	});
+
+	it("leaves browser fixtures and non-local sources exact", () => {
+		for (const plain of [
+			"http://127.0.0.1:5188/fixtures/filmstrip.mp4",
+			"https://example.org/video?path=%2Fclip.mp4&token=fixture",
+			"file:///Users/example/clip.mp4",
+		]) {
+			const matches = createHoverSourceMatcher(plain);
+			const extra =
+				plain + (plain.includes("?") ? "&" : "?") + "previewLoad=1111111111111111";
+			expect(matches(plain, live(plain))).toBe(true);
+			expect(matches(extra, live(extra))).toBe(false);
+		}
+	});
+});
 
 function setup() {
 	const status: HoverCompositionStatus = {
