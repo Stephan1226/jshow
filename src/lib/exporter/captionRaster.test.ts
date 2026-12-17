@@ -147,6 +147,16 @@ it("falls back to local metrics when an unregistered Google font replaces a bund
 	expect(
 		await ensureCaptionRasterFont({ ...config, onDiagnostic, autoCaptionSettings: settings }),
 	).toEqual(getDefaultCaptionFontFamily());
+	const ctx = { measureText: () => ({ width: 10 }) } as unknown as CanvasRenderingContext2D;
+	const sample = prepareCaptionRaster(
+		{ ...config, onDiagnostic, autoCaptionSettings: settings },
+		ctx,
+		{ fontFamily: getDefaultCaptionFontFamily() },
+	);
+	expect(sample(3000)).toBeNull();
+	expect(onDiagnostic).not.toHaveBeenCalled();
+	expect(sample(500)).not.toBeNull();
+	expect(sample(550)).not.toBeNull();
 	expect(onDiagnostic).toHaveBeenCalledExactlyOnceWith("renderer-caption-font", {
 		fallback: true,
 	});

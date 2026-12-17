@@ -23,6 +23,18 @@ async function setup(
 				success: true,
 				session: null,
 			});
+			window.electronAPI.onMenuSaveProject = (callback) => {
+				const save = async () => {
+					await callback();
+					window.dispatchEvent(new Event("test-project-saved"));
+				};
+				window.addEventListener("test-save-project", save);
+				return () => window.removeEventListener("test-save-project", save);
+			};
+			window.electronAPI.saveProjectFile = async () => ({
+				success: true,
+				path: "/projects/Typeface.jshow",
+			});
 			let next: string | null = null;
 			window.electronAPI.takeProjectDocument = async () => {
 				const file = next;
@@ -310,9 +322,7 @@ test("bundled and Google Inter use different typefaces despite an identical fami
 	expect(await width()).toBeCloseTo(web);
 });
 
-test("a pending font registration cannot change the next project using the same video", async ({
-	page,
-}) => {
+async function pendingRegistration(page: Page) {
 	let release!: () => void;
 	const pending = new Promise<void>((resolve) => {
 		release = resolve;
@@ -332,6 +342,13 @@ test("a pending font registration cannot change the next project using the same 
 	const requested = page.waitForRequest(url);
 	await page.getByRole("button", { name: "Add Font", exact: true }).click();
 	await requested;
+	return { preview, picker, release };
+}
+
+test("a pending font registration cannot change the next project using the same video", async ({
+	page,
+}) => {
+	const { preview, picker, release } = await pendingRegistration(page);
 	try {
 		await page.evaluate(() => window.dispatchEvent(new Event("test-open-second")));
 		await expect(page.locator(".editor-header-title")).toContainText("Second", {
@@ -346,4 +363,51 @@ test("a pending font registration cannot change the next project using the same 
 	expect(
 		await page.evaluate(() => window.electronAPI.getAppSetting("jshow.customFonts.v1")),
 	).toEqual([]);
+});
+
+test("saving the same project leaves a pending font registration intact", async ({ page }) => {
+	const { preview, picker, release } = await pendingRegistration(page);
+	try {
+		await page.evaluate(
+			() =>
+				new Promise<void>((resolve) => {
+					window.addEventListener("test-project-saved", () => resolve(), { once: true });
+					window.dispatchEvent(new Event("test-save-project"));
+				}),
+		);
+		await expect(page.locator("#import-url")).toBeVisible();
+	} finally {
+		release();
+	}
+	await expect(preview).toHaveCSS("font-family", /Example Sans/);
+	await expect(picker).toContainText(family);
+});
+
+test("an online event during a stalled subset triggers a fresh load after its rejection", async ({
+	page,
+}) => {
+	await twoRanges(page);
+	let release!: () => void;
+	const pending = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	let attempts = 0;
+	await page.route(hangul, async (route) => {
+		if (++attempts === 1) {
+			await pending;
+			return route.abort("internetdisconnected");
+		}
+		return route.fulfill(fileResponse);
+	});
+	const started = page.waitForRequest(hangul);
+	const { preview, picker } = await setup(page, "google:" + family.toLowerCase(), true);
+	await started;
+	try {
+		await expect(picker).toContainText(registered.name);
+		await page.evaluate(() => window.dispatchEvent(new Event("online")));
+	} finally {
+		release();
+	}
+	await expect(preview).toHaveCSS("font-family", /Example Sans/i);
+	expect(attempts).toBe(2);
 });

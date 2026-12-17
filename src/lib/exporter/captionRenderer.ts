@@ -1,5 +1,6 @@
 import type { AutoCaptionSettings, CaptionCue } from "@/components/video-editor/types";
 import { paintCaptionRaster, prepareCaptionRaster } from "./captionRaster";
+import type { ExportDiagnosticCallbacks } from "./types";
 
 /** Legacy MP4 and GIF paint directly into the composite canvas, preserving
  * subpixel centering without allocating an intermediate sprite per frame. */
@@ -10,10 +11,11 @@ export function prepareDirectCaptions(
 	width: number,
 	height: number,
 	fontFamily?: string,
+	onDiagnostic?: ExportDiagnosticCallbacks["onDiagnostic"],
 ) {
 	ctx.save();
 	const sample = prepareCaptionRaster(
-		{ width, height, autoCaptions: cues, autoCaptionSettings: settings },
+		{ width, height, autoCaptions: cues, autoCaptionSettings: settings, onDiagnostic },
 		ctx,
 		{ direct: true, fontFamily },
 	);

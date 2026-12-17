@@ -1,5 +1,5 @@
 import tikTokSansUrl from "@/assets/fonts/tiktok-sans/TikTokSans-Variable.ttf?url";
-import { googleFontFaceName } from "@/lib/customFontStore";
+import { findCustomFont, googleFontFaceName } from "@/lib/customFontStore";
 import { getCustomFonts, loadFont } from "@/lib/customFonts";
 import {
 	availableCaptionFont,
@@ -61,7 +61,7 @@ export function ensureCaptionFontLoaded(settings?: CaptionFontSettings): Promise
 		return Promise.reject(new Error("System font unavailable"));
 	if (choice?.startsWith("google:")) {
 		const family = captionChoiceFamily(choice);
-		const font = getCustomFonts().find((entry) => entry.fontFamily === family);
+		const font = findCustomFont(getCustomFonts(), family);
 		if (!font)
 			return Promise.reject(new Error("Caption font is not registered on this device"));
 		return loadFont(font);

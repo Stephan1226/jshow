@@ -407,12 +407,8 @@ export function EditorShell(props: Props) {
 								onOpenSettings={() => setAppSettingsOpen(true)}
 								settingsPanelProps={{
 									...settingsPanelProps,
-									// Same-file project opens remount the player too. Drop pending
-									// font selections with the settings of the previous project.
-									captionProjectKey: JSON.stringify([
-										project.videoPath,
-										ui.previewVersion,
-									]),
+									// A normal Save can remount playback without switching documents.
+									captionProjectKey: lifecycle.projectActivationRef.current,
 									onClearZooms: () => ui.timelineRef.current?.clearAllZooms(),
 									onShowOnboarding: showOnboarding,
 								}}

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { annotationFontFamily, findCustomFont, googleFontFaceName } from "@/lib/customFontStore";
 import { LOCAL_CAPTION_FONTS, normalizeCaptionFontChoice } from "./captionFontChoices";
 import { captionGlyphSample, ensureCaptionFontLoaded, getCaptionFontFamily } from "./captionFonts";
-import { applyCaptionPreset } from "./captionPresets";
+import { applyCaptionPreset, CAPTION_PRESETS } from "./captionPresets";
 import { normalizeProjectCaptions } from "./projectCaptionsNormalization";
 import { DEFAULT_AUTO_CAPTION_SETTINGS } from "./types";
 
@@ -9,6 +10,23 @@ const base = { ...DEFAULT_AUTO_CAPTION_SETTINGS, style: "tiktok" as const, enabl
 afterEach(() => vi.unstubAllGlobals());
 
 describe("explicit caption typefaces", () => {
+	it("keeps web fonts separate from all local and preset font stacks", () => {
+		const names = new Set<string>(LOCAL_CAPTION_FONTS);
+		for (const { fontFamily } of CAPTION_PRESETS) {
+			for (const match of (fontFamily ?? "").matchAll(/"([^"]+)"/g)) names.add(match[1]);
+		}
+		for (const name of names) {
+			expect(googleFontFaceName(name)).toBe("jshow web " + name);
+			expect(annotationFontFamily(name)).toContain(googleFontFaceName(name));
+		}
+		const entry = {
+			id: "1",
+			name: "My font",
+			fontFamily: "Inter",
+			importUrl: "https://fonts.googleapis.com/css2?family=Inter",
+		};
+		expect(findCustomFont([entry], "inter")).toBe(entry);
+	});
 	it.each([
 		...LOCAL_CAPTION_FONTS,
 		"google:Noto Sans KR",

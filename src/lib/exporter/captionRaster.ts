@@ -74,15 +74,9 @@ export async function ensureCaptionRasterFont(
 		signal?.throwIfAborted();
 		if (needsBundledTikTok(settings)) throw error;
 		// Pin a local fallback so a slow web font cannot change halfway through a clip.
-		if (settings.fontOverride)
-			config.onDiagnostic?.(RENDERER_CAPTION_FONT_EVENT, { fallback: true });
 		console.warn("Caption font unavailable, using a local fallback for this export");
 		return getDefaultCaptionFontFamily();
 	}
-	// A later attempt can succeed after a native preflight timed out. Report
-	// only the choice actually used, without recording font or caption text.
-	if (settings.fontOverride)
-		config.onDiagnostic?.(RENDERER_CAPTION_FONT_EVENT, { fallback: false });
 }
 
 /** Create once per export after fonts are ready. Settings and dimensions
@@ -129,6 +123,7 @@ export function prepareCaptionRaster(
 		for (const text of widths.keys()) widths.set(text, measureCtx.measureText(text).width);
 	}
 	const metrics = { baseline: measureCtx.measureText("Hg"), widths };
+	let reportedFont = false;
 	return (timeMs: number) => {
 		// The decoder computes in seconds, the native planner in milliseconds.
 		// Compare cue and word boundaries on the WebCodecs microsecond grid.
@@ -137,6 +132,12 @@ export function prepareCaptionRaster(
 			return null;
 		}
 
+		// Removed footage can contain all the source cues. Only report a
+		// substitution once an output frame actually contains a caption.
+		if (!reportedFont && settings.fontOverride && layout.opacity > 0) {
+			reportedFont = true;
+			config.onDiagnostic?.(RENDERER_CAPTION_FONT_EVENT, { fallback: !!override });
+		}
 		const padding = getCaptionPadding(fontSize, settings.style);
 		const lineHeight = fontSize * CAPTION_LINE_HEIGHT;
 		const textBlockHeight = layout.visibleLines.length * lineHeight;

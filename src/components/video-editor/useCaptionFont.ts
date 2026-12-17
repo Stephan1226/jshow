@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { onCustomFontsChanged } from "@/lib/customFonts";
 import { normalizeCaptionFontChoice } from "./captionFontChoices";
 import {
@@ -27,14 +27,21 @@ export function useCaptionFont(
 		() => (onlineFont ? captionGlyphSample(cues, style) : "Hg "),
 		[onlineFont, cues, style],
 	);
+	const inFlight = useRef<{ replayOnError: boolean } | null>(null);
 	const [revision, setRevision] = useState(0);
 	useEffect(() => {
 		if (!onlineFont || previewOnly) return;
 		const retry = () => setRevision((current) => current + 1);
-		window.addEventListener("online", retry);
+		const reconnect = () => {
+			// An in-flight stylesheet or unicode range may still fail after
+			// the network returns. Joining the same promise cannot retry it.
+			if (inFlight.current) inFlight.current.replayOnError = true;
+			else retry();
+		};
+		window.addEventListener("online", reconnect);
 		const unsubscribe = onCustomFontsChanged(retry);
 		return () => {
-			window.removeEventListener("online", retry);
+			window.removeEventListener("online", reconnect);
 			unsubscribe();
 		};
 	}, [onlineFont, previewOnly]);
@@ -47,6 +54,8 @@ export function useCaptionFont(
 	useEffect(() => {
 		if (!needsLoad) return;
 		const { family, fontOverride, style, sample } = request;
+		const attempt = { replayOnError: false };
+		inFlight.current = attempt;
 		let active = true;
 		const preset = getCaptionPreset(style);
 		// The shared stylesheet can still finish after an export's deadline.
@@ -69,6 +78,11 @@ export function useCaptionFont(
 			if (!active) return;
 			active = false;
 			clearTimeout(timer);
+			inFlight.current = null;
+			if (fallback && attempt.replayOnError) {
+				setRevision((current) => current + 1);
+				return;
+			}
 			setResolved({ request, fallback });
 		};
 		if (request.previewOnly && fontOverride?.startsWith("google:")) {
@@ -80,6 +94,7 @@ export function useCaptionFont(
 		);
 		return () => {
 			active = false;
+			inFlight.current = null;
 			clearTimeout(timer);
 		};
 	}, [needsLoad, request]);

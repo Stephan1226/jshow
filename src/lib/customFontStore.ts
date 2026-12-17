@@ -41,17 +41,48 @@ export function parseFontFamilyFromImport(importUrl: string): string | null {
 	}
 }
 
-// Do not let Google stylesheets replace bundled UI or caption fonts.
-const bundled = new Set(["inter", "dm sans", "tiktok sans"]);
+// Keep Google stylesheets separate from local faces and caption preset
+// stacks. An imported stylesheet must not alter an unrelated preset.
+const protectedFamilies = new Set([
+	"inter",
+	"dm sans",
+	"tiktok sans",
+	"apple sd gothic neo",
+	"georgia",
+	"courier new",
+	"sf pro text",
+	"sf pro display",
+	"helvetica neue",
+	"times new roman",
+	"times",
+	"arial black",
+	"comic sans ms",
+	"consolas",
+	"segoe script",
+	"komika axis",
+	"montserrat",
+	"playfair display",
+	"archivo black",
+	"bebas neue",
+	"orbitron",
+	"poppins",
+	"bangers",
+	"permanent marker",
+	"geist mono",
+	"instrument serif",
+	"anton",
+	"caveat",
+]);
 export function googleFontFaceName(name: string): string {
-	return bundled.has(name.toLowerCase()) ? `jshow web ${name}` : name;
+	return protectedFamilies.has(name.toLowerCase()) ? `jshow web ${name}` : name;
 }
 
 // A digit cannot begin an unquoted CSS identifier, even after a space.
 // Keep stored family names stable and leave existing CSS font stacks alone.
 export function annotationFontFamily(name: string): string {
 	if (typeof name !== "string") return "sans-serif";
-	if (bundled.has(name.toLowerCase())) return `"${googleFontFaceName(name)}", "${name}"`;
+	if (protectedFamilies.has(name.toLowerCase()))
+		return `"${googleFontFaceName(name)}", "${name}"`;
 	return /(?:^| )-?[0-9]/.test(name) && /^[\p{L}\p{M}\p{N} -]+$/u.test(name) ? `"${name}"` : name;
 }
 
@@ -90,11 +121,15 @@ function readList(value: unknown): CustomFont[] {
 	return fonts;
 }
 
+export function findCustomFont(fonts: readonly CustomFont[], family: string) {
+	const key = family.toLowerCase();
+	return fonts.find((entry) => entry.fontFamily.toLowerCase() === key);
+}
+
 export function hasFont(fonts: CustomFont[], font: CustomFont) {
-	return fonts.some(
-		(existing) =>
-			existing.id === font.id ||
-			existing.fontFamily.toLowerCase() === font.fontFamily.toLowerCase(),
+	return (
+		fonts.some((existing) => existing.id === font.id) ||
+		!!findCustomFont(fonts, font.fontFamily)
 	);
 }
 

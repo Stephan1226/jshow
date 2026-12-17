@@ -7,7 +7,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useScopedT } from "@/contexts/I18nContext";
-import { googleFontFaceName } from "@/lib/customFontStore";
+import { findCustomFont, googleFontFaceName } from "@/lib/customFontStore";
 import { getCustomFonts } from "@/lib/customFonts";
 import { AddCustomFontDialog } from "../AddCustomFontDialog";
 import {
@@ -28,11 +28,11 @@ export function CaptionFontPicker({
 	const [custom, setCustom] = useState(getCustomFonts);
 	const label = t("captions.fontFamily", "Font");
 	const choice = normalizeCaptionFontChoice(value);
+	const registered = choice?.startsWith("google:")
+		? findCustomFont(custom, captionChoiceFamily(choice))
+		: undefined;
 	const missing =
-		choice &&
-		(!availableCaptionFont(choice) ||
-			(choice.startsWith("google:") &&
-				!custom.some((font) => `google:${font.fontFamily}` === choice)));
+		choice && (!availableCaptionFont(choice) || (choice.startsWith("google:") && !registered));
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex items-center justify-between gap-2">
@@ -40,7 +40,9 @@ export function CaptionFontPicker({
 				<div className="flex min-w-0 items-center gap-1">
 					<Select
 						aria-label={label}
-						value={choice ?? "preset"}
+						value={
+							registered ? `google:${registered.fontFamily}` : (choice ?? "preset")
+						}
 						onOpenChange={(open) => {
 							if (open) setCustom(getCustomFonts());
 						}}

@@ -151,7 +151,7 @@ export interface SettingsPanelProps {
 	onAnnotationBlurColorChange?: (id: string, color: string) => void;
 	onAnnotationDelete?: (id: string) => void;
 	autoCaptions?: CaptionCue[];
-	captionProjectKey?: string;
+	captionProjectKey?: number;
 	autoCaptionSettings?: AutoCaptionSettings;
 	whisperExecutablePath?: string | null;
 	captionModelId?: CaptionModelId;

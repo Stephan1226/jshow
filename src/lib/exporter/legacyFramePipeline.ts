@@ -212,6 +212,7 @@ export async function renderFrame(
 			context.config.width,
 			context.config.height,
 			context.captionFontOverride,
+			context.config.onDiagnostic,
 		);
 		context.drawCaptions(timestamp / 1000);
 	}
