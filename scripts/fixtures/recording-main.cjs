@@ -5,6 +5,7 @@ assert.equal(process.env.JSHOW_ALLOW_DESKTOP_TESTS, "1", "A dedicated desktop is
 const path = require("node:path");
 const { writeFileSync } = require("node:fs");
 const { EventEmitter } = require("node:events");
+const { createInterface } = require("node:readline");
 const child = require("node:child_process");
 const { promisify } = require("node:util");
 const {
@@ -39,6 +40,8 @@ const source = {
 const state = {
 	source,
 	events: [],
+	helperStderr: [],
+	pattern: [],
 	errors: [],
 	revealed: null,
 	starts: 0,
@@ -205,10 +208,15 @@ for (const op of ["spawn", "execFile", "execFileSync", "spawnSync", "exec", "exe
 				return pending;
 			}
 			const recorder = spawn(fixture, ...args);
-			recorder.stdout.on("data", (chunk) => state.events.push(chunk.toString().trim()));
-			recorder.stderr.on("data", (chunk) =>
-				state.errors.push(chunk.toString().slice(0, 200)),
-			);
+			const pattern = [];
+			state.pattern = pattern;
+			createInterface({ input: recorder.stdout }).on("line", (line) => {
+				if (line.startsWith("Fixture ")) pattern.push(line);
+				else state.events.push(line);
+			});
+			createInterface({ input: recorder.stderr }).on("line", (line) => {
+				if (line.length) state.helperStderr.push(line.slice(0, 256));
+			});
 			return recorder;
 		}
 		if (op === "spawn" && name === "jshow-native-cursor-monitor")

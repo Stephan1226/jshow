@@ -181,11 +181,13 @@ function inspectTake(file) {
 			before++;
 		} else after++;
 	}
+	const resumeAt = Number(frames[before]?.pts_time);
+	console.log({ before, after, resumeAt, duration: video.duration });
 	assert(before >= 15 && after >= 15, "Need frames on both sides of the pause");
 	// The synthetic input emits continuously, including while paused.
 	const gap = Number(video.duration) - (before + after) / 30;
 	assert(Math.abs(gap) < 0.45, "Unexpected recording clock gap " + gap);
-	console.log({ before, after, duration: video.duration });
+	return resumeAt;
 }
 
 async function verifyRecording() {
@@ -375,21 +377,43 @@ async function verifyRecording() {
 		)
 		.toBe(true);
 	await expect.poll(() => hud.isClosed()).toBe(true);
+	const file = path.join(media, kept);
+	assert.deepEqual(await mp4s(), [kept]);
+	const { pattern } = await state();
+	console.log(pattern);
+	assert(
+		pattern.some((line) => /^Fixture pause generated=[1-9]\d* accepted=0$/.test(line)),
+		"Expected submitted and rejected frames during the manual pause",
+	);
+	const resumeAt = inspectTake(file);
 	// Loading a poster alone is insufficient. Play across the pause cut
 	// using the actual transport and check the media clock and frame count.
 	const play = editor.locator("[data-playback-toggle]");
 	await expect(play).toHaveAttribute("aria-label", "Play");
-	const position = () =>
-		editor.locator("video").evaluateAll((nodes) => {
-			const video = nodes.find((n) => n.videoWidth === 640 && n.duration > 1);
-			return video
-				? {
-						time: video.currentTime,
-						decoded: video.getVideoPlaybackQuality().totalVideoFrames,
-					}
-				: null;
+	const playback = await editor.locator("video").evaluateAll((nodes, cut) => {
+		const video = nodes.find((node) => node.videoWidth === 640 && node.duration > 1);
+		if (!video) throw new Error("Missing recorded video");
+		const presented = { before: null, after: null };
+		const initial = video.getVideoPlaybackQuality().totalVideoFrames;
+		function observe(_now, frame) {
+			if (!video.paused && !video.seeking) {
+				if (frame.mediaTime < cut) presented.before = frame.mediaTime;
+				else if (presented.before !== null && frame.mediaTime >= cut + 0.15)
+					presented.after = frame.mediaTime;
+			}
+			if (presented.after === null && video.isConnected)
+				video.requestVideoFrameCallback(observe);
+		}
+		video.requestVideoFrameCallback(observe);
+		window.recordedPlayback = () => ({
+			...presented,
+			time: video.currentTime,
+			frames: video.getVideoPlaybackQuality().totalVideoFrames - initial,
+			connected: video.isConnected,
 		});
-	const initial = await position();
+		return video.currentTime;
+	}, resumeAt);
+	const position = () => editor.evaluate(() => window.recordedPlayback());
 	await play.click();
 	await expect(play).toHaveAttribute("aria-label", "Pause");
 	await expect
@@ -397,20 +421,20 @@ async function verifyRecording() {
 			async () => {
 				const current = await position();
 				return (
-					current &&
-					current.time > initial.time + 1.8 &&
-					current.decoded > initial.decoded + 10
+					current.connected &&
+					current.time > Math.max(playback + 1.8, resumeAt + 0.15) &&
+					current.frames > 10 &&
+					current.before !== null &&
+					current.after !== null
 				);
 			},
-			{ intervals: [50, 80, 120], timeout: 6000 },
+			{ intervals: [50, 80, 120], timeout: 10000 },
 		)
 		.toBe(true);
-	await play.click();
-	await expect(play).toHaveAttribute("aria-label", "Play");
-	console.log("PASS · Editor plays through the pause boundary", await position());
-	const file = path.join(media, kept);
-	assert.deepEqual(await mp4s(), [kept]);
-	inspectTake(file);
+	// The clip is only a few seconds long. Let playback reach EOF instead
+	// of risking a second Play when the UI crosses the last frame.
+	await expect(play).toHaveAttribute("aria-label", "Play", { timeout: 10000 });
+	console.log("PASS · Editor presented frames on both sides of the pause", await position());
 	const info = JSON.parse(await readFile(file.replace(/\.mp4$/, ".jshow-session.json"), "utf8"));
 	assert.equal(info.videoFileName, kept);
 	assert.equal(info.captureSourceKind, "screen");
@@ -442,12 +466,25 @@ async function verifyRecording() {
 		"PASS · Edited the take, decoded both MP4s, checked Korean SRT/VTT and located the unchanged original",
 		exported,
 	);
-	const { events, errors: mainErrors } = await state();
+	const { events, errors: mainErrors, helperStderr } = await state();
 	assert.match(
 		events.join("\n"),
 		/Recording paused[\s\S]*Recording resumed[\s\S]*Recording stopped/,
 	);
-	assert.deepEqual([...errors, ...mainErrors], []);
+	// The hosted Apple guest reports this driver lookup on stderr even
+	// when both takes encode. Keep the exact line visible after verifying
+	// the decoded files. All other stderr and app errors remain fatal.
+	const unexpected = helperStderr.filter((line) => {
+		if (
+			process.env.RUNNER_ENVIRONMENT === "github-hosted" &&
+			line === "IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver"
+		) {
+			console.warn("Guest driver notice:", line);
+			return false;
+		}
+		return true;
+	});
+	assert.deepEqual([...errors, ...mainErrors, ...unexpected], []);
 	console.log(
 		"PASS · Record, pause, resume, finalize, decode, reopen in editor and locate original",
 	);
