@@ -207,6 +207,7 @@ async function verifyRecording() {
 		env: {
 			...fixtureEnvironment(scratch),
 			JSHOW_FIXTURE_PROFILE: profile,
+			JSHOW_ALLOW_DESKTOP_TESTS: process.env.JSHOW_ALLOW_DESKTOP_TESTS,
 		},
 		timeout: 20000,
 	});

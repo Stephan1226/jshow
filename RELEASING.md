@@ -31,7 +31,7 @@ Only publish a clean, tested revision. Include the corresponding source, build a
 
 Use the [manual macOS VM workflow](docs/macos-e2e.md) for desktop tests and packaging. Select the reviewed branch and the appropriate scope. The `package` job runs the release command and stores the five distribution files for one day. Match the job revision and archived `GIT_REVISION` to the intended commit and verify `SHA256SUMS.txt` before publishing.
 
-The commands below that open app windows or run the UI suite require an explicit opt-in on macOS. The VM sets it for its own job. Only on a dedicated test Mac, prefix each such command with `JSHOW_ALLOW_DESKTOP_TESTS=1`. Do not set it in your shell profile.
+The commands below that open app windows or run headed UI tests require an explicit opt-in on macOS. The VM sets it for its own job. Only on a dedicated test Mac, prefix each such command with `JSHOW_ALLOW_DESKTOP_TESTS=1`. Do not set it in your shell profile.
 
 ## Create a release on a dedicated Mac
 

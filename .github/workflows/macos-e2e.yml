@@ -15,7 +15,17 @@ on:
           - captions
           - render
           - full
+          - speech
+          - ui
           - package
+      expected_sha:
+        description: Reviewed 40 character commit SHA to check before building
+        type: string
+        required: true
+      ui_spec:
+        description: For ui only, one file name from tests/ui without .spec.ts
+        type: string
+        default: app-settings-navigation
 
 permissions:
   contents: read
@@ -29,8 +39,13 @@ jobs:
       JSHOW_ARCH: arm64
       WHISPER_RUNTIME_ARCHS: arm64
       RUSTUP_TOOLCHAIN: '1.100.0'
+      UI_SPEC: ${{ inputs.ui_spec }}
       SUITE: ${{ inputs.suite }}
     steps:
+      - name: Check the reviewed commit before checkout
+        env:
+          REVIEWED: ${{ inputs.expected_sha }}
+        run: test "$REVIEWED" = "$GITHUB_SHA"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -42,7 +57,11 @@ jobs:
       - name: Identify runner, revision and Metal device
         run: |
           case "$SUITE" in
-            desktop|recording|captions|render|full|package) ;;
+            ui)
+              [[ "$UI_SPEC" =~ ^[a-zA-Z0-9_-]+$ ]]
+              test -f "tests/ui/$UI_SPEC.spec.ts"
+              ;;
+            desktop|recording|captions|render|full|speech|package) ;;
             *) exit 2 ;;
           esac
           test "$RUNNER_ENVIRONMENT" = github-hosted
@@ -52,8 +71,8 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
           cmake --version
           pkg-config --version
-          gpu=$(xcrun swift -e 'import Metal; print(MTLCreateSystemDefaultDevice()?.name ?? "unavailable")')
-          echo "Metal device: $gpu"
+          gpu=$(xcrun swift scripts/fixtures/RenderCapabilities.swift)
+          echo "$gpu"
           printf 'Suite `%s` · commit `%s` · Metal `%s`\n' "$SUITE" "$GITHUB_SHA" "$gpu" >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare locked build tools
         run: |
@@ -96,6 +115,17 @@ jobs:
         run: |
           node_modules/.bin/playwright install chromium
           node_modules/.bin/playwright test '(caption-.*|online-fonts|project-hover-composition)\.spec\.ts$' --workers=1 --timeout=90000 --reporter=line
+      - name: Selected UI specification
+        if: inputs.suite == 'ui'
+        run: |
+          node_modules/.bin/playwright install chromium
+          node_modules/.bin/playwright test "tests/ui/$UI_SPEC\.spec\.ts$" --workers=1 --timeout=90000 --reporter=line
+      - name: Korean Whisper and English Parakeet download, editing and quit
+        if: inputs.suite == 'speech'
+        run: |
+          npm run build:whisper-runtime
+          npm run smoke:transcription
+          npm run smoke:caption-quit
       - name: Rust, Metal, cursor and caption frames
         if: inputs.suite == 'render' || inputs.suite == 'full'
         run: |

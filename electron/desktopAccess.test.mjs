@@ -39,3 +39,15 @@ it("guards Electron launchers before they can run", () => {
 		expect(source, name).toContain('import "./fixtures/desktop-only.mjs"');
 	}
 });
+
+it("guards non-ESM tests before showing windows or starting capture", () => {
+	const fixtures = new URL("../scripts/", import.meta.url);
+	for (const [file, before] of [
+		["test-macos-capture-recovery.py", "args.out.mkdir"],
+		["fixtures/recording-main.cjs", 'require("electron")'],
+	]) {
+		const source = readFileSync(new URL(file, fixtures), "utf8");
+		expect(source.indexOf("JSHOW_ALLOW_DESKTOP_TESTS")).toBeGreaterThanOrEqual(0);
+		expect(source.indexOf("JSHOW_ALLOW_DESKTOP_TESTS")).toBeLessThan(source.indexOf(before));
+	}
+});

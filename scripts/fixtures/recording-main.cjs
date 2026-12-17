@@ -1,6 +1,7 @@
 // Only the recording smoke test launches this file. Intercept the inputs
 // before loading the real compiled main process, including its early imports.
 const assert = require("node:assert/strict");
+assert.equal(process.env.JSHOW_ALLOW_DESKTOP_TESTS, "1", "A dedicated desktop is required");
 const path = require("node:path");
 const { writeFileSync } = require("node:fs");
 const { EventEmitter } = require("node:events");
