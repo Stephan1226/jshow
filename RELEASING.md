@@ -79,6 +79,7 @@ npm run smoke:recording
 node scripts/smoke-recording.mjs --quit-before-ready
 npm run smoke:reopen
 npm run smoke:captions
+npm run smoke:fonts
 npm run smoke:metal-app
 npm run smoke:metal-pointer
 npm run smoke:metal-idle
@@ -98,6 +99,35 @@ JSHOW_BENCH_APP="$app" JSHOW_BENCH_MOTION=1 npm run benchmark:render
 ```
 
 Tag the verified commit only. Verify each uploaded archive against the checksums, update `Casks/jshow.rb` in [homebrew-tap](https://github.com/Stephan1226/homebrew-tap) with the published ZIP's SHA-256 and test a fresh cask installation. Keep the matching source and license files publicly accessible alongside the app. App update checks use the latest stable GitHub release in `Stephan1226/jshow`.
+
+### Homebrew verification
+
+Check the tap commit, ZIP checksum and cask declaration before installation. This example is for Homebrew 7 with [explicit cask trust](https://docs.brew.sh/Manpage#trust-options-target-). It uses temporary configuration and an isolated app directory. The Homebrew installation record is still shared. Use a test Mac with no existing jshow installation. Do not uninstall a user's copy.
+
+```sh
+(
+  set -e
+  test ! -e "$(brew --caskroom)/jshow"
+  test ! -e /Applications/jshow.app
+  test ! -e "$HOME/Applications/jshow.app"
+  scratch=$(mktemp -d)
+  export XDG_CONFIG_HOME="$scratch/config"
+  mkdir -p "$scratch/Applications"
+  brew trust --cask stephan1226/tap/jshow
+  brew info --cask stephan1226/tap/jshow
+  brew install --cask --appdir="$scratch/Applications" stephan1226/tap/jshow
+  app="$scratch/Applications/jshow.app"
+  test -d "$app"
+  brew list --cask --versions jshow
+  codesign --verify --deep --strict "$app"
+  xattr -p com.apple.quarantine "$app"
+  spctl --assess --type execute --verbose=3 "$app" || echo "Gatekeeper did not approve this app"
+  brew uninstall --cask stephan1226/tap/jshow
+  brew untrust --cask stephan1226/tap/jshow
+)
+```
+
+The online font check uses a fresh, temporary profile and requests Fjalla One from Google Fonts. Test packaged helpers in the local release build before upload. Gatekeeper can also block helper processes in the quarantined app. Record the assessment separately from installation and file verification.
 
 ### First launch and trust
 

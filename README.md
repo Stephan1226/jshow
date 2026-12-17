@@ -14,7 +14,14 @@
 brew install --cask stephan1226/tap/jshow
 ```
 
-[Homebrew 탭](https://github.com/Stephan1226/homebrew-tap)의 앱은 빌드할 때 자동으로 임시 서명(ad hoc)합니다. Apple Developer ID 서명과 공증은 받지 않았으므로 macOS가 처음 실행을 차단할 수 있습니다. [배포 파일과 체크섬](https://github.com/Stephan1226/jshow/releases/tag/v3.0.0)을 확인하고 신뢰하는 경우에만 [Apple의 앱별 열기 안내](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac)를 따르세요.
+Homebrew에서 `untrusted tap` 메시지가 나오면 [jshow 설치 스크립트](https://github.com/Stephan1226/homebrew-tap/blob/main/Casks/jshow.rb)를 확인하세요. 이 cask를 신뢰하는 경우 아래 두 명령을 실행하세요.
+
+```sh
+brew trust --cask stephan1226/tap/jshow
+brew install --cask stephan1226/tap/jshow
+```
+
+[Homebrew 탭](https://github.com/Stephan1226/homebrew-tap)의 앱은 빌드할 때 자동으로 임시 서명(ad hoc)합니다. Apple Developer ID 서명과 공증은 받지 않았으므로 macOS가 앱이나 내장 도구의 첫 실행을 차단할 수 있습니다. [배포 파일과 체크섬](https://github.com/Stephan1226/jshow/releases/tag/v3.0.0)을 확인하고 신뢰하는 경우에만 [Apple의 앱별 열기 안내](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac)를 따르세요.
 
 새 버전이 나오면 `brew upgrade --cask stephan1226/tap/jshow`로 업데이트합니다.
 
