@@ -13,6 +13,16 @@ if (process.platform !== "darwin" || process.arch !== "arm64") {
 	process.exit(0);
 }
 
+// The release executable has the Node inspector disabled. Drive its
+// normal export path with local cases and no web font dependency.
+const packaged = process.argv.includes("--packaged");
+if (packaged) {
+	assert(
+		path.isAbsolute(process.env.JSHOW_TEST_APP ?? ""),
+		"An absolute JSHOW_TEST_APP is required",
+	);
+}
+
 const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-caption-fonts-"));
 const source = path.join(dir, "recordings", "letters.mp4");
 const project = path.join(dir, "Typeface.jshow");
@@ -187,13 +197,14 @@ try {
 			},
 		}),
 	);
-	// Drive the editor with Playwright. JSHOW_TEST_APP selects the signed executable for the subsequent full exports.
-	await selectAndSave();
+	// The separate desktop test also exercises the picker, Google Fonts,
+	// undo and reopening the project with a fresh Electron process.
+	if (!packaged) await selectAndSave();
 	const widths = {};
 	const masks = {};
 	const data = await readProject();
 	for (const [variant, choice] of [
-		["google", "google:Fjalla One"],
+		...(packaged ? [] : [["google", "google:Fjalla One"]]),
 		["mono", "Courier New"],
 		["default", undefined],
 		["unregistered", "google:Not In This Profile"],
@@ -209,10 +220,14 @@ try {
 		widths[variant] = metal.width;
 		masks[variant] = metal.mask;
 	}
-	assert(difference(masks.google, masks.default) > 0.25);
+	if (!packaged) {
+		assert(difference(masks.google, masks.default) > 0.25);
+		assert(widths.mono > widths.google * 1.6);
+		assert(Math.abs(widths.google - widths.default) > 5);
+	}
+	assert(difference(masks.mono, masks.default) > 0.25);
+	assert(widths.mono > widths.default * 1.3);
 	assert(difference(masks.unregistered, masks.default) < 0.1);
-	assert(widths.mono > widths.google * 1.6);
-	assert(Math.abs(widths.google - widths.default) > 5);
 	assert(Math.abs(widths.unregistered - widths.default) <= 2);
 	console.log(
 		"PASS · The selected face changes decoded caption pixels in both exporters and unregistered families fall back",

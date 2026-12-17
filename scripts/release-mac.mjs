@@ -311,10 +311,14 @@ async function main() {
 		run(process.execPath, ["scripts/smoke-packaged-binaries.mjs"], {
 			env: { ...env, JSHOW_RELEASE_DIR: verify },
 		});
+		const executable = path.join(extracted, "Contents/MacOS/jshow");
+		run(process.execPath, ["scripts/smoke-caption-fonts.mjs", "--packaged"], {
+			env: { ...env, JSHOW_TEST_APP: executable },
+		});
 		run(process.execPath, ["scripts/benchmark-rust-render.mjs"], {
 			env: {
 				...env,
-				JSHOW_BENCH_APP: path.join(extracted, "Contents/MacOS/jshow"),
+				JSHOW_BENCH_APP: executable,
 				JSHOW_BENCH_RUNS: "1",
 			},
 		});
