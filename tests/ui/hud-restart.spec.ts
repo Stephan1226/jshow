@@ -1,11 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-for (const failure of ["none", "stop", "delete", "delete-result"] as const) {
-	test(`HUD discard returns to setup only after capture cleanup (${failure})`, async ({
+for (const scenario of ["none", "stop", "delete", "delete-result", "quick-retake"] as const) {
+	const midTransition = scenario === "quick-retake";
+	const failure = midTransition ? "none" : scenario;
+	test(`HUD discard returns to setup only after capture cleanup (${scenario})`, async ({
 		page,
 	}) => {
 		test.setTimeout(60000);
+		if (midTransition) await page.emulateMedia({ reducedMotion: "no-preference" });
 		await installDesktopBridge(page);
 		const setup = (mockFailure: typeof failure) => {
 			let starts = 0;
@@ -76,6 +79,21 @@ for (const failure of ["none", "stop", "delete", "delete-result"] as const) {
 		await expect(page.locator("html")).toHaveAttribute("data-capture-events", "start-1,stop");
 		await expect(discard).toBeDisabled();
 		expect(await controls.boundingBox()).toEqual(bounds);
+		if (midTransition) {
+			// Keep the real return-to-setup animation near its first frame.
+			// A VM might otherwise lay out the entire transition in one tick.
+			await page.locator("[data-recording-state]").evaluate((bar) => {
+				const animate = bar.animate.bind(bar);
+				bar.animate = (frames, options) => {
+					const animation = animate(frames, options);
+					if (bar.getAttribute("data-recording-state") === "idle") {
+						animation.playbackRate = 0.0001;
+						animation.currentTime = 5;
+					}
+					return animation;
+				};
+			});
+		}
 		await page.evaluate(() => window.dispatchEvent(new Event("release-native-stop")));
 		if (failure === "stop") {
 			await expect(discard).toBeEnabled();
@@ -96,7 +114,36 @@ for (const failure of ["none", "stop", "delete", "delete-result"] as const) {
 				/^start-1,stop(?:,delete)+$/,
 			);
 			if (failure === "none") {
-				await record.click();
+				if (midTransition) {
+					const bar = page.locator('[data-recording-state="idle"]');
+					await expect
+						.poll(() => bar.evaluate((node) => node.getAnimations()[0]?.playState))
+						.toBe("running");
+					const before = await record.boundingBox();
+					if (!before) throw new Error("Missing Record button");
+					const x = before.x + before.width / 2;
+					const y = before.y + before.height / 2;
+					await page.mouse.move(x, y);
+					await page.mouse.down();
+					const underPointer = await record.evaluate(
+						(node, { x, y }) => ({
+							pressed: node.contains(document.elementFromPoint(x, y)),
+							left: node.getBoundingClientRect().left,
+							target: document
+								.elementFromPoint(x, y)
+								?.closest("button")
+								?.getAttribute("aria-label"),
+						}),
+						{ x, y },
+					);
+					await page.mouse.up();
+					expect(underPointer, "Record at x=" + before.x).toMatchObject({
+						pressed: true,
+						target: "Record",
+					});
+				} else {
+					await record.click();
+				}
 				await expect(controls).toBeVisible();
 				await expect(page.locator("html")).toHaveAttribute(
 					"data-capture-events",
