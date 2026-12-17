@@ -18,6 +18,13 @@ on:
           - speech
           - ui
           - package
+      whisper_model:
+        description: Korean Whisper model for the speech suite
+        type: choice
+        default: base
+        options:
+          - base
+          - small
       expected_sha:
         description: Reviewed 40 character commit SHA to check before building
         type: string
@@ -128,10 +135,16 @@ jobs:
       - name: Korean Whisper download, word timing and editing
         if: inputs.suite == 'speech'
         timeout-minutes: 15
+        env:
+          WHISPER_MODEL: ${{ inputs.whisper_model }}
         run: |
           /usr/bin/say -v '?' > "$RUNNER_TEMP/korean-voices.txt"
           grep -E '^Yuna[[:space:]]' "$RUNNER_TEMP/korean-voices.txt" || { echo "::error::Missing Yuna voice"; exit 1; }
-          npm run smoke:transcription -- --yuna-140
+          case "$WHISPER_MODEL" in
+            small) npm run smoke:transcription -- --whisper-small ;;
+            base) npm run smoke:transcription ;;
+            *) exit 2 ;;
+          esac
       - name: English Parakeet download, word timing and quit during recognition
         if: "!cancelled() && inputs.suite == 'speech' && steps.build.outcome == 'success'"
         timeout-minutes: 15
