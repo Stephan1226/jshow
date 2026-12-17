@@ -333,6 +333,36 @@ impl Scene {
             .map_or(self.duration_sec * 1000.0, |s| s.source_end_ms)
     }
 
+    /// Keep the output clock shared with captions and WebCodecs, which holds
+    /// the last displayed source frame through the end of the editor clip.
+    pub fn last_source_ms(&self, media_end_ms: f64) -> Result<f64, &'static str> {
+        let outside = "Timeline exceeds source video";
+        // Check even a short segment whose only output frame starts in range.
+        if self.source_end_ms() > media_end_ms + 1.0 {
+            return Err(outside);
+        }
+        let last = self.source_ms(self.frame_count() - 1);
+        if last < media_end_ms {
+            return Ok(last);
+        }
+        // The editor rounds a full clip to milliseconds. For example, a
+        // 2866.600 ms recording gets a 2867 ms clip and its 30 fps output
+        // includes 2866.667 ms. Only that last sample can cross the EOF.
+        let [clip] = self.timeline_segments.as_slice() else {
+            return Err(outside);
+        };
+        if clip.source_start_ms != 0.0
+            || clip.output_start_ms != 0.0
+            || clip.speed != 1.0
+            || clip.source_end_ms != clip.output_end_ms
+            || clip.source_end_ms != media_end_ms.round()
+        {
+            return Err(outside);
+        }
+        // As with a cut, the physical track end is exclusive on our µs clock.
+        Ok(((media_end_ms * 1000.0).round() - 1.0) / 1000.0)
+    }
+
     pub fn source_ms(&self, index: u32) -> f64 {
         self.source_us(index) / 1000.0
     }
@@ -538,6 +568,52 @@ mod tests {
         ]}));
         cut.validate().unwrap();
         assert_eq!(cut.source_ms(2), 66.666);
+    }
+
+    #[test]
+    fn last_sample_of_a_rounded_full_clip_stays_inside_the_track() {
+        for (fps, track_ms) in [(24, 2916.6_f64), (30, 2866.6), (60, 2866.5), (120, 2866.65)] {
+            let clip_ms = track_ms.round();
+            let s = scene(
+                json!({"frameRate":fps,"durationSec":clip_ms/1000.0,"timelineSegments":[
+                    {"sourceStartMs":0,"sourceEndMs":clip_ms,"outputStartMs":0,"outputEndMs":clip_ms,"speed":1}
+                ]}),
+            );
+            s.validate().unwrap();
+            let last = s.frame_count() - 1;
+            assert!(s.source_ms(last) >= track_ms);
+            let sample = s.last_source_ms(track_ms).unwrap();
+            assert!(sample > s.source_ms(last - 1));
+            assert!(sample < track_ms);
+            assert!((track_ms - sample - 0.001).abs() < 1e-9);
+            assert_eq!(s.last_source_ms(clip_ms).unwrap(), s.source_ms(last));
+            assert!(s.last_source_ms(clip_ms - 0.51).is_err());
+        }
+    }
+
+    #[test]
+    fn rounded_end_does_not_allow_overruns_on_edits_or_unmapped_requests() {
+        let unmapped = scene(json!({"durationSec":2.867}));
+        assert!(unmapped.last_source_ms(2866.6).is_err());
+        for segments in [
+            json!([{"sourceStartMs":0.05,"sourceEndMs":2867,"outputStartMs":0,"outputEndMs":2866.95,"speed":1}]),
+            json!([{"sourceStartMs":0,"sourceEndMs":2867,"outputStartMs":0,"outputEndMs":1433.5,"speed":2}]),
+            json!([
+                {"sourceStartMs":0,"sourceEndMs":1000,"outputStartMs":0,"outputEndMs":1000,"speed":1},
+                {"sourceStartMs":1000,"sourceEndMs":2867,"outputStartMs":1000,"outputEndMs":2867,"speed":1}
+            ]),
+        ] {
+            let duration = segments.as_array().unwrap().last().unwrap()["outputEndMs"]
+                .as_f64()
+                .unwrap()
+                / 1000.0;
+            let s = scene(json!({"durationSec":duration,"timelineSegments":segments}));
+            s.validate().unwrap();
+            assert!(s.source_ms(s.frame_count() - 1) >= 2866.6);
+            assert!(s.last_source_ms(2866.6).is_err());
+        }
+        let too_long = scene(json!({"durationSec":2.0015}));
+        assert!(too_long.last_source_ms(2000.0).is_err());
     }
 
     #[test]

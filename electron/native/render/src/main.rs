@@ -40,11 +40,7 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
     scene.validate()?;
     let count = scene.frame_count();
     let mut media = Media::open(&scene, &paths)?;
-    // UI times are rounded to milliseconds. Check the entire requested
-    // source range, even when a very short segment has only one output frame.
-    if scene.source_end_ms() > media.end_ms + 1.0 || scene.source_ms(count - 1) >= media.end_ms {
-        return Err("Timeline exceeds source video".into());
-    }
+    let last_source_ms = scene.last_source_ms(media.end_ms)?;
     let mut current = media.read()?.ok_or("Video contains no frames")?;
     if current.pts.abs() > 50.0 {
         return Err("Non-zero source offset".into());
@@ -58,7 +54,11 @@ fn render() -> Result<(), Box<dyn std::error::Error>> {
     let mut pending = VecDeque::with_capacity(CAPACITY);
     let mut last_report = Instant::now();
     for index in 0..count {
-        let time = scene.source_ms(index);
+        let time = if index == count - 1 {
+            last_source_ms
+        } else {
+            scene.source_ms(index)
+        };
         // Skip long removed intervals instead of decoding each discarded
         // frame. Keep preroll for variable-rate presentation timestamps.
         if next.as_ref().is_some_and(|s| time - s.pts > 1500.0) {
