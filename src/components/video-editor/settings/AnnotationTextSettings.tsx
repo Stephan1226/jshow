@@ -8,7 +8,6 @@ import {
 	TextUnderline as Underline,
 } from "@/components/ui/icons";
 import { TextArea } from "@/components/ui/input";
-
 import {
 	Select,
 	SelectContent,
@@ -20,6 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AddCustomFontDialog } from "@/components/video-editor/AddCustomFontDialog";
 import type { AnnotationRegion } from "@/components/video-editor/types";
 import { useScopedT } from "@/contexts/I18nContext";
+import { annotationFontFamily } from "@/lib/customFontStore";
 import { type CustomFont } from "@/lib/customFonts";
 
 export const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 96, 128];
@@ -30,6 +30,7 @@ type Props = {
 	onStyleChange: (style: Partial<AnnotationRegion["style"]>) => void;
 	customFonts: CustomFont[];
 	fontFamilies: { value: string; label: string }[];
+	onOpenFonts?: () => void;
 	onFontAdded: (font: CustomFont) => void;
 	colorPalette: string[];
 };
@@ -40,6 +41,7 @@ export function AnnotationTextSettings({
 	customFonts,
 	fontFamilies,
 	onFontAdded,
+	onOpenFonts,
 	colorPalette,
 }: Props) {
 	const t = useScopedT("editor");
@@ -78,6 +80,10 @@ export function AnnotationTextSettings({
 							{t("annotations.fontStyle")}
 						</label>
 						<Select
+							aria-label={t("annotations.fontStyle")}
+							onOpenChange={(open) => {
+								if (open) onOpenFonts?.();
+							}}
 							value={annotation.style.fontFamily}
 							onValueChange={(value) => onStyleChange({ fontFamily: value })}
 						>
@@ -106,24 +112,22 @@ export function AnnotationTextSettings({
 										{font.label}
 									</SelectItem>
 								))}
-								{customFonts.length > 0 && (
-									<>
-										<div className="px-2 py-1.5 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+								{customFonts.map((font) => (
+									<SelectItem
+										key={font.id}
+										value={font.fontFamily}
+										textValue={font.name}
+										aria-label={font.name}
+										style={{
+											fontFamily: annotationFontFamily(font.fontFamily),
+										}}
+									>
+										{font.name}
+										<span className="text-[10px] text-muted-foreground">
 											{te("customFonts", "Custom Fonts")}
-										</div>
-										{customFonts.map((font) => (
-											<SelectItem
-												key={font.id}
-												value={font.fontFamily}
-												style={{
-													fontFamily: font.fontFamily,
-												}}
-											>
-												{font.name}
-											</SelectItem>
-										))}
-									</>
-								)}
+										</span>
+									</SelectItem>
+								))}
 							</SelectContent>
 						</Select>
 					</div>

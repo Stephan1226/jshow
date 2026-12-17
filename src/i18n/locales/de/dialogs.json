@@ -42,7 +42,8 @@
 		"loadTimeout": "Das Laden der Schriftart hat zu lange gedauert. Bitte überprüfen Sie die URL und versuchen Sie es erneut.",
 		"loadFailed": "Die Schriftart konnte nicht geladen werden. Bitte überprüfen Sie, ob die Google Fonts-URL korrekt ist.",
 		"alreadyAdded": "Diese Schriftart wurde bereits hinzugefügt.",
-		"cancel": "Abbrechen"
+		"cancel": "Abbrechen",
+		"saveFailed": "Die Schriftartenliste konnte nicht gelesen oder gespeichert werden. Prüfe die App-Einstellungen und den freien Speicherplatz."
 	},
 	"shortcutsConfig": {
 		"title": "Tastaturkürzel",

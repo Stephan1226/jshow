@@ -1,3 +1,4 @@
+import { annotationFontFamily } from "@/lib/customFontStore";
 /// <reference lib="es2022.intl" />
 
 import { type AnnotationRegion, type ArrowDirection } from "@/components/video-editor/types";
@@ -104,7 +105,7 @@ export function getAnnotationTextLayout(
 ) {
 	const style = annotation.style;
 	const scaledFontSize = style.fontSize * scaleFactor;
-	const font = `${style.fontStyle === "italic" ? "italic" : "normal"} ${style.fontWeight === "bold" ? "bold" : "normal"} ${scaledFontSize}px ${style.fontFamily}`;
+	const font = `${style.fontStyle === "italic" ? "italic" : "normal"} ${style.fontWeight === "bold" ? "bold" : "normal"} ${scaledFontSize}px ${annotationFontFamily(style.fontFamily)}`;
 	ctx.font = font;
 	const containerPadding = 8 * scaleFactor;
 	const availableWidth = Math.max(1, width - containerPadding * 2 - scaledFontSize * 0.4);

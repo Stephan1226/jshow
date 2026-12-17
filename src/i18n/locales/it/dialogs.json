@@ -42,7 +42,8 @@
 		"loadTimeout": "Il caricamento del font ha richiesto troppo tempo. Verifica l'URL e riprova.",
 		"loadFailed": "Impossibile caricare il font. Verifica che l'URL Google Fonts sia corretto.",
 		"alreadyAdded": "Questo carattere è già stato aggiunto.",
-		"cancel": "Annulla"
+		"cancel": "Annulla",
+		"saveFailed": "Impossibile leggere o salvare l’elenco dei caratteri. Controlla le impostazioni dell’app e lo spazio libero sul disco."
 	},
 	"shortcutsConfig": {
 		"title": "Scorciatoie da tastiera",

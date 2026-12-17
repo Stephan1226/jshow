@@ -42,7 +42,8 @@
 		"loadTimeout": "A fonte demorou muito para carregar. Verifique a URL e tente novamente.",
 		"loadFailed": "A fonte não pode ser carregada. Verifique se a URL do Google Fonts está correta.",
 		"alreadyAdded": "Esta fonte já foi adicionada.",
-		"cancel": "Cancelar"
+		"cancel": "Cancelar",
+		"saveFailed": "Não foi possível ler ou salvar a lista de fontes. Verifique as configurações do aplicativo e o espaço livre em disco."
 	},
 	"shortcutsConfig": {
 		"title": "Atalhos de teclado",

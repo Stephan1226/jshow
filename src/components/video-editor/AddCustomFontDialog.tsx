@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -16,7 +16,7 @@ import {
 	addCustomFont,
 	type CustomFont,
 	DuplicateFontError,
-	generateFontId,
+	FontSettingsError,
 	isValidGoogleFontsUrl,
 	parseFontFamilyFromImport,
 } from "@/lib/customFonts";
@@ -33,7 +33,14 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 	const [fontName, setFontName] = useState("");
 	const [loading, setLoading] = useState(false);
 
+	const customLabel = useRef(false);
+	const pending = useRef<AbortController | null>(null);
+	useEffect(() => () => pending.current?.abort(), []);
+
 	const resetForm = () => {
+		pending.current?.abort();
+		pending.current = null;
+		customLabel.current = false;
 		setImportUrl("");
 		setFontName("");
 		setLoading(false);
@@ -49,13 +56,7 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 	const handleImportUrlChange = (url: string) => {
 		setImportUrl(url);
 
-		// Auto-extract font name if valid Google Fonts URL
-		if (isValidGoogleFontsUrl(url)) {
-			const extracted = parseFontFamilyFromImport(url);
-			if (extracted && !fontName) {
-				setFontName(extracted);
-			}
-		}
+		if (!customLabel.current) setFontName(parseFontFamilyFromImport(url) ?? "");
 	};
 
 	const handleAdd = async () => {
@@ -78,6 +79,9 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 			return;
 		}
 
+		if (pending.current) return;
+		const attempt = new AbortController();
+		pending.current = attempt;
 		setLoading(true);
 
 		try {
@@ -90,14 +94,15 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 
 			// Create custom font object
 			const newFont: CustomFont = {
-				id: generateFontId(normalizedFontName),
+				id: crypto.randomUUID(),
 				name: normalizedFontName,
 				fontFamily: fontFamily,
 				importUrl: normalizedImportUrl,
 			};
 
 			// Add font (this will load and verify it) - throws if it fails
-			await addCustomFont(newFont);
+			await addCustomFont(newFont, attempt.signal);
+			if (attempt.signal.aborted) return;
 
 			// Notify parent
 			if (onFontAdded) {
@@ -109,7 +114,11 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 			// Reset and close
 			handleOpenChange(false);
 		} catch (error) {
-			console.error("Failed to add custom font:", error);
+			if (attempt.signal.aborted) return;
+			if (error instanceof FontSettingsError) {
+				toast.error(t("addFont.addFailed"), { description: t("addFont.saveFailed") });
+				return;
+			}
 			if (error instanceof DuplicateFontError) {
 				toast.error(t("addFont.addFailed"), {
 					description: t("addFont.alreadyAdded", "This font has already been added."),
@@ -124,7 +133,10 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 					: t("addFont.loadFailed"),
 			});
 		} finally {
-			setLoading(false);
+			if (pending.current === attempt) {
+				pending.current = null;
+				setLoading(false);
+			}
 		}
 	};
 
@@ -151,6 +163,8 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 						</Label>
 						<Input
 							id="import-url"
+							disabled={loading}
+							maxLength={2048}
 							placeholder={t("addFont.urlPlaceholder")}
 							value={importUrl}
 							onChange={(e) => handleImportUrlChange(e.target.value)}
@@ -164,9 +178,14 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 						</Label>
 						<Input
 							id="font-name"
+							disabled={loading}
+							maxLength={128}
 							placeholder={t("addFont.namePlaceholder")}
 							value={fontName}
-							onChange={(e) => setFontName(e.target.value)}
+							onChange={(e) => {
+								customLabel.current = !!e.target.value.trim();
+								setFontName(e.target.value);
+							}}
 						/>
 						<p className="text-xs text-muted-foreground">{t("addFont.nameHelp")}</p>
 					</div>
