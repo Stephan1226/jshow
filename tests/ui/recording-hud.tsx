@@ -19,6 +19,7 @@ function Preview() {
 				data-recording-state="recording"
 				className={`${styles.bar} ${styles.recordingBar} launch-theme`}
 			>
+				<div aria-hidden="true" className={styles.barBackdrop} data-hud-backdrop />
 				<RecordingControls
 					paused={paused}
 					elapsed={65}

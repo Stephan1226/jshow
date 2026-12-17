@@ -41,6 +41,7 @@ function Preview() {
 				data-hud-surface
 				className={`${styles.bar} ${styles.recordingBar} launch-theme relative`}
 			>
+				<div aria-hidden="true" className={styles.barBackdrop} data-hud-backdrop />
 				<div role="group" aria-label="Recording setup" className={styles.recordingControls}>
 					<RecordButton
 						countdownActive={countdownActive}

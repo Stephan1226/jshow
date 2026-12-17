@@ -578,7 +578,7 @@ function LaunchWindowContent() {
 
 	const useNativeHudBarDrag =
 		!dragX11Window && (platform === "linux" || hudOverlayMousePassthroughSupported === false);
-	const onHudPointerDownCapture = useHudStateTransition(
+	const finishHudTransition = useHudStateTransition(
 		hudBarRef,
 		finalizing && !restarting ? "finalizing" : recording || restarting ? "recording" : "idle",
 		showRecordingWebcamPreview,
@@ -597,7 +597,7 @@ function LaunchWindowContent() {
 			<div
 				ref={hudBarRef}
 				data-hud-surface
-				onPointerDownCapture={onHudPointerDownCapture}
+				onPointerDownCapture={finishHudTransition}
 				data-hud-dragging={isHudDragging}
 				className={`${styles.bar} ${styles.recordingBar} ${useNativeHudBarDrag ? styles.electronDrag : ""} launch-theme pointer-events-auto`}
 				data-recording-state={
@@ -623,6 +623,7 @@ function LaunchWindowContent() {
 				onMouseEnter={handleHudMouseEnter}
 				onMouseLeave={handleHudMouseLeave}
 			>
+				<div aria-hidden="true" className={styles.barBackdrop} data-hud-backdrop />
 				<div className={styles.barStateViewport}>
 					<div className={styles.barState}>
 						{finalizing && !restarting ? (
@@ -664,7 +665,7 @@ function LaunchWindowContent() {
 							<FloatingWebcamPreviewView
 								preview={webcamPreview}
 								hudBar={hudBar}
-								onHudPointerDownCapture={onHudPointerDownCapture}
+								finishHudTransition={finishHudTransition}
 								handleHudMouseEnter={handleHudMouseEnter}
 								handleHudMouseLeave={handleHudMouseLeave}
 								title={t("recording.webcam")}
