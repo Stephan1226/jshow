@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { access, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +10,7 @@ import {
 	checkedRevision,
 	checkoutRevision,
 	releaseEnvironment,
+	stageReleaseFiles,
 } from "../scripts/isolated-release.mjs";
 import {
 	checkBuildPaths,
@@ -91,6 +92,42 @@ it("requires the exact clean release revision, platform, version and license", (
 			verifyReleaseManifest({ ...manifest, [field]: "other" }, version, revision),
 		).toThrow();
 });
+it("stages verified files without exposing incomplete copies or replacing existing releases", async () => {
+	const root = await mkdtemp(path.join(os.tmpdir(), "jshow stage "));
+	try {
+		const source = path.join(root, "build");
+		const output = path.join(root, "release");
+		const target = path.join(output, "3.0.1");
+		await mkdir(source);
+		await writeFile(path.join(source, "asset.zip"), "fixture");
+		const check = (pending) => {
+			expect(readFileSync(path.join(pending, "asset.zip"), "utf8")).toBe("fixture");
+			expect(readdirSync(output)).not.toContain("3.0.1");
+		};
+		expect(() =>
+			stageReleaseFiles(source, target, (pending) => {
+				check(pending);
+				throw new Error("Bad checksum");
+			}),
+		).toThrow("Bad checksum");
+		expect(readdirSync(output)).toEqual([]);
+		expect(() =>
+			stageReleaseFiles(source, target, (pending) => {
+				check(pending);
+				mkdirSync(target);
+			}),
+		).toThrow("Release target appeared");
+		expect(readdirSync(target)).toEqual([]);
+		expect(readdirSync(output)).toEqual(["3.0.1"]);
+		await rm(target, { recursive: true });
+		stageReleaseFiles(source, target, check);
+		expect(readdirSync(output)).toEqual(["3.0.1"]);
+		expect(readFileSync(path.join(target, "asset.zip"), "utf8")).toBe("fixture");
+	} finally {
+		await rm(root, { force: true, recursive: true });
+	}
+});
+
 it("hashes artifact bytes using the standard SHA-256 format", async () => {
 	const file = new URL("../LICENSE.md", import.meta.url);
 	expect(await sha256(file)).toBe(createHash("sha256").update(readFileSync(file)).digest("hex"));

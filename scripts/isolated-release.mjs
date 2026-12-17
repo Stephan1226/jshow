@@ -71,6 +71,23 @@ export function checkoutRevision(repo, checkout, revision) {
 	assert.equal(checkedRevision(checkout), revision);
 }
 
+export function stageReleaseFiles(source, target, verify) {
+	const output = path.dirname(target);
+	mkdirSync(output, { recursive: true });
+	// Node 24.23 rejects a pre-existing destination even when it is an
+	// empty directory. Keep the private parent and copy to a new child.
+	const staging = mkdtempSync(path.join(output, ".verified-"));
+	try {
+		const pending = path.join(staging, "files");
+		cpSync(source, pending, { recursive: true, errorOnExist: true, force: false });
+		verify(pending);
+		assert(!existsSync(target), "Release target appeared during packaging.");
+		renameSync(pending, target);
+	} finally {
+		rmSync(staging, { recursive: true, force: true });
+	}
+}
+
 function main() {
 	requireDesktopAccess();
 	assert(
@@ -85,7 +102,6 @@ function main() {
 	const target = path.join(output, version);
 	assert(!existsSync(target), "Move the existing release directory before rebuilding " + version);
 	const scratch = mkdtempSync("/private/tmp/jshow-build-");
-	let staging;
 	try {
 		const cwd = path.join(scratch, "source");
 		checkoutRevision(root, cwd, revision);
@@ -105,20 +121,11 @@ function main() {
 		]);
 		run(process.execPath, ["scripts/release-mac.mjs", revision]);
 		assert.equal(checkedRevision(root), revision, "Checkout changed during release.");
-		mkdirSync(output, { recursive: true });
-		staging = mkdtempSync(path.join(output, ".verified-"));
-		cpSync(path.join(cwd, "release", version), staging, {
-			recursive: true,
-			errorOnExist: true,
-			force: false,
+		stageReleaseFiles(path.join(cwd, "release", version), target, (pending) => {
+			run("/usr/bin/shasum", ["-a", "256", "-c", "SHA256SUMS.txt"], pending);
 		});
-		run("/usr/bin/shasum", ["-a", "256", "-c", "SHA256SUMS.txt"], staging);
-		assert(!existsSync(target), "Release target appeared during packaging.");
-		renameSync(staging, target);
-		staging = undefined;
 		console.log("Prepared release/" + version + " for " + revision);
 	} finally {
-		if (staging) rmSync(staging, { recursive: true, force: true });
 		rmSync(scratch, { recursive: true, force: true });
 	}
 }
