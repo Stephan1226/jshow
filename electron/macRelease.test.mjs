@@ -149,14 +149,15 @@ it("catches an ordinary checkout path across a stream boundary even with a trail
 	const dir = await mkdtemp(path.join(os.tmpdir(), "jshow path "));
 	try {
 		const filepath = path.join(dir, "runtime.node");
+		const checkout = path.resolve("/private/tmp/outside");
 		await writeFile(
 			filepath,
 			Buffer.concat([
 				Buffer.alloc(1024 * 1024 - 5),
-				Buffer.from("/private/tmp/outside/target/addon.o"),
+				Buffer.from(path.join(checkout, "target", "addon.o")),
 			]),
 		);
-		await expect(checkBuildPaths(dir, ["/private/tmp/outside/"])).rejects.toThrow(
+		await expect(checkBuildPaths(dir, [checkout + path.sep])).rejects.toThrow(
 			"Build path in runtime.node",
 		);
 		await expect(checkBuildPaths(dir, ["/private/tmp/other"])).resolves.toBeUndefined();
@@ -165,7 +166,7 @@ it("catches an ordinary checkout path across a stream boundary even with a trail
 	}
 });
 
-const hostedHome = path.join("/Users", "runner");
+const hostedHome = path.resolve("/Users", "runner");
 const speechPackage = "node_modules/sherpa-onnx-darwin-arm64";
 const unpacked = "Contents/Resources/app.asar.unpacked";
 

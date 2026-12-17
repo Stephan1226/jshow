@@ -247,7 +247,7 @@ function matchesUpstreamBuild(dir, file) {
 export async function checkBuildPaths(dir, forbidden = [root, os.homedir()]) {
 	const paths = forbidden
 		.filter((folder) => folder.length > 4)
-		.map((text) => Buffer.from(path.resolve(text) + "/"));
+		.map((text) => Buffer.from(path.resolve(text) + path.sep));
 	if (!paths.length) return;
 	const overlap = Math.max(...paths.map((p) => p.length));
 	for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
