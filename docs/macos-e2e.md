@@ -27,6 +27,6 @@ gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 
 ## 음성 인식 검사 해석
 
-첫 [macOS 15 검사](https://github.com/Stephan1226/jshow/actions/runs/49947429222)에서 Whisper Base는 Yuna 속도 160의 ‘화면 녹화’를 ‘화면 로카’로 인식했다. 같은 합성 음성 이름도 macOS와 모델에 따라 결과가 달라질 수 있다. VM에서는 동일한 문장을 속도 140으로 읽고 ‘화면 녹화’와 ‘자막’의 인식 및 단어 시간 순서, 편집·저장을 확인한다. 앱의 음성 인식 설정과 성공 기준은 유지한다. 기존 입력은 전용 테스트 Mac에서 `npm run smoke:transcription`으로 재현할 수 있다.
+첫 [macOS 15 검사](https://github.com/Stephan1226/jshow/actions/runs/49947429222)에서 Whisper Base는 Yuna 속도 160의 ‘화면 녹화’를 ‘화면 로카’로 인식했다. 같은 합성 음성 이름도 macOS와 모델에 따라 결과가 달라질 수 있다. VM에서는 동일한 문장을 속도 140으로 읽고 ‘화면 녹화’와 ‘자막’이 인식되는지 검사한다. ‘화면’과 ‘자막’ 두 단어의 시간 순서와 자막 편집·저장도 확인한다. 앱의 음성 인식 설정과 성공 기준은 유지한다. 전용 테스트 Mac에서 `JSHOW_ALLOW_DESKTOP_TESTS=1 npm run smoke:transcription`을 실행하면 같은 음성과 속도 160을 요청한다. 실제 합성된 음성은 환경마다 다를 수 있다.
 
 한국어 검사 결과와 관계없이 앱 빌드 성공 후 영어 검사를 별도로 시도한다. 두 결과 중 하나라도 실패하면 실행 전체가 실패한 것으로 표시된다.
