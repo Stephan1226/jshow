@@ -101,6 +101,22 @@ try {
 		"1",
 		bg,
 	);
+	// Neither the 642×362 output nor its 321×181 chroma plane tiles
+	// evenly. Verify the right/bottom edge after a real encode/decode.
+	const corner = render("partial-groups", {
+		width: 642,
+		height: 362,
+		durationSec: 0.2,
+		offsetX: 0,
+		offsetY: 0,
+		contentWidth: 320,
+		contentHeight: 180,
+		shadowIntensity: 0,
+		borderRadius: 0,
+	});
+	color(corner(0, 128, 64), 0, "video in first groups");
+	color(corner(5, 641, 361), 1, "last chroma block");
+	console.log("PASS · Nonaligned luma and chroma edges at 642×362");
 	const atlas = file("pointer.png");
 	convert("-f", "lavfi", "-i", "color=lime:s=48x48", "-frames:v", "1", atlas);
 	const pixel = render("layout", {

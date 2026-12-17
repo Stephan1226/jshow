@@ -5,6 +5,7 @@ import Metal
 import VideoToolbox
 
 let gpu = MTLCreateSystemDefaultDevice()
+let unified = gpu?.hasUnifiedMemory == true
 let apple7 = gpu?.supportsFamily(.apple7) == true
 var encoder: VTCompressionSession?
 let options = [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true] as CFDictionary
@@ -13,4 +14,4 @@ let status = VTCompressionSessionCreate(
     encoderSpecification: options, imageBufferAttributes: nil, compressedDataAllocator: nil,
     outputCallback: nil, refcon: nil, compressionSessionOut: &encoder)
 if let encoder { VTCompressionSessionInvalidate(encoder) }
-print("GPU \(gpu?.name ?? "unavailable") · Apple7 \(apple7) · hardware H.264 \(status == noErr) (\(status))")
+print("GPU \(gpu?.name ?? "unavailable") · unified \(unified) · Apple7 \(apple7) · hardware H.264 \(status == noErr) (\(status))")
