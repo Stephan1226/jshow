@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { access, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import JSON5 from "json5";
@@ -10,6 +10,7 @@ import {
 	checkedRevision,
 	checkoutRevision,
 	releaseEnvironment,
+	stageReleaseFiles,
 } from "../scripts/isolated-release.mjs";
 import {
 	checkBuildPaths,
@@ -91,6 +92,42 @@ it("requires the exact clean release revision, platform, version and license", (
 			verifyReleaseManifest({ ...manifest, [field]: "other" }, version, revision),
 		).toThrow();
 });
+it("stages verified files without exposing incomplete copies or replacing existing releases", async () => {
+	const root = await mkdtemp(path.join(os.tmpdir(), "jshow stage "));
+	try {
+		const source = path.join(root, "build");
+		const output = path.join(root, "release");
+		const target = path.join(output, "3.0.1");
+		await mkdir(source);
+		await writeFile(path.join(source, "asset.zip"), "fixture");
+		const check = (pending) => {
+			expect(readFileSync(path.join(pending, "asset.zip"), "utf8")).toBe("fixture");
+			expect(readdirSync(output)).not.toContain("3.0.1");
+		};
+		expect(() =>
+			stageReleaseFiles(source, target, (pending) => {
+				check(pending);
+				throw new Error("Bad checksum");
+			}),
+		).toThrow("Bad checksum");
+		expect(readdirSync(output)).toEqual([]);
+		expect(() =>
+			stageReleaseFiles(source, target, (pending) => {
+				check(pending);
+				mkdirSync(target);
+			}),
+		).toThrow("Release target appeared");
+		expect(readdirSync(target)).toEqual([]);
+		expect(readdirSync(output)).toEqual(["3.0.1"]);
+		await rm(target, { recursive: true });
+		stageReleaseFiles(source, target, check);
+		expect(readdirSync(output)).toEqual(["3.0.1"]);
+		expect(readFileSync(path.join(target, "asset.zip"), "utf8")).toBe("fixture");
+	} finally {
+		await rm(root, { force: true, recursive: true });
+	}
+});
+
 it("hashes artifact bytes using the standard SHA-256 format", async () => {
 	const file = new URL("../LICENSE.md", import.meta.url);
 	expect(await sha256(file)).toBe(createHash("sha256").update(readFileSync(file)).digest("hex"));
@@ -149,14 +186,15 @@ it("catches an ordinary checkout path across a stream boundary even with a trail
 	const dir = await mkdtemp(path.join(os.tmpdir(), "jshow path "));
 	try {
 		const filepath = path.join(dir, "runtime.node");
+		const checkout = path.resolve("/private/tmp/outside");
 		await writeFile(
 			filepath,
 			Buffer.concat([
 				Buffer.alloc(1024 * 1024 - 5),
-				Buffer.from("/private/tmp/outside/target/addon.o"),
+				Buffer.from(path.join(checkout, "target", "addon.o")),
 			]),
 		);
-		await expect(checkBuildPaths(dir, ["/private/tmp/outside/"])).rejects.toThrow(
+		await expect(checkBuildPaths(dir, [checkout + path.sep])).rejects.toThrow(
 			"Build path in runtime.node",
 		);
 		await expect(checkBuildPaths(dir, ["/private/tmp/other"])).resolves.toBeUndefined();
@@ -164,3 +202,56 @@ it("catches an ordinary checkout path across a stream boundary even with a trail
 		await rm(dir, { force: true, recursive: true });
 	}
 });
+
+const hostedHome = path.resolve("/Users", "runner");
+const speechPackage = "node_modules/sherpa-onnx-darwin-arm64";
+const unpacked = "Contents/Resources/app.asar.unpacked";
+
+it("rejects lookalike runtime paths and jshow checkout data on a hosted Mac", async () => {
+	const dir = await mkdtemp(path.join(os.tmpdir(), "jshow hosted "));
+	try {
+		const vendor = path.join(dir, unpacked, speechPackage);
+		await mkdir(vendor, { recursive: true });
+		const file = path.join(vendor, "sherpa-onnx.node");
+		await writeFile(file, path.join(hostedHome, "work/jshow/jshow/private.c"));
+		await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow("Build path in");
+		await writeFile(file, path.join(hostedHome, "work/sherpa-onnx/sherpa-onnx/test"));
+		await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow();
+	} finally {
+		await rm(dir, { force: true, recursive: true });
+	}
+});
+
+it.skipIf(process.platform !== "darwin" || process.arch !== "arm64")(
+	"only accepts pinned upstream runner paths in the exact packaged speech binaries",
+	async () => {
+		const dir = await mkdtemp(path.join(os.tmpdir(), "jshow hosted "));
+		try {
+			const vendor = path.join(dir, unpacked, speechPackage);
+			await mkdir(vendor, { recursive: true });
+			for (const binary of [
+				"libonnxruntime.dylib",
+				"libsherpa-onnx-c-api.dylib",
+				"sherpa-onnx.node",
+			]) {
+				await copyFile(path.join(speechPackage, binary), path.join(vendor, binary));
+			}
+			await expect(checkBuildPaths(dir, [hostedHome])).resolves.toBeUndefined();
+			const other = path.join(hostedHome, "work/sherpa-onnx");
+			await expect(checkBuildPaths(dir, [hostedHome, other])).rejects.toThrow(
+				"Build path in",
+			);
+			const file = path.join(vendor, "sherpa-onnx.node");
+			const misplaced = path.join(dir, "sherpa-onnx.node");
+			await copyFile(file, misplaced);
+			await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow("Build path in");
+			await rm(misplaced);
+			const bytes = readFileSync(file);
+			bytes[Math.floor(bytes.length / 2)] ^= 1;
+			await writeFile(file, bytes);
+			await expect(checkBuildPaths(dir, [hostedHome])).rejects.toThrow("Build path in");
+		} finally {
+			await rm(dir, { force: true, recursive: true });
+		}
+	},
+);

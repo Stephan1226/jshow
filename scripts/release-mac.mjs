@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import JSON5 from "json5";
 import { requireDesktopAccess } from "./fixtures/desktop-access.mjs";
 import { checkedRevision, releaseEnvironment } from "./isolated-release.mjs";
+import { machoContentHash } from "./macho-content-hash.mjs";
 import { whisperSourceSha256, whisperVersion } from "./whisper-source.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
@@ -194,20 +195,76 @@ function verifyApp(app, version, revision) {
 	return resources;
 }
 
+// GitHub-hosted macOS jobs share a home directory name with the upstream
+// builds of these three sherpa-onnx-darwin-arm64 2.0.1 binaries. These
+// content digests were derived from the package-lock verified npm tarball.
+const hostedHome = Buffer.from(path.join("/Users", "runner") + "/");
+const speechBinaries = new Map([
+	[
+		"libonnxruntime.dylib",
+		{
+			project: "onnxruntime-libs",
+			count: 589,
+			hash: "a32e18ff7e8c3681d7baacc3b490a44e60576daaefc4c617e6014673e5f6dae8",
+		},
+	],
+	[
+		"libsherpa-onnx-c-api.dylib",
+		{
+			project: "sherpa-onnx",
+			count: 259,
+			hash: "21ad4347267b5ab1e9d7d186ee1bef1b244f8f5357cbb4124eccd94436e66c96",
+		},
+	],
+	[
+		"sherpa-onnx.node",
+		{
+			project: "sherpa-onnx",
+			count: 1,
+			hash: "c3cdacf810cc7086734ee9cabf67ea11abd47b098375e81a92d5ae8ab966c685",
+		},
+	],
+]);
+const speechPackage = "Contents/Resources/app.asar.unpacked/node_modules/sherpa-onnx-darwin-arm64";
+
+function matchesUpstreamBuild(dir, file) {
+	const pin = speechBinaries.get(path.basename(file));
+	if (!pin || path.relative(dir, path.dirname(file)) !== speechPackage) return false;
+	const binary = readFileSync(file);
+	const prefix = Buffer.from(
+		hostedHome.toString() + "work/" + pin.project + "/" + pin.project + "/",
+	);
+	// The Mach-O content digest excludes signing metadata. Check every
+	// occurrence, even inside the signature, before trusting that digest.
+	let count = 0;
+	for (let i = binary.indexOf(hostedHome); i !== -1; i = binary.indexOf(hostedHome, i + 1)) {
+		if (!binary.subarray(i, i + prefix.length).equals(prefix)) return false;
+		count++;
+	}
+	return count === pin.count && machoContentHash(binary) === pin.hash;
+}
+
 export async function checkBuildPaths(dir, forbidden = [root, os.homedir()]) {
 	const paths = forbidden
 		.filter((folder) => folder.length > 4)
-		.map((text) => Buffer.from(path.resolve(text) + "/"));
+		.map((text) => Buffer.from(path.resolve(text) + path.sep));
 	if (!paths.length) return;
 	const overlap = Math.max(...paths.map((p) => p.length));
 	for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
 		if (!entry.isFile()) continue;
 		const file = path.join(entry.parentPath, entry.name);
+		let upstreamHome = false;
 		let last = Buffer.alloc(0);
 		for await (const bytes of createReadStream(file, { highWaterMark: 1024 * 1024 })) {
 			const data = Buffer.concat([last, bytes]);
-			if (paths.some((p) => data.includes(p)))
+			for (const marker of paths) {
+				if (!data.includes(marker)) continue;
+				if (marker.equals(hostedHome)) {
+					upstreamHome ||= matchesUpstreamBuild(dir, file);
+					if (upstreamHome) continue;
+				}
 				throw new Error("Build path in " + path.relative(dir, file));
+			}
 			last = data.subarray(-overlap);
 		}
 	}
