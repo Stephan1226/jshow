@@ -12,6 +12,21 @@ const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-e2e-
 const media = path.join(profile, "recordings", "screen 한글 #1 + 01.mp4");
 await mkdir(path.dirname(media));
 await copyFile("tests/ui/fixtures/preview.mp4", media);
+const library = path.join(profile, "recordings", "Projects");
+const savedVideo = path.join(profile, "recordings", "녹화 #2 + (edit).mp4");
+await mkdir(library, { recursive: true });
+await copyFile("tests/ui/fixtures/filmstrip.mp4", savedVideo);
+await writeFile(
+	path.join(library, "Hover sample.jshow"),
+	JSON.stringify({
+		version: 2,
+		videoPath: savedVideo,
+		editor: {
+			wallpaper: "#145a62",
+			clipRegions: [{ id: "hover", startMs: 0, endMs: 5500, sourceStartMs: 0, speed: 1 }],
+		},
+	}),
+);
 await writeFile(
 	path.join(profile, "app-settings.json"),
 	JSON.stringify({ "jshow.locale": "en", "jshow.checkUpdates": false }),
@@ -92,6 +107,60 @@ try {
 	await expect(page.getByRole("grid", { name: "Format" })).toBeVisible();
 	await page.screenshot({ path: ".tmp/desktop-editor.png", animations: "disabled" });
 	await page.keyboard.press("Escape");
+	// Exercise the local media server and the real project library, including a
+	// fresh load of the same recording after the first preview is discarded.
+	await page.getByRole("button", { name: "Home", exact: true }).click();
+	const home = page.getByRole("dialog", { name: "Projects dashboard" });
+	const card = home.getByRole("button", { name: "Hover sample", exact: true });
+	await expect(card).toBeVisible({ timeout: 15000 });
+	const hover = card.locator("[data-project-hover-preview]");
+	let previousLoad = "";
+	for (let pass = 0; pass < 2; pass++) {
+		await card.hover();
+		// Never print a local capability URL to the runner log, including on failure.
+		const read = () =>
+			hover.evaluateAll((items, file) => {
+				const host = items[0];
+				const video = host?.querySelector("video:not([data-preview-background])");
+				if (!video?.currentSrc) return null;
+				const url = new URL(video.currentSrc);
+				const style = getComputedStyle(host);
+				return {
+					local:
+						url.hostname === "127.0.0.1" &&
+						url.pathname === "/video" &&
+						url.searchParams.get("path") === file &&
+						!!url.searchParams.get("token"),
+					diagnostic: url.searchParams.get("previewLoad"),
+					decoded: video.readyState >= 2 && video.videoWidth > 0,
+					revealed:
+						style.visibility === "visible" &&
+						style.opacity === "1" &&
+						host.dataset.previewReady === "true",
+					playing: !video.paused && video.muted && video.currentTime > 0.05,
+				};
+			}, savedVideo);
+		await expect.poll(read, { timeout: 12000 }).toMatchObject({ local: true, decoded: true });
+		const load = (await read())?.diagnostic;
+		assert.match(load, /^[a-f0-9]{16}$/);
+		assert.notEqual(load, previousLoad);
+		previousLoad = load;
+		await expect.poll(read, { timeout: 10000 }).toEqual({
+			local: true,
+			diagnostic: load,
+			decoded: true,
+			revealed: true,
+			playing: true,
+		});
+		await page.mouse.move(0, 0);
+		await expect(hover).toHaveCount(0);
+	}
+	await page.keyboard.press("Escape");
+	await expect(home).toHaveCount(0);
+	await assertRevealed(media);
+	console.log(
+		"PASS · Hovered a saved local project twice, with fresh playback and the active recording unchanged",
+	);
 	const second = path.join(profile, "Outside recordings.m4v");
 	await copyFile(media, second);
 	const project = path.join(profile, "Finder-test.jshow");
