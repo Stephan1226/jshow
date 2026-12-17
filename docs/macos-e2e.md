@@ -36,7 +36,9 @@ gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 
 실행한 단계가 전혀 없고 `The job was not acquired by Runner`가 표시되면 **Re-run jobs**에서 같은 커밋과 OS로 다시 요청한다. 명령줄에서는 `gh run rerun <실행 번호> -R Stephan1226/jshow`를 쓴다. 두 이미지 모두 배정이 늦어질 수 있다.
 
-같은 검사를 다른 버전에서 확인하려면 원래 실행의 브랜치와 커밋을 그대로 지정해 **새로** 요청한다. 다음은 macOS 15에서 배정을 받지 못한 `desktop` 검사를 macOS 26에서 실행하는 예다. 다른 범위는 `suite`와 사용한 추가 입력도 원래 실행과 일치시킨다.
+**같은 커밋으로 OS를 바꾸려면** 원래 커밋의 워크플로에 이미 `macos` 입력이 있어야 한다. 이 옵션을 추가하기 전의 커밋은 원래 OS로 다시 요청할 수 있다. 다른 버전에서 확인해야 한다면 옵션을 포함한 커밋을 새로 검토하고 해당 SHA와 결과를 별도로 기록한다.
+
+OS 선택을 지원하는 커밋은 원래 실행의 브랜치와 커밋을 지정하고 다른 OS로 새 실행을 요청한다. 다음은 macOS 15에서 배정을 받지 못한 `desktop` 검사를 macOS 26에서 실행하는 예다. 다른 범위는 `suite`와 사용한 추가 입력도 원래 실행과 일치시킨다.
 
 ```sh
 repo=Stephan1226/jshow
