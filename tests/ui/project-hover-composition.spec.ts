@@ -1,4 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import {
+	DEFAULT_ANNOTATION_STYLE,
+	DEFAULT_AUTO_CAPTION_SETTINGS,
+	DEFAULT_WEBCAM_OVERLAY,
+} from "../../src/components/video-editor/types";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 test.setTimeout(90000);
@@ -17,7 +22,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(
 		page,
-		(layer) => {
+		({ layer, textStyle, captionSettings, webcam }) => {
 			window.electronAPI.listProjectFiles = async () => ({
 				success: true,
 				entries: [
@@ -41,7 +46,9 @@ async function openProject(page: Page, layer: DelayedLayer) {
 					value: {
 						videoUrl: `${location.origin}/tests/ui/fixtures/filmstrip.mp4`,
 						webcamUrl:
-							layer === "webcam" ? `${location.origin}/hover-camera.mp4` : null,
+							layer === "webcam"
+								? `${location.origin}/tests/ui/fixtures/preview.mp4?hover-camera`
+								: null,
 						project: {
 							version: 1,
 							videoPath: "/recordings/complete-scene.mp4",
@@ -66,6 +73,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 													position: { x: 50, y: 50 },
 													size: { width: 60, height: 25 },
 													style: {
+														...textStyle,
 														fontFamily: '"DM Sans"',
 														fontStyle: "italic",
 													},
@@ -76,6 +84,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 											? [
 													{
 														id: "delayed-image",
+														style: textStyle,
 														type: "image",
 														startMs: 1000,
 														endMs: 6000,
@@ -91,6 +100,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 												]
 											: [],
 								webcam: {
+									...webcam,
 									enabled: layer === "webcam",
 									sourcePath:
 										layer === "webcam" ? "/recordings/camera.mp4" : null,
@@ -99,6 +109,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 									{ id: "cue", startMs: 0, endMs: 6000, text: "Ready together" },
 								],
 								autoCaptionSettings: {
+									...captionSettings,
 									enabled: layer === "caption" || layer === "custom-caption",
 									fontOverride:
 										layer === "custom-caption" ? "TikTok Sans" : undefined,
@@ -121,7 +132,12 @@ async function openProject(page: Page, layer: DelayedLayer) {
 				};
 			};
 		},
-		layer,
+		{
+			layer,
+			textStyle: DEFAULT_ANNOTATION_STYLE,
+			captionSettings: DEFAULT_AUTO_CAPTION_SETTINGS,
+			webcam: DEFAULT_WEBCAM_OVERLAY,
+		},
 	);
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "Home", exact: true }).click();
@@ -157,76 +173,6 @@ async function sampleLoadingFrames(page: Page, milliseconds = 900) {
 	}, milliseconds);
 }
 
-// Preserve the last attached frame even when the preview's watchdog removes it.
-// Only the fixture dimensions, decoder state and request headers are observed.
-async function observeHoverCamera(page: Page) {
-	const camera = (url: string) => new URL(url).pathname === "/hover-camera.mp4";
-	page.on("request", (request) => {
-		if (camera(request.url())) console.info("Camera requested", request.headers().range);
-	});
-	page.on("response", (response) => {
-		if (camera(response.url()))
-			console.info("Camera response", response.status(), response.headers()["content-range"]);
-	});
-	page.on("requestfailed", (request) => {
-		if (camera(request.url()))
-			console.info("Camera request failed", request.failure()?.errorText);
-	});
-	page.on("console", (message) => {
-		if (message.text().startsWith("Hover decoder ")) console.info(message.text());
-	});
-	await page.evaluate(() => {
-		const ids = new WeakMap<HTMLVideoElement, number>();
-		let next = 0;
-		const events = new Map<string, number>();
-		const inspect = (event: Event) => {
-			const video = event.target;
-			if (!(video instanceof HTMLVideoElement)) return;
-			const host = video.closest("[data-project-hover-preview]");
-			if (!host) return;
-			if (!ids.has(video)) ids.set(video, ++next);
-			const kind = video.closest("[data-webcam-overlay]") ? "camera" : "source";
-			const key = kind + " " + ids.get(video) + " " + event.type;
-			const count = 1 + (events.get(key) ?? 0);
-			events.set(key, count);
-			if (count > 3 && count % 100 !== 0) return;
-			console.info(
-				"Hover decoder " +
-					JSON.stringify({
-						key,
-						count,
-						t: Math.round(performance.now()),
-						current: video.currentTime,
-						seeking: video.seeking,
-						state: video.readyState,
-						network: video.networkState,
-						error: video.error?.code,
-						width: video.videoWidth,
-						ranges: video.seekable.length,
-						ready: host
-							.querySelector("[data-webcam-ready]")
-							?.getAttribute("data-webcam-ready"),
-					}),
-			);
-		};
-		for (const event of [
-			"loadstart",
-			"loadedmetadata",
-			"loadeddata",
-			"canplay",
-			"seeking",
-			"seeked",
-			"error",
-			"stalled",
-			"playing",
-			"waiting",
-			"suspend",
-			"abort",
-		])
-			document.addEventListener(event, inspect, true);
-	});
-}
-
 for (const layer of ["webcam", "background", "caption", "custom-caption", "text"] as const) {
 	test(`hover keeps its thumbnail for every frame while ${layer} loads, including reentry`, async ({
 		page,
@@ -236,9 +182,40 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			release = resolve;
 		});
 		let requested = false;
+		let releaseFirst!: () => void;
+		const firstVisit = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		let reentered = false;
+		if (layer === "webcam") {
+			await page.addInitScript(() => {
+				// Emulate a decoder which lands a startup seek on its actual
+				// first sample at zero. Keep real requests, events and decoding.
+				const media = HTMLMediaElement.prototype;
+				const time = Object.getOwnPropertyDescriptor(media, "currentTime")!;
+				Object.defineProperty(media, "currentTime", {
+					...time,
+					set(this: HTMLVideoElement, seconds: number) {
+						if (
+							this.src.endsWith("?hover-camera") &&
+							seconds > 0 &&
+							seconds <= 1 / 60 &&
+							this.closest('[data-project-hover-preview][data-preview-ready="false"]')
+						) {
+							const count = Number(this.dataset.startupSeeks ?? 0) + 1;
+							this.dataset.startupSeeks = String(count);
+							// Stop a regression after its first repeat and report it below.
+							if (count > 1) return;
+							return time.set!.call(this, 0);
+						}
+						return time.set!.call(this, seconds);
+					},
+				});
+			});
+		}
 		const resource =
 			layer === "webcam"
-				? "**/hover-camera.mp4"
+				? /\/tests\/ui\/fixtures\/preview\.mp4\?hover-camera$/
 				: layer === "background"
 					? "**/hover-wallpaper.png"
 					: layer === "text"
@@ -251,20 +228,22 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 				return;
 			}
 			requested = true;
+			if (layer === "webcam" && !reentered) {
+				await firstVisit;
+				await route.abort("aborted");
+				return;
+			}
 			await pending;
-			if (fontLayer) await route.continue();
+			// Serve the actual video through Vite so Range requests use HTTP 206.
+			if (fontLayer || layer === "webcam") await route.continue();
 			else
 				await route.fulfill({
-					path:
-						layer === "webcam"
-							? "tests/ui/fixtures/preview.mp4"
-							: "tests/ui/fixtures/recording-thumbnail.jpg",
-					contentType: layer === "webcam" ? "video/mp4" : "image/jpeg",
+					path: "tests/ui/fixtures/recording-thumbnail.jpg",
+					contentType: "image/jpeg",
 				});
 		});
 		try {
 			const card = await openProject(page, layer);
-			if (layer === "webcam") await observeHoverCamera(page);
 			await card.hover();
 			const hover = card.locator("[data-project-hover-preview]");
 			await expect(hover).toHaveCount(1);
@@ -289,15 +268,34 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			expect(first.exposedFrames).toBe(0);
 			await expect(hover).toHaveCount(1);
 			await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
-			if (layer === "webcam") console.info("Leaving first hover");
 			await page.mouse.move(0, 0);
 			await expect(hover).toHaveCount(0);
+			reentered = true;
+			requested = false;
+			releaseFirst();
 			await card.hover();
 			await expect(hover).toHaveCount(1);
+			const camera = hover.locator("[data-webcam-overlay] video");
+			if (layer === "webcam") {
+				await expect.poll(() => requested, { timeout: 10000 }).toBe(true);
+				await expect(camera).toHaveJSProperty("readyState", 0);
+			}
 			const reentry = await sampleLoadingFrames(page, 400);
+			expect(reentry.frames).toBeGreaterThan(8);
 			expect(reentry.exposedFrames).toBe(0);
-			if (layer === "webcam") console.info("Releasing held camera");
+			const response =
+				layer === "webcam"
+					? page.waitForResponse((r) => r.url().endsWith("?hover-camera"), {
+							timeout: 10000,
+						})
+					: null;
 			release();
+			if (response) {
+				const received = await response;
+				const range = received.request().headers().range;
+				expect(received.status()).toBe(range ? 206 : 200);
+				if (range) expect(received.headers()["content-range"]).toMatch(/^bytes 0-/);
+			}
 			await expect(hover).toHaveCSS("opacity", "1", { timeout: 15000 });
 			if (layer === "caption" || layer === "custom-caption") {
 				// A narrow card may put the two words on different lines.
@@ -314,17 +312,24 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 				const frames = await sampleLoadingFrames(page, 500);
 				expect(frames.exposedFrames).toBe(frames.frames);
 			}
-			if (layer === "webcam")
+			if (layer === "webcam") {
 				await expect(hover.locator("[data-webcam-overlay]")).toHaveAttribute(
 					"data-webcam-ready",
 					"true",
 				);
+				const seeks = await camera.evaluate((element) =>
+					Number(element.getAttribute("data-startup-seeks") ?? 0),
+				);
+				console.info("Camera startup seeks before reveal", seeks);
+				expect(seeks).toBeLessThanOrEqual(1);
+			}
 			const ratio = await hover
 				.locator("[data-preview-captions-ready]")
 				.evaluate((element) => element.clientWidth / element.clientHeight);
 			expect(ratio).toBeCloseTo(8 / 9, 1);
 			await hover.screenshot({ path: test.info().outputPath(`${layer}-complete.png`) });
 		} finally {
+			releaseFirst();
 			release();
 		}
 	});
