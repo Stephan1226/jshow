@@ -1,3 +1,26 @@
+import { getLocalMediaServerPath } from "@/lib/localMediaUrl";
+import { isPreviewLoadId, PREVIEW_LOAD_QUERY } from "@/shared/previewDiagnostics";
+
+/** Match the exact request that supplied both the live decoder and the drawn frame. */
+export function createHoverSourceMatcher(expected: string) {
+	// createPreviewLoad adds a per-load ID to local /video URLs. Rebuild that
+	// exact URL, including its capability token, once per load rather than
+	// comparing paths or removing arbitrary query parameters on every frame.
+	const local = getLocalMediaServerPath(expected) ? new URL(expected) : null;
+	return (source: string, video: Pick<HTMLVideoElement, "src" | "currentSrc"> | null) => {
+		if (!video || !source || source !== video.src || source !== video.currentSrc) return false;
+		if (source === expected) return true;
+		if (!local) return false;
+		if (local.href !== source) {
+			if (!URL.canParse(source)) return false;
+			const id = new URL(source).searchParams.get(PREVIEW_LOAD_QUERY);
+			if (!isPreviewLoadId(id)) return false;
+			local.searchParams.set(PREVIEW_LOAD_QUERY, id);
+		}
+		return source === local.href;
+	};
+}
+
 export type HoverCompositionStatus = {
 	prerequisitesReady: boolean;
 	/** The last composition still represents this source and viewport. */
