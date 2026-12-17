@@ -708,6 +708,93 @@ try {
 			rgb[i * 32 * 18 * 3 + (i % 3 === 2 ? 2 : 0)] > 200,
 			"Wrong frame selected at index " + i,
 		);
+	// A 0.4 µs blue sample and the end of the track round to the same
+	// microsecond. Frame 2 of the 67 ms editor clip still needs that sample.
+	const fineClock = file("fine-clock.mp4");
+	const briefBlue = file("brief-blue.mp4");
+	convert(
+		"-f",
+		"lavfi",
+		"-i",
+		"color=red:s=320x180:r=10000/333,drawbox=c=blue:t=fill:enable='eq(n,2)'",
+		"-frames:v",
+		"3",
+		"-c:v",
+		"libx264",
+		"-preset",
+		"ultrafast",
+		"-pix_fmt",
+		"yuv420p",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
+		"-video_track_timescale",
+		"10000000",
+		"-movie_timescale",
+		"10000000",
+		fineClock,
+	);
+	// Remux first so the bitstream filter sees ticks of the MP4 track.
+	convert(
+		"-i",
+		fineClock,
+		"-c:v",
+		"copy",
+		"-bsf:v",
+		"setts=duration='if(eq(N,2),4,DURATION)'",
+		"-video_track_timescale",
+		"10000000",
+		"-movie_timescale",
+		"10000000",
+		briefBlue,
+	);
+	const fineInfo = JSON.parse(
+		execFileSync(
+			ffmpeg + ".ffprobe",
+			[
+				"-v",
+				"error",
+				"-show_entries",
+				"stream=time_base,duration_ts:packet=pts,duration",
+				"-of",
+				"json",
+				briefBlue,
+			],
+			{ encoding: "utf8", timeout: 15000 },
+		),
+	);
+	assert.equal(fineInfo.streams[0].time_base, "1/10000000");
+	assert.equal(fineInfo.streams[0].duration_ts, 666004);
+	assert.equal(fineInfo.packets[2].pts, 666000);
+	assert.equal(fineInfo.packets[2].duration, 4);
+	const held = run(briefBlue, "hold-last", {
+		...identity,
+		durationSec: 0.067,
+		timelineSegments: [
+			{ sourceStartMs: 0, sourceEndMs: 67, outputStartMs: 0, outputEndMs: 67, speed: 1 },
+		],
+	});
+	assert.equal(held.status, 0, held.stderr);
+	const finePixels = convert(
+		"-i",
+		file("hold-last.mp4"),
+		"-vf",
+		"scale=32:18",
+		"-pix_fmt",
+		"rgb24",
+		"-f",
+		"rawvideo",
+		"-",
+	);
+	assert.equal(finePixels.length, 3 * 32 * 18 * 3);
+	for (let i = 0; i < 3; ++i) {
+		const pos = i * 32 * 18 * 3;
+		color(
+			Array.from(finePixels.subarray(pos, pos + 3)),
+			i === 2 ? 2 : 0,
+			"sub-microsecond tail frame " + i,
+		);
+	}
+	console.log("PASS · The rendered 67 ms clip includes the last 0.4 µs of blue");
 	// A late oversized cursor must be rejected before a single frame
 	// is submitted or the writer has created an output file.
 	const oversizedOutput = file("late-fade.mp4");

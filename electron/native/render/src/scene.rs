@@ -650,8 +650,18 @@ mod tests {
             assert!(s.source_ms(s.frame_count() - 1) >= 2866.6);
             assert!(s.last_source_target(2866.6).is_err());
         }
-        let too_long = scene(json!({"durationSec":2.0015}));
-        assert!(too_long.last_source_target(2000.0).is_err());
+    }
+
+    #[test]
+    fn check_the_entire_requested_range_even_when_every_sample_is_in_bounds() {
+        let short = scene(json!({"durationSec":0.010}));
+        short.validate().unwrap();
+        assert_eq!(short.frame_count(), 1);
+        assert_eq!(
+            short.last_source_target(9.0).unwrap(),
+            SourceTarget::AtMs(0.0)
+        );
+        assert!(short.last_source_target(8.5).is_err());
     }
 
     #[test]
