@@ -390,6 +390,9 @@ async function verifyRecording() {
 	// using the actual transport and check the media clock and frame count.
 	const play = editor.locator("[data-playback-toggle]");
 	await expect(play).toHaveAttribute("aria-label", "Play");
+	// A decoded video can precede the first composed frame and its controls.
+	await expect(play).toBeEnabled({ timeout: 20000 });
+	await expect(editor.getByLabel("Loading preview", { exact: true })).toHaveCount(0);
 	const playback = await editor.locator("video").evaluateAll((nodes, cut) => {
 		const video = nodes.find((node) => node.videoWidth === 640 && node.duration > 1);
 		if (!video) throw new Error("Missing recorded video");

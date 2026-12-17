@@ -265,6 +265,7 @@ export default function VideoEditor() {
 		duration,
 		currentTime,
 		isPlaying,
+		isPreviewReady,
 		previewVolume,
 		setActiveEffectSection,
 		videoPlaybackRef,

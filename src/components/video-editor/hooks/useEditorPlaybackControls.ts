@@ -4,6 +4,7 @@ import type { ClipRegion, ZoomRegion } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 
 interface UseEditorPlaybackControlsParams {
+	isPreviewReady: boolean;
 	videoPlaybackRef: RefObject<VideoPlaybackRef | null>;
 	timelineRef: RefObject<TimelineEditorHandle | null>;
 	playSourceAudioPreview: () => void;
@@ -15,6 +16,7 @@ interface UseEditorPlaybackControlsParams {
 }
 
 export function useEditorPlaybackControls({
+	isPreviewReady,
 	videoPlaybackRef,
 	timelineRef,
 	playSourceAudioPreview,
@@ -26,13 +28,16 @@ export function useEditorPlaybackControls({
 }: UseEditorPlaybackControlsParams) {
 	const getActivePlayback = useCallback(() => videoPlaybackRef.current, [videoPlaybackRef]);
 
+	// The video can decode before the preview has a playback transport.
+	// Apply the same gate to Play, the keyboard shortcut and source audio.
+	const canStartPlayback = isPreviewReady && clipRegions.length > 0;
 	const startPlayback = useCallback(() => {
 		const playback = getActivePlayback();
-		if (!playback?.video) return;
+		if (!canStartPlayback || !playback?.video) return;
 
 		playSourceAudioPreview();
 		playback.play().catch((error) => console.error("Video play failed:", error));
-	}, [getActivePlayback, playSourceAudioPreview]);
+	}, [canStartPlayback, getActivePlayback, playSourceAudioPreview]);
 
 	const togglePlayPause = useCallback(() => {
 		const playback = getActivePlayback();
@@ -84,6 +89,7 @@ export function useEditorPlaybackControls({
 	);
 
 	return {
+		canStartPlayback,
 		startPlayback,
 		togglePlayPause,
 		handleSeek,
