@@ -213,8 +213,7 @@ try {
 	// The separate desktop test also exercises the picker, Google Fonts,
 	// undo and reopening the project with a fresh Electron process.
 	if (!packaged) await selectAndSave();
-	const widths = {};
-	const masks = {};
+	const exportsByMode = { metal: {}, stream: {} };
 	const data = await readProject();
 	// Selecting Minimal in the UI can restore its fade. Use the same
 	// non-animated glyphs through the exact cue boundary on both paths.
@@ -234,19 +233,24 @@ try {
 		const mismatch = difference(metal.mask, stream.mask);
 		console.log(variant, "exporter mask difference", mismatch);
 		assert(mismatch < 0.15);
-		widths[variant] = metal.width;
-		masks[variant] = metal.mask;
+		exportsByMode.metal[variant] = metal;
+		exportsByMode.stream[variant] = stream;
 	}
-	if (!packaged) {
-		assert(difference(masks.google, masks.default) > 0.25);
-		assert(widths.mono > widths.google * 1.6);
-		assert(Math.abs(widths.google - widths.default) > 5);
+	// A close cross-renderer match alone could hide one path falling
+	// back to the default face. Check every selected face in each path.
+	for (const [mode, results] of Object.entries(exportsByMode)) {
+		const { google, mono, bundled, default: preset, unregistered } = results;
+		if (!packaged) {
+			assert(difference(google.mask, preset.mask) > 0.25, mode + " missing Google font");
+			assert(mono.width > google.width * 1.6);
+			assert(Math.abs(google.width - preset.width) > 5);
+		}
+		assert(difference(bundled.mask, preset.mask) > 0.1, mode + " missing bundled font");
+		assert(difference(mono.mask, preset.mask) > 0.25, mode + " missing Courier New");
+		assert(mono.width > preset.width * 1.3);
+		assert(difference(unregistered.mask, preset.mask) < 0.1, mode + " unexpected fallback");
+		assert(Math.abs(unregistered.width - preset.width) <= 2);
 	}
-	assert(difference(masks.bundled, masks.default) > 0.1, "Missing bundled font");
-	assert(difference(masks.mono, masks.default) > 0.25);
-	assert(widths.mono > widths.default * 1.3);
-	assert(difference(masks.unregistered, masks.default) < 0.1);
-	assert(Math.abs(widths.unregistered - widths.default) <= 2);
 	console.log(
 		"PASS · The selected face changes decoded caption pixels in both exporters and unregistered families fall back",
 	);
