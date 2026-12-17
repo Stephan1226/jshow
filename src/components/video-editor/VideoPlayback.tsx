@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import type { useCaptionFont } from "./useCaptionFont";
 import { PlaybackView } from "./videoPlayback/PlaybackView";
 import { resolveVideoPlaybackProps } from "./videoPlayback/playbackProps";
 import type { VideoPlaybackProps, VideoPlaybackRef } from "./videoPlayback/playbackTypes";
@@ -19,10 +20,12 @@ import { usePlaybackWebcamSync } from "./videoPlayback/usePlaybackWebcamSync";
 
 export type { VideoPlaybackRef } from "./videoPlayback/playbackTypes";
 
-const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>((props, ref) => {
+type Props = VideoPlaybackProps & { captionFont: ReturnType<typeof useCaptionFont> };
+
+const VideoPlayback = forwardRef<VideoPlaybackRef, Props>((props, ref) => {
 	const input = { ...resolveVideoPlaybackProps(props), ref };
 	const state = usePlaybackState({ ...input });
-	const captions = usePlaybackCaptions({ ...input, ...state });
+	const captions = usePlaybackCaptions({ ...input, ...state }, props.captionFont);
 	const webcamLayout = usePlaybackWebcamLayout({ ...input, ...state });
 	const layout = usePlaybackLayout({ ...input, ...state, ...webcamLayout });
 	const controls = usePlaybackControls({ ...input, ...state, ...layout, ...captions });

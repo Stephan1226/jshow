@@ -9,7 +9,7 @@ import {
 	getCaptionScaledFontSize,
 	getCaptionTextMaxWidth,
 } from "../captionStyle";
-import { useCaptionFont } from "../useCaptionFont";
+import type { useCaptionFont } from "../useCaptionFont";
 import type { PlaybackProps } from "./playbackProps";
 import type { usePlaybackState } from "./usePlaybackState";
 export type usePlaybackCaptionsInput = Pick<
@@ -28,7 +28,10 @@ export type usePlaybackCaptionsInput = Pick<
 	| "captionEditInputRef"
 	| "captionBoxRef"
 >;
-export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
+export function usePlaybackCaptions(
+	input: usePlaybackCaptionsInput,
+	captionFont: ReturnType<typeof useCaptionFont>,
+) {
 	const {
 		autoCaptionSettings,
 		autoCaptions,
@@ -43,12 +46,6 @@ export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
 		setCaptionEditSession,
 		captionEditInputRef,
 	} = input;
-	const captionFont = useCaptionFont(
-		autoCaptionSettings?.enabled && autoCaptions.length ? autoCaptionSettings : undefined,
-		autoCaptions,
-		!onEditAutoCaption,
-	);
-
 	const t = useScopedT("settings");
 	const warn = captionFont.fallback && !!onEditAutoCaption;
 	useEffect(() => {

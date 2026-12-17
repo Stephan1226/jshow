@@ -84,6 +84,7 @@ type Props = {
 	t: ReturnType<typeof useI18n>["t"];
 	videoPath: string | null;
 	previewVersion: number;
+	captionProjectKey: number;
 	aspectRatio: AspectRatio;
 	setAspectRatio: Dispatch<SetStateAction<AspectRatio>>;
 	previewAspectRatioValue: number;
@@ -128,6 +129,7 @@ export function EditorPreviewPanel(props: Props) {
 		t,
 		videoPath,
 		previewVersion,
+		captionProjectKey,
 		aspectRatio,
 		setAspectRatio,
 		previewAspectRatioValue,
@@ -287,6 +289,7 @@ export function EditorPreviewPanel(props: Props) {
 									/>
 								)}
 								<EditorVideoPreview
+									key={captionProjectKey}
 									videoPath={videoPath}
 									previewVersion={previewVersion}
 									aspectRatio={aspectRatio}

@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { onCustomFontsChanged } from "@/lib/customFonts";
-import { normalizeCaptionFontChoice } from "./captionFontChoices";
+import { onCustomFontChanged } from "@/lib/customFonts";
+import { captionChoiceFamily, normalizeCaptionFontChoice } from "./captionFontChoices";
 import {
-	type CaptionFontSettings,
 	captionGlyphSample,
 	ensureCaptionFontLoaded,
 	getCaptionFontFamily,
 	needsBundledTikTok,
 } from "./captionFonts";
 import { getCaptionPreset } from "./captionPresets";
-import { type CaptionCue, getDefaultCaptionFontFamily } from "./types";
+import { type AutoCaptionSettings, type CaptionCue, getDefaultCaptionFontFamily } from "./types";
 
 const noCues: CaptionCue[] = [];
 
 export function useCaptionFont(
-	settings?: CaptionFontSettings,
+	captionSettings?: AutoCaptionSettings,
 	cues: readonly CaptionCue[] = noCues,
 	previewOnly = false,
 ) {
+	const settings = captionSettings?.enabled && cues.length ? captionSettings : undefined;
 	const style = settings?.style;
 	const fontOverride = normalizeCaptionFontChoice(settings?.fontOverride);
 	const family = getCaptionFontFamily(settings);
@@ -40,7 +40,7 @@ export function useCaptionFont(
 			else retry();
 		};
 		window.addEventListener("online", reconnect);
-		const unsubscribe = onCustomFontsChanged(retry);
+		const unsubscribe = onCustomFontChanged(captionChoiceFamily(fontOverride), retry);
 		return () => {
 			window.removeEventListener("online", reconnect);
 			unsubscribe();

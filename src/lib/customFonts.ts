@@ -30,11 +30,15 @@ type FontLoad = {
 };
 const loads = new Map<string, FontLoad>();
 
-const listeners = new Set<() => void>();
-export function onCustomFontsChanged(listener: () => void) {
-	listeners.add(listener);
+const listeners = new Set<(family: string) => void>();
+export function onCustomFontChanged(family: string, listener: () => void) {
+	const key = family.toLowerCase();
+	const onChange = (changed: string) => {
+		if (changed.toLowerCase() === key) listener();
+	};
+	listeners.add(onChange);
 	return () => {
-		listeners.delete(listener);
+		listeners.delete(onChange);
 	};
 }
 
@@ -47,9 +51,13 @@ function discard(id: string) {
 }
 
 export function removeCustomFont(fontId: string): CustomFont[] {
-	const fonts = updateCustomFonts((current) => current.filter((item) => item.id !== fontId));
+	let removed: string | undefined;
+	const fonts = updateCustomFonts((current) => {
+		removed = current.find((item) => item.id === fontId)?.fontFamily;
+		return current.filter((item) => item.id !== fontId);
+	});
 	discard(fontId);
-	for (const listener of listeners) listener();
+	if (removed) for (const listener of listeners) listener(removed);
 	return fonts;
 }
 
@@ -67,7 +75,7 @@ export async function addCustomFont(font: CustomFont, signal?: AbortSignal): Pro
 			ensureUnique(current);
 			return [...current, font];
 		});
-		for (const listener of listeners) listener();
+		for (const listener of listeners) listener(font.fontFamily);
 		return fonts;
 	} catch (error) {
 		discard(font.id);

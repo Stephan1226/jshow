@@ -376,16 +376,20 @@ test("a pending font registration cannot change the next project using the same 
 	).toEqual([]);
 });
 
+async function saveProject(page: Page) {
+	await page.evaluate(
+		() =>
+			new Promise<void>((resolve) => {
+				window.addEventListener("test-project-saved", () => resolve(), { once: true });
+				window.dispatchEvent(new Event("test-save-project"));
+			}),
+	);
+}
+
 test("saving the same project leaves a pending font registration intact", async ({ page }) => {
 	const { preview, picker, release } = await pendingRegistration(page);
 	try {
-		await page.evaluate(
-			() =>
-				new Promise<void>((resolve) => {
-					window.addEventListener("test-project-saved", () => resolve(), { once: true });
-					window.dispatchEvent(new Event("test-save-project"));
-				}),
-		);
+		await saveProject(page);
 		await expect(page.locator("#import-url")).toBeVisible();
 	} finally {
 		release();
@@ -394,31 +398,42 @@ test("saving the same project leaves a pending font registration intact", async 
 	await expect(picker).toContainText(family);
 });
 
-test("an online event during a stalled subset triggers a fresh load after its rejection", async ({
-	page,
-}) => {
-	await twoRanges(page);
-	let release!: () => void;
-	const pending = new Promise<void>((resolve) => {
-		release = resolve;
-	});
-	let attempts = 0;
-	await page.route(hangul, async (route) => {
-		if (++attempts === 1) {
-			await pending;
-			return route.abort("internetdisconnected");
+for (const save of [false, true]) {
+	test(`an online event during a stalled subset retries after rejection${save ? " across a project save" : ""}`, async ({
+		page,
+	}) => {
+		await twoRanges(page);
+		let release!: () => void;
+		const pending = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let attempts = 0;
+		await page.route(hangul, async (route) => {
+			if (++attempts === 1) {
+				await pending;
+				return route.abort("internetdisconnected");
+			}
+			return route.fulfill(fileResponse);
+		});
+		const started = page.waitForRequest(hangul);
+		const { preview, picker } = await setup(page, "google:" + family.toLowerCase(), true);
+		await started;
+		try {
+			await expect(picker).toContainText(registered.name);
+			await page.evaluate(() => window.dispatchEvent(new Event("online")));
+			if (save) {
+				await preview.evaluate((element) => {
+					element.setAttribute("data-before-save", "yes");
+				});
+				await saveProject(page);
+				await expect(page.locator('[data-before-save="yes"]')).toHaveCount(0);
+				await expect(preview).toBeVisible({ timeout: 15000 });
+				await expect(preview).toHaveCSS("font-family", /SF Pro Text/);
+			}
+		} finally {
+			release();
 		}
-		return route.fulfill(fileResponse);
+		await expect(preview).toHaveCSS("font-family", /Example Sans/i);
+		expect(attempts).toBe(2);
 	});
-	const started = page.waitForRequest(hangul);
-	const { preview, picker } = await setup(page, "google:" + family.toLowerCase(), true);
-	await started;
-	try {
-		await expect(picker).toContainText(registered.name);
-		await page.evaluate(() => window.dispatchEvent(new Event("online")));
-	} finally {
-		release();
-	}
-	await expect(preview).toHaveCSS("font-family", /Example Sans/i);
-	expect(attempts).toBe(2);
-});
+}

@@ -425,6 +425,7 @@ export function EditorShell(props: Props) {
 								}
 								videoPath={project.videoPath}
 								previewVersion={ui.previewVersion}
+								captionProjectKey={lifecycle.projectActivationRef.current}
 								aspectRatio={ui.aspectRatio}
 								setAspectRatio={ui.setAspectRatio}
 								previewAspectRatioValue={previewAspectRatioValue}
