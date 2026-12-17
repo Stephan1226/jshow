@@ -44,6 +44,49 @@ export function getWebcamSeekTime(
 	return start;
 }
 
+type WebcamDecoder = Pick<HTMLMediaElement, "readyState" | "currentTime" | "seeking">;
+
+/** A seek can land on the closest available sample. Remember that exact
+ * result only until the decoder moves, the requested time changes or the
+ * source resets. Retrying it on every seeked event can block a paused preview. */
+export function createWebcamSeeker() {
+	let last: { target: number; landed: number | null } | null = null;
+	return {
+		reset() {
+			last = null;
+		},
+		settled(video: WebcamDecoder) {
+			if (
+				last?.landed !== null ||
+				!isWebcamMediaSynchronized({
+					currentTime: video.currentTime,
+					targetTime: last.target,
+					readyState: video.readyState,
+					isSeeking: video.seeking,
+				})
+			)
+				return;
+			last.landed = video.currentTime;
+		},
+		seek(video: WebcamDecoder, target: number) {
+			if (video.seeking) return;
+			if (
+				last?.target === target &&
+				last.landed === video.currentTime &&
+				video.readyState >= HAVE_CURRENT_DATA_READY_STATE
+			)
+				return;
+			try {
+				video.currentTime = target;
+				last = { target, landed: null };
+			} catch {
+				// A later readiness event may retry a rejected seek.
+				last = null;
+			}
+		},
+	};
+}
+
 export function decodedWebcamSize(
 	video: Pick<
 		HTMLVideoElement,

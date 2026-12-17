@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	createWebcamSeeker,
 	decodedWebcamSize,
 	getWebcamMediaTargetTimeSeconds,
 	getWebcamPreviewTargetTimeSeconds,
@@ -225,5 +226,71 @@ describe("webcam startup and source changes", () => {
 		expect(decodedWebcamSize({ ...video, readyState: 1 })).toBeNull();
 		expect(decodedWebcamSize({ ...video, videoWidth: 0 })).toBeNull();
 		expect(decodedWebcamSize({ ...video, videoHeight: 0 })).toBeNull();
+	});
+});
+
+describe("camera seek completion", () => {
+	it.each([
+		[1 / 60, 1 / 30],
+		[0.012, 0],
+		[0.012, 0.033],
+	])("does not keep requesting %s after landing at %s", (target, firstSample) => {
+		const writer = createWebcamSeeker();
+		const requests: number[] = [];
+		let position = 1;
+		const video = {
+			seeking: false,
+			readyState: 4,
+			get currentTime() {
+				return position;
+			},
+			set currentTime(time) {
+				requests.push(time);
+				position = time < 1 / 30 ? firstSample : time;
+			},
+		};
+		for (let i = 0; i < 6; i++) {
+			writer.seek(video, target);
+			writer.settled(video);
+		}
+		expect(requests).toEqual([target]);
+		writer.seek(video, 1.25);
+		expect(video.currentTime).toBe(1.25);
+		writer.seek(video, target);
+		writer.settled(video);
+		position = 3;
+		writer.seek(video, target);
+		writer.settled(video);
+		writer.reset();
+		writer.seek(video, target);
+		expect(requests).toEqual([target, 1.25, target, target, target]);
+	});
+
+	it("allows a later seek after rejection, while waiting for pending and decoded frames", () => {
+		const writer = createWebcamSeeker();
+		let attempts = 0;
+		const video = {
+			seeking: true,
+			readyState: 1,
+			get currentTime() {
+				return 0;
+			},
+			set currentTime(time) {
+				attempts++;
+				if (attempts === 1) throw new Error(String(time));
+			},
+		};
+		writer.seek(video, 0.012);
+		expect(attempts).toBe(0);
+		video.seeking = false;
+		writer.seek(video, 0.012);
+		writer.seek(video, 0.012);
+		writer.settled(video);
+		writer.seek(video, 0.012);
+		expect(attempts).toBe(3);
+		video.readyState = 4;
+		writer.settled(video);
+		writer.seek(video, 0.012);
+		expect(attempts).toBe(3);
 	});
 });

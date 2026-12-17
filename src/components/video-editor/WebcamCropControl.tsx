@@ -5,6 +5,7 @@ import { useScopedT } from "@/contexts/I18nContext";
 import { cn } from "@/lib/utils";
 import type { CropRegion } from "./types";
 import {
+	createWebcamSeeker,
 	decodedWebcamSize,
 	getWebcamPreviewTargetTimeSeconds,
 	getWebcamSeekTime,
@@ -134,6 +135,7 @@ export function WebcamCropControl({
 	const te = useScopedT("editing");
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+	const seeker = useRef(createWebcamSeeker());
 	const dragStateRef = useRef<DragState | null>(null);
 	const pendingCropRef = useRef<CropRegion | null>(null);
 	const pendingFrameRef = useRef<number | null>(null);
@@ -200,11 +202,7 @@ export function WebcamCropControl({
 				!video.seeking &&
 				Math.abs(video.currentTime - mediaTargetTime) > 0.01
 			) {
-				try {
-					video.currentTime = mediaTargetTime;
-				} catch {
-					/* The next media-ready event retries once the source accepts seeks. */
-				}
+				seeker.current.seek(video, mediaTargetTime);
 			}
 			return;
 		}
@@ -216,11 +214,7 @@ export function WebcamCropControl({
 		const driftThreshold = previewPlaying ? 0.35 : 0.01;
 
 		if (!video.seeking && Math.abs(video.currentTime - mediaTargetTime) > driftThreshold) {
-			try {
-				video.currentTime = mediaTargetTime;
-			} catch {
-				/* Ignore browsers that reject seeks while metadata is settling. */
-			}
+			seeker.current.seek(video, mediaTargetTime);
 		}
 
 		if (previewPlaying) {
@@ -233,14 +227,21 @@ export function WebcamCropControl({
 		}
 	}, [previewCurrentTime, previewPlaying, previewSrc, previewTimeOffsetMs]);
 
-	const handlePreviewFrameReady = useCallback(() => {
-		const size = decodedWebcamSize(previewVideoRef.current);
-		if (size) setPreviewFrame({ src: previewSrc, ...size });
-		syncPreviewMedia();
-	}, [previewSrc, syncPreviewMedia]);
+	const handlePreviewFrameReady = useCallback(
+		(event: React.SyntheticEvent<HTMLVideoElement>) => {
+			const video = event.currentTarget;
+			if (video !== previewVideoRef.current || video.currentSrc !== video.src) return;
+			if (event.type === "seeked") seeker.current.settled(video);
+			const size = decodedWebcamSize(video);
+			if (size) setPreviewFrame({ src: previewSrc, ...size });
+			syncPreviewMedia();
+		},
+		[previewSrc, syncPreviewMedia],
+	);
 
 	// Reset before synchronization. A cached video may already have emitted loadeddata.
 	useLayoutEffect(() => {
+		seeker.current.reset();
 		synchronizedPreviewSrcRef.current = null;
 		setSynchronizedPreviewSrc(null);
 		const size = decodedWebcamSize(previewVideoRef.current);
