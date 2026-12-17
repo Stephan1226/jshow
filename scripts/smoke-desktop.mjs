@@ -10,7 +10,7 @@ import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs"
 // Preserve the error while keeping local file capabilities out of CI logs.
 function redactMedia(text) {
 	return text.replace(
-		/https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/video\?\S+/gi,
+		/https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/video\?[^\s"<>]+/gi,
 		"[local video]",
 	);
 }
