@@ -16,6 +16,7 @@ const noCues: CaptionCue[] = [];
 export function useCaptionFont(
 	settings?: CaptionFontSettings,
 	cues: readonly CaptionCue[] = noCues,
+	previewOnly = false,
 ) {
 	const style = settings?.style;
 	const fontOverride = normalizeCaptionFontChoice(settings?.fontOverride);
@@ -28,7 +29,7 @@ export function useCaptionFont(
 	);
 	const [revision, setRevision] = useState(0);
 	useEffect(() => {
-		if (!onlineFont) return;
+		if (!onlineFont || previewOnly) return;
 		const retry = () => setRevision((current) => current + 1);
 		window.addEventListener("online", retry);
 		const unsubscribe = onCustomFontsChanged(retry);
@@ -36,11 +37,11 @@ export function useCaptionFont(
 			window.removeEventListener("online", retry);
 			unsubscribe();
 		};
-	}, [onlineFont]);
+	}, [onlineFont, previewOnly]);
 
 	const request = useMemo(
-		() => ({ family, fontOverride, style, sample, revision }),
-		[family, fontOverride, style, sample, revision],
+		() => ({ family, fontOverride, style, sample, revision, previewOnly }),
+		[family, fontOverride, style, sample, revision, previewOnly],
 	);
 	const [resolved, setResolved] = useState<{ request: typeof request; fallback: boolean }>();
 	useEffect(() => {
@@ -60,23 +61,33 @@ export function useCaptionFont(
 				...(preset.italic ? [document.fonts.load("italic " + descriptor, sample)] : []),
 			]);
 		};
+		// A dashboard thumbnail must not give way to text that jumps when
+		// a slow web font arrives. Freeze its local fallback for this hover
+		// before the dashboard gives up on the complete composition.
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const finish = (fallback: boolean) => {
+			if (!active) return;
+			active = false;
+			clearTimeout(timer);
+			setResolved({ request, fallback });
+		};
+		if (request.previewOnly && fontOverride?.startsWith("google:")) {
+			timer = setTimeout(() => finish(true), 2200);
+		}
 		void load().then(
-			() => {
-				if (active) setResolved({ request, fallback: false });
-			},
-			() => {
-				if (active) setResolved({ request, fallback: true });
-			},
+			() => finish(false),
+			() => finish(true),
 		);
 		return () => {
 			active = false;
+			clearTimeout(timer);
 		};
 	}, [needsLoad, request]);
 	const pending = needsLoad && resolved?.request !== request;
 	const fallback = Boolean(needsLoad && !pending && resolved?.fallback);
 	return {
 		fontFamily: pending || fallback ? getDefaultCaptionFontFamily() : family,
-		ready: !!fontOverride || !pending,
+		ready: (!previewOnly && !!fontOverride) || !pending,
 		fallback,
 	};
 }

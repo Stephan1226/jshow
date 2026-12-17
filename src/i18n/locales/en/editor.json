@@ -180,7 +180,8 @@
 		"cursorOmitted": "The cursor images couldn't be loaded, so this export doesn't show the cursor.",
 		"cursorSubstituted": "Some cursor images couldn't be loaded, so parts of this export may show a different cursor.",
 		"errorCopyFailed": "Couldn't copy. Select the error text and copy it manually.",
-		"copyError": "Copy error"
+		"copyError": "Copy error",
+		"captionFontFallback": "The selected caption font could not be loaded. This export uses the default font."
 	},
 	"export": {
 		"processingAudioEdits": "Processing audio with speed/overlay edits"

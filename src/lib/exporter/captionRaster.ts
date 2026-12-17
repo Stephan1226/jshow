@@ -8,6 +8,7 @@ import { prepareCaptionLayout } from "@/components/video-editor/captionLayout";
 import {
 	drawCaptionBoxBorder,
 	getCaptionBackground,
+	getCaptionDisplayText,
 	getCaptionPreset,
 	getCaptionRasterMargin,
 } from "@/components/video-editor/captionPresets";
@@ -25,10 +26,11 @@ import { sourceMicros } from "@/shared/sourceTime";
 import { drawCaptionLine } from "./captionText";
 import { withMediaDeadline } from "./mediaDeadline";
 import type { CaptionRenderState, FrameRenderConfig } from "./modernFrameTypes";
+import { RENDERER_CAPTION_FONT_EVENT } from "./rendererMedia";
 
 type CaptionConfig = Pick<
 	FrameRenderConfig,
-	"width" | "height" | "autoCaptionSettings" | "autoCaptions"
+	"width" | "height" | "autoCaptionSettings" | "autoCaptions" | "onDiagnostic"
 >;
 type CaptionSettings = NonNullable<CaptionConfig["autoCaptionSettings"]>;
 
@@ -72,9 +74,15 @@ export async function ensureCaptionRasterFont(
 		signal?.throwIfAborted();
 		if (needsBundledTikTok(settings)) throw error;
 		// Pin a local fallback so a slow web font cannot change halfway through a clip.
+		if (settings.fontOverride)
+			config.onDiagnostic?.(RENDERER_CAPTION_FONT_EVENT, { fallback: true });
 		console.warn("Caption font unavailable, using a local fallback for this export");
 		return getDefaultCaptionFontFamily();
 	}
+	// A later attempt can succeed after a native preflight timed out. Report
+	// only the choice actually used, without recording font or caption text.
+	if (settings.fontOverride)
+		config.onDiagnostic?.(RENDERER_CAPTION_FONT_EVENT, { fallback: false });
 }
 
 /** Create once per export after fonts are ready. Settings and dimensions
@@ -150,14 +158,29 @@ export function prepareCaptionRaster(
 			bottomOffset: settings.bottomOffset,
 		});
 
+		// Wrap and position the box as in the preview. An italic face can
+		// paint wider than its upright measurements, including word spaces.
+		let paintWidth = maxMeasuredWidth;
+		if (separatePaintMetrics && settings.fontOverride) {
+			for (const line of layout.visibleLines) {
+				let length = 0;
+				for (const word of line.words) {
+					if (word.leadingSpace) length += widths.get(" ") ?? 0;
+					length += widths.get(getCaptionDisplayText(word.text, settings.style)) ?? 0;
+				}
+				paintWidth = Math.max(paintWidth, length);
+			}
+		}
+		const rasterMargin = getCaptionRasterMargin(settings.style, fontSize, paintWidth, boxWidth);
+		if (paintWidth > maxMeasuredWidth) {
+			rasterMargin.x = Math.max(
+				rasterMargin.x,
+				Math.ceil((paintWidth - boxWidth) / 2 + fontSize * 0.3),
+			);
+		}
 		return {
 			metrics,
-			rasterMargin: getCaptionRasterMargin(
-				settings.style,
-				fontSize,
-				maxMeasuredWidth,
-				boxWidth,
-			),
+			rasterMargin,
 			key: `${layout.blockKey}:${layout.visiblePageIndex}:${layout.activeWordIndex}:${layout.visibleLines.flatMap((line) => line.words.map((word) => word.revealProgress?.toFixed(4) ?? "")).join(",")}`,
 			layout,
 			fontFamily,

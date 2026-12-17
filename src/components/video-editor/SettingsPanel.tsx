@@ -234,6 +234,7 @@ export function SettingsPanel(input: SettingsPanelProps) {
 			case "captions":
 				return (
 					<CaptionGenerationSettings
+						key={props.captionProjectKey}
 						advanced={advanced}
 						cues={autoCaptions}
 						captionEditor={props.captionEditor}

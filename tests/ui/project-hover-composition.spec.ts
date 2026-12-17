@@ -7,6 +7,7 @@ type DelayedLayer =
 	| "webcam"
 	| "background"
 	| "caption"
+	| "custom-caption"
 	| "text"
 	| "video"
 	| "metadata"
@@ -98,7 +99,9 @@ async function openProject(page: Page, layer: DelayedLayer) {
 									{ id: "cue", startMs: 0, endMs: 6000, text: "Ready together" },
 								],
 								autoCaptionSettings: {
-									enabled: layer === "caption",
+									enabled: layer === "caption" || layer === "custom-caption",
+									fontOverride:
+										layer === "custom-caption" ? "TikTok Sans" : undefined,
 									style: "tiktok",
 									animationStyle: "none",
 								},
@@ -149,7 +152,7 @@ async function sampleLoadingFrames(page: Page, milliseconds = 900) {
 	}, milliseconds);
 }
 
-for (const layer of ["webcam", "background", "caption", "text"] as const) {
+for (const layer of ["webcam", "background", "caption", "custom-caption", "text"] as const) {
 	test(`hover keeps its thumbnail for every frame while ${layer} loads, including reentry`, async ({
 		page,
 	}) => {
@@ -166,7 +169,7 @@ for (const layer of ["webcam", "background", "caption", "text"] as const) {
 					: layer === "text"
 						? /DMSans-Italic-Variable\.ttf(?:\?.*)?$/
 						: /TikTokSans-Variable\.ttf(?:\?.*)?$/;
-		const fontLayer = layer === "caption" || layer === "text";
+		const fontLayer = layer === "caption" || layer === "custom-caption" || layer === "text";
 		await page.route(resource, async (route) => {
 			if (fontLayer && route.request().resourceType() !== "font") {
 				await route.continue();
@@ -211,7 +214,8 @@ for (const layer of ["webcam", "background", "caption", "text"] as const) {
 			expect(reentry.exposedFrames).toBe(0);
 			release();
 			await expect(hover).toHaveCSS("opacity", "1", { timeout: 15000 });
-			if (layer === "caption") await expect(hover.getByText("Ready together")).toBeVisible();
+			if (layer === "caption" || layer === "custom-caption")
+				await expect(hover.getByText("Ready together")).toBeVisible();
 			if (layer === "text") {
 				await expect(hover.getByText("Later words")).toBeVisible();
 				const frames = await sampleLoadingFrames(page, 500);

@@ -3,7 +3,7 @@ import {
 	DEFAULT_AUTO_CAPTION_SETTINGS,
 	getDefaultCaptionFontFamily,
 } from "@/components/video-editor/types";
-import { ensureCaptionRasterFont, prepareCaptionRaster } from "./captionRaster";
+import { captionPixelSize, ensureCaptionRasterFont, prepareCaptionRaster } from "./captionRaster";
 
 const config = {
 	width: 1920,
@@ -63,7 +63,10 @@ describe("caption raster preparation", () => {
 		);
 		for (const direct of [true, false]) {
 			const measure = prepareCaptionRaster(explicit, ctx, { direct });
-			expect(measure(1200)?.layout.visiblePageIndex).toBe(0);
+			const state = measure(1200)!;
+			expect(state.layout.visiblePageIndex).toBe(0);
+			expect(state.layout.visibleLines[0].width).toBe(1010);
+			expect(captionPixelSize(state).width).toBeGreaterThanOrEqual(1250);
 			expect(measure(1200)?.layout.visibleLines[0].width).toBe(1010);
 			expect(measure(1200)?.metrics.widths.get("First")).toBe(620);
 		}
@@ -140,7 +143,17 @@ it("falls back to local metrics when an unregistered Google font replaces a bund
 		style: "tiktok" as const,
 		fontOverride: "google:Unavailable",
 	};
-	expect(await ensureCaptionRasterFont({ ...config, autoCaptionSettings: settings })).toEqual(
-		getDefaultCaptionFontFamily(),
-	);
+	const onDiagnostic = vi.fn();
+	expect(
+		await ensureCaptionRasterFont({ ...config, onDiagnostic, autoCaptionSettings: settings }),
+	).toEqual(getDefaultCaptionFontFamily());
+	expect(onDiagnostic).toHaveBeenCalledExactlyOnceWith("renderer-caption-font", {
+		fallback: true,
+	});
+	await ensureCaptionRasterFont({
+		...config,
+		onDiagnostic,
+		autoCaptionSettings: { ...settings, enabled: false },
+	});
+	expect(onDiagnostic).toHaveBeenCalledTimes(1);
 });

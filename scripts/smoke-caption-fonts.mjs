@@ -1,3 +1,4 @@
+import "./fixtures/desktop-only.mjs";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";

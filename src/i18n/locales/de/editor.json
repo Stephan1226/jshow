@@ -180,7 +180,8 @@
 		"cursorOmitted": "Die Cursorbilder konnten nicht geladen werden, daher zeigt dieser Export keinen Cursor.",
 		"cursorSubstituted": "Einige Cursorbilder konnten nicht geladen werden, daher kann dieser Export stellenweise einen anderen Cursor zeigen.",
 		"errorCopyFailed": "Kopieren fehlgeschlagen. Wähle den Fehlertext aus und kopiere ihn manuell.",
-		"copyError": "Fehler kopieren"
+		"copyError": "Fehler kopieren",
+		"captionFontFallback": "Die ausgewählte Untertitelschrift konnte nicht geladen werden. Für diesen Export wurde die Standardschrift verwendet."
 	},
 	"export": {
 		"processingAudioEdits": "Audio mit Geschwindigkeits-/Overlay-Bearbeitungen wird verarbeitet"

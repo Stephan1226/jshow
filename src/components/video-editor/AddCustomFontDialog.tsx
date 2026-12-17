@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -36,7 +36,7 @@ export function AddCustomFontDialog({ onFontAdded, compact = false }: AddCustomF
 
 	const customLabel = useRef(false);
 	const pending = useRef<AbortController | null>(null);
-	useEffect(() => () => pending.current?.abort(), []);
+	useLayoutEffect(() => () => pending.current?.abort(), []);
 
 	const resetForm = () => {
 		pending.current?.abort();

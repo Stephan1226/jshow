@@ -46,6 +46,7 @@ export function usePlaybackCaptions(input: usePlaybackCaptionsInput) {
 	const captionFont = useCaptionFont(
 		autoCaptionSettings?.enabled && autoCaptions.length ? autoCaptionSettings : undefined,
 		autoCaptions,
+		!onEditAutoCaption,
 	);
 
 	const t = useScopedT("settings");

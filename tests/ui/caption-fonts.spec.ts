@@ -23,6 +23,24 @@ async function setup(
 				success: true,
 				session: null,
 			});
+			let next: string | null = null;
+			window.electronAPI.takeProjectDocument = async () => {
+				const file = next;
+				next = null;
+				return file;
+			};
+			window.electronAPI.onProjectDocumentReady = (callback) => {
+				const ready = () => {
+					next = "/projects/Second.jshow";
+					callback();
+				};
+				window.addEventListener("test-open-second", ready);
+				return () => window.removeEventListener("test-open-second", ready);
+			};
+			window.electronAPI.openProjectFileAtPath = async (path) => ({
+				...(await window.electronAPI.loadCurrentProjectFile()),
+				path,
+			});
 			window.electronAPI.loadCurrentProjectFile = async () => ({
 				success: true,
 				path: "/projects/Typeface.jshow",
@@ -95,7 +113,10 @@ test("Korean font picker retains explicit choices and restores preset typography
 	await page.keyboard.press("Meta+Shift+z");
 	await expect(preview).toHaveCSS("font-family", /TikTok Sans/);
 	await picker.click();
-	await expect(page.getByRole("option", { name: "Apple SD Gothic Neo" })).toBeVisible();
+	const appleFont = page.getByRole("option", { name: "Apple SD Gothic Neo" });
+	if (await page.evaluate(() => /^Mac/.test(navigator.platform)))
+		await expect(appleFont).toBeVisible();
+	else await expect(appleFont).toHaveCount(0);
 	await page.screenshot({ path: info.outputPath("ko-fonts.png"), animations: "disabled" });
 });
 
@@ -213,6 +234,10 @@ test("an errored Korean subset is recreated independently of the initial Latin p
 	page,
 }) => {
 	await twoRanges(page);
+	let latinRequests = 0;
+	page.on("request", (request) => {
+		if (request.url() === latin) latinRequests++;
+	});
 	let attempts = 0;
 	await page.route(hangul, (route) =>
 		++attempts === 1 ? route.abort("internetdisconnected") : route.fulfill(fileResponse),
@@ -223,6 +248,7 @@ test("an errored Korean subset is recreated independently of the initial Latin p
 	await page.evaluate(() => window.dispatchEvent(new Event("online")));
 	await expect(preview).toHaveCSS("font-family", /Example Sans/);
 	expect(attempts).toBe(2);
+	expect(latinRequests).toBe(1);
 });
 
 test("hidden captions leave cue-specific ranges alone", async ({ page }) => {
@@ -282,4 +308,42 @@ test("bundled and Google Inter use different typefaces despite an identical fami
 	await page.getByRole("option", { name: "Inter · Google Fonts", exact: true }).click();
 	await expect(preview).toHaveCSS("font-family", /jshow web Inter/);
 	expect(await width()).toBeCloseTo(web);
+});
+
+test("a pending font registration cannot change the next project using the same video", async ({
+	page,
+}) => {
+	let release!: () => void;
+	const pending = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route(url, async (route) => {
+		await pending;
+		await route.fulfill({
+			contentType: "text/css",
+			headers,
+			body: `@font-face{font-family:"${family}";src:url("${file}")}`,
+		});
+	});
+	await page.route(file, (route) => route.fulfill(fileResponse));
+	const { preview, picker } = await setup(page, "Courier New");
+	await page.getByRole("button", { name: "Add Google Font", exact: true }).click();
+	await page.locator("#import-url").fill(url);
+	const requested = page.waitForRequest(url);
+	await page.getByRole("button", { name: "Add Font", exact: true }).click();
+	await requested;
+	try {
+		await page.evaluate(() => window.dispatchEvent(new Event("test-open-second")));
+		await expect(page.locator(".editor-header-title")).toContainText("Second", {
+			timeout: 15000,
+		});
+		await expect(page.locator("#import-url")).toHaveCount(0);
+	} finally {
+		release();
+	}
+	await expect(preview).toHaveCSS("font-family", /Courier New/);
+	await expect(picker).toContainText("Courier New");
+	expect(
+		await page.evaluate(() => window.electronAPI.getAppSetting("jshow.customFonts.v1")),
+	).toEqual([]);
 });

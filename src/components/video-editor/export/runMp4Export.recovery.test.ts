@@ -240,6 +240,34 @@ describe("omitted webcam layer", () => {
 	});
 });
 
+describe("caption font substitution", () => {
+	it.each([
+		{ fallbacks: [true, true], success: true, warnings: 1 },
+		{ fallbacks: [true, false], success: true, warnings: 0 },
+		{ fallbacks: [true], success: false, warnings: 0 },
+	])("reports only the final successful output $fallbacks $success", async ({
+		fallbacks,
+		success,
+		warnings,
+	}) => {
+		const { value } = context();
+		mocks.modernExport.mockImplementationOnce(async () => {
+			const config = mocks.modernConstruct.mock.calls.at(-1)?.[0];
+			for (const fallback of fallbacks)
+				config.onDiagnostic("renderer-caption-font", { fallback });
+			return success
+				? { success, blob: new Blob(["mp4"]) }
+				: { success, error: "failed", failureStage: "pipeline" };
+		});
+		await runMp4Export(value);
+		expect(toast.warning).toHaveBeenCalledTimes(warnings);
+		if (warnings)
+			expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("default font"), {
+				duration: Infinity,
+			});
+	});
+});
+
 describe("missing or substituted cursor", () => {
 	const cursorOmitted =
 		"The cursor images couldn't be loaded, so this export doesn't show the cursor.";
