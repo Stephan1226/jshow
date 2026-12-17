@@ -1,6 +1,8 @@
 import { type ComponentProps, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { Toaster } from "@/components/ui/toast";
 import { loadEditorPreferences } from "@/components/video-editor/editorPreferences";
+import { showCaptionSidecarWarning } from "@/components/video-editor/export/exportRunnerSupport";
 import { useExportSession } from "@/components/video-editor/export/useExportSession";
 import { useExportSettings } from "@/components/video-editor/export/useExportSettings";
 import { useExportStatusViewModel } from "@/components/video-editor/export/useExportStatusViewModel";
@@ -72,6 +74,7 @@ function Fixture() {
 	]);
 	return (
 		<main className="p-8 flex justify-end">
+			{query.has("warning") && <Toaster className="pointer-events-auto" />}
 			{query.has("finish-save") && (
 				<button
 					type="button"
@@ -80,6 +83,11 @@ function Fixture() {
 							`/tmp/export.${exportSettings.exportFormat}`,
 						);
 						exportSession.setIsExporting(false);
+						if (query.has("warning"))
+							showCaptionSidecarWarning({
+								success: true,
+								captionSidecarFailed: true,
+							});
 					}}
 				>
 					Finish saving
