@@ -238,8 +238,10 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
     [encoder setBytes:&use709 length:sizeof(use709) atIndex:1];
     dispatchGrid(m, encoder, prepare, m->width, m->height);
     if (*wallpaper && blur > 0.01f) {
-        if (!MPSSupportsMTLDevice(m->device))
+        if (!MPSSupportsMTLDevice(m->device)) {
+            report(@"Metal device does not support MPS wallpaper blur", nil);
             return NO;
+        }
         MPSImageGaussianBlur *filter = [[MPSImageGaussianBlur alloc] initWithDevice:m->device sigma:blur];
         filter.edgeMode = MPSImageEdgeModeClamp;
         id<MTLTexture> blurred = [m->device newTextureWithDescriptor:desc];
