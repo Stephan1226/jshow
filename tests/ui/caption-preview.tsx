@@ -31,7 +31,6 @@ function Preview() {
 		enabled: true,
 		animationStyle: "none" as const,
 	});
-	const captionFont = useCaptionFont(settings);
 	const cues = [
 		{
 			id: "a",
@@ -56,6 +55,7 @@ function Preview() {
 			],
 		},
 	];
+	const captionFont = useCaptionFont(settings, cues);
 	const fontSize = getCaptionScaledFontSize(settings.fontSize, 960, settings.maxWidth);
 	const ctx = document.createElement("canvas").getContext("2d")!;
 	ctx.font = `${getCaptionPreset(settings.style).fontWeight} ${fontSize}px ${captionFont.fontFamily}`;
