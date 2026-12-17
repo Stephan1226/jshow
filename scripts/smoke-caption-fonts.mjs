@@ -43,7 +43,9 @@ async function openEditor() {
 	});
 	await checkFixtureProfile(app, dir);
 	const page = await app.firstWindow({ timeout: 20000 });
-	page.on("pageerror", (err) => errors.push(err.message));
+	page.on("pageerror", (err) => errors.push(err.stack ?? err.message));
+	// Include failures from startup, before the first editor window was returned.
+	for (const error of await page.pageErrors()) errors.push(error.stack ?? error.message);
 	page.setDefaultTimeout(15000);
 	await expect(page.locator('[data-variant="clip"]').first()).toBeVisible({ timeout: 20000 });
 	await app.evaluate(

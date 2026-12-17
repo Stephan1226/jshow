@@ -142,5 +142,6 @@ for (const scenario of ["initial", "different source", "same source"] as const) 
 		await pause.click();
 		await expect(video).toHaveJSProperty("paused", true);
 		await expect(play).toBeEnabled();
+		expect(await page.pageErrors()).toEqual([]);
 	});
 }

@@ -89,6 +89,7 @@ function Preview() {
 	const [parentRender, setParentRender] = useState(0);
 	const [previewVersion, setPreviewVersion] = useState(0);
 	const [exportStatus, setExportStatus] = useState("idle");
+	const [completedExports, setCompletedExports] = useState(0);
 	const [clipMuted, setClipMuted] = useState(false);
 	const previewClips = useMemo(
 		() => (clipMuted ? clips.map((clip) => ({ ...clip, muted: true })) : clips),
@@ -126,6 +127,7 @@ function Preview() {
 				33333,
 				frame.timestamp,
 			);
+			setCompletedExports((count) => count + 1);
 			setExportStatus("done");
 		} catch (error) {
 			setExportStatus(String(error));
@@ -218,7 +220,9 @@ function Preview() {
 			<button onClick={() => setParentRender(parentRender + 1)}>Parent rerender</button>
 			<button onClick={() => setPreviewVersion(previewVersion + 1)}>Remount preview</button>
 			<button onClick={() => void runExportCycle()}>Run export cycle</button>
-			<output data-export-status>{exportStatus}</output>
+			<output data-export-status data-completed-exports={completedExports}>
+				{exportStatus}
+			</output>
 			<VideoPlayback
 				key={previewVersion}
 				ref={playback}
