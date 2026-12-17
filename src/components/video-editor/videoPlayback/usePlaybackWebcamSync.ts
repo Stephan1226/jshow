@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect } from "react";
 import { enablePitchPreservingPlayback } from "@/lib/mediaTiming";
 import { findClipAtTimelineTime } from "../types";
 import type { PlaybackProps } from "./playbackProps";
@@ -8,7 +8,9 @@ import type { usePlaybackLayout } from "./usePlaybackLayout";
 import type { usePlaybackState } from "./usePlaybackState";
 import type { usePlaybackWebcamLayout } from "./usePlaybackWebcamLayout";
 import {
+	decodedWebcamSize,
 	getWebcamMediaTargetTimeSeconds,
+	getWebcamSeekTime,
 	isWebcamMediaSynchronized,
 	shouldSeekWebcamMedia,
 } from "./webcamSync";
@@ -73,7 +75,12 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 
 	const syncWebcamMedia = useCallback(() => {
 		const webcamVideo = webcamVideoRef.current;
-		if (!webcamVideo || !webcamEnabled || !webcamVideoPath) {
+		if (
+			!webcamVideo ||
+			!webcamEnabled ||
+			!webcamVideoPath ||
+			webcamVideo.currentSrc !== webcamVideo.src
+		) {
 			return;
 		}
 
@@ -84,10 +91,7 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 			timeOffsetMs: webcamTimeOffsetMs,
 			loop: webcam?.loop,
 		});
-		const mediaTargetTime =
-			targetTime <= 0 && webcamDuration !== null && webcamDuration > 0
-				? Math.min(1 / 60, webcamDuration)
-				: targetTime;
+		const mediaTargetTime = getWebcamSeekTime(targetTime, webcamVideo);
 
 		if (
 			webcamSynchronizedPathRef.current !== webcamVideoPath &&
@@ -176,38 +180,43 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 	const handleWebcamMediaReady = useCallback(
 		(event: React.SyntheticEvent<HTMLVideoElement>) => {
 			const video = event.currentTarget;
-			if (video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2) {
-				setWebcamVideoDimensions({
-					width: video.videoWidth,
-					height: video.videoHeight,
-				});
-			}
+			if (video !== webcamVideoRef.current) return;
+			const size = decodedWebcamSize(video);
+			if (size) setWebcamVideoDimensions(size);
 			syncWebcamMedia();
 			// Paused preview ticks can finish before the independent camera decoder.
 			applyWebcamBubbleLayout(animationStateRef.current.appliedScale || 1);
 		},
-		[syncWebcamMedia, setWebcamVideoDimensions, applyWebcamBubbleLayout, animationStateRef],
+		[
+			syncWebcamMedia,
+			setWebcamVideoDimensions,
+			applyWebcamBubbleLayout,
+			animationStateRef,
+			webcamVideoRef,
+		],
 	);
 
-	useEffect(() => {
-		syncWebcamMedia();
-	}, [syncWebcamMedia]);
-
+	// Reset before synchronization so a cached first frame cannot be cleared afterwards.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: The media path intentionally triggers source-specific state reset.
-	useEffect(() => {
+	useLayoutEffect(() => {
 		webcamMotionBlurRef.current.reset();
 		webcamSynchronizedPathRef.current = null;
 		setWebcamSynchronizedPath(null);
-		setWebcamVideoDimensions(null);
+		setWebcamVideoDimensions(decodedWebcamSize(webcamVideoRef.current));
 		lastWebcamSyncTimeRef.current = null;
 	}, [
 		webcamVideoPath,
+		webcamVideoRef,
 		webcamMotionBlurRef,
 		webcamSynchronizedPathRef,
 		setWebcamSynchronizedPath,
 		setWebcamVideoDimensions,
 		lastWebcamSyncTimeRef,
 	]);
+
+	useEffect(() => {
+		syncWebcamMedia();
+	}, [syncWebcamMedia]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: The wallpaper identity intentionally resets media synchronization.
 	useEffect(() => {

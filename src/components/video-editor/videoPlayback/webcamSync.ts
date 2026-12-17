@@ -27,6 +27,41 @@ export function getWebcamMediaTargetTimeSeconds({
 
 export const getWebcamPreviewTargetTimeSeconds = getWebcamMediaTargetTimeSeconds;
 
+/** Some decoders need a small initial seek to produce the first image.
+ * They may land back at zero. Do not keep seeking away from that decoded frame. */
+export function getWebcamSeekTime(
+	target: number,
+	video: Pick<HTMLMediaElement, "duration" | "readyState" | "currentTime">,
+): number {
+	if (target !== 0 || !Number.isFinite(video.duration) || video.duration <= 0) return target;
+	const start = Math.min(1 / 60, video.duration);
+	if (
+		video.readyState >= HAVE_CURRENT_DATA_READY_STATE &&
+		video.currentTime >= 0 &&
+		video.currentTime <= start
+	)
+		return video.currentTime;
+	return start;
+}
+
+export function decodedWebcamSize(
+	video: Pick<
+		HTMLVideoElement,
+		"src" | "currentSrc" | "readyState" | "videoWidth" | "videoHeight"
+	> | null,
+) {
+	if (
+		!video ||
+		!video.currentSrc ||
+		video.currentSrc !== video.src ||
+		video.readyState < HAVE_CURRENT_DATA_READY_STATE ||
+		video.videoWidth <= 0 ||
+		video.videoHeight <= 0
+	)
+		return null;
+	return { width: video.videoWidth, height: video.videoHeight };
+}
+
 /** Older projects only identify recorded webcam footage by its paired filename. */
 export function shouldLoopWebcamSource(
 	videoPath: string | null,

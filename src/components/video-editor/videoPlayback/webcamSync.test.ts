@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	decodedWebcamSize,
 	getWebcamMediaTargetTimeSeconds,
 	getWebcamPreviewTargetTimeSeconds,
+	getWebcamSeekTime,
 	isWebcamMediaSynchronized,
 	isWebcamVisibleAtSourceTime,
 	shouldLoopWebcamSource,
@@ -176,5 +178,52 @@ describe("imported webcam visibility", () => {
 		expect(isWebcamVisibleAtSourceTime(webcam, 4.5)).toBe(true);
 		expect(isWebcamVisibleAtSourceTime({ visibleRanges: [] }, 0)).toBe(false);
 		expect(isWebcamVisibleAtSourceTime({}, 0)).toBe(true);
+	});
+});
+
+describe("webcam startup and source changes", () => {
+	it("keeps a decoded first frame even when the initial seek is clamped back to zero", () => {
+		const video = { duration: 6, currentTime: 0, readyState: 1 };
+		expect(getWebcamSeekTime(0, video)).toBe(1 / 60);
+		video.readyState = 4;
+		for (const landed of [0, 0.001, 1 / 60]) {
+			video.currentTime = landed;
+			const desiredTime = getWebcamSeekTime(0, video);
+			expect(desiredTime).toBe(landed);
+			expect(
+				shouldSeekWebcamMedia({
+					desiredTime,
+					isPlaying: false,
+					isSeeking: false,
+					previousTimelineTime: 0,
+					timelineTime: 0,
+					webcamCurrentTime: landed,
+				}),
+			).toBe(false);
+		}
+	});
+
+	it("still seeks on rewind and respects nonzero targets and short clips", () => {
+		const video = { duration: 6, currentTime: 3, readyState: 4 };
+		expect(getWebcamSeekTime(0, video)).toBe(1 / 60);
+		expect(getWebcamSeekTime(0.007, video)).toBe(0.007);
+		expect(getWebcamSeekTime(0, { ...video, duration: 0.014 })).toBe(0.014);
+		expect(getWebcamSeekTime(0, { ...video, duration: Number.NaN })).toBe(0);
+	});
+
+	it("picks up decoded dimensions without another event and rejects previous media", () => {
+		const video = {
+			src: "camera-b",
+			currentSrc: "camera-b",
+			readyState: 2,
+			videoWidth: 640,
+			videoHeight: 360,
+		};
+		expect(decodedWebcamSize(video)).toEqual({ width: 640, height: 360 });
+		expect(decodedWebcamSize(null)).toBeNull();
+		expect(decodedWebcamSize({ ...video, currentSrc: "camera-a" })).toBeNull();
+		expect(decodedWebcamSize({ ...video, readyState: 1 })).toBeNull();
+		expect(decodedWebcamSize({ ...video, videoWidth: 0 })).toBeNull();
+		expect(decodedWebcamSize({ ...video, videoHeight: 0 })).toBeNull();
 	});
 });
