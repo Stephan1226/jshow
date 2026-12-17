@@ -5,9 +5,9 @@ import { join } from "node:path";
 import ffprobe from "ffprobe-static";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-// Compile and execute the production PCM queue, with synthetic samples only.
+// Compile the production recorder with synthetic audio and video samples only.
 // This suite never requests screen, camera, or microphone access.
-describe.skipIf(process.platform !== "darwin")("native recording audio continuity", () => {
+describe.skipIf(process.platform !== "darwin")("native recording track continuity", () => {
 	let directory: string;
 	let executable: string;
 	beforeAll(() => {
@@ -18,6 +18,10 @@ describe.skipIf(process.platform !== "darwin")("native recording audio continuit
 			"utf8",
 		);
 		const queueSource = source.slice(0, source.indexOf("final class RecorderService"));
+		const timingProbe = readFileSync(
+			new URL("../../scripts/fixtures/RecordingTrackTimes.swift", import.meta.url),
+			"utf8",
+		);
 		writeFileSync(
 			join(directory, "main.swift"),
 			`${queueSource}
@@ -25,13 +29,16 @@ func check(_ condition: Bool, _ reason: String) {
     if !condition { fputs("FAIL: \\(reason)\\n", stderr); exit(2) }
 }
 func sample(_ time: Double, frames: Int = 4800, value: Float = 0.25) -> CMSampleBuffer {
+    sample(at: CMTime(seconds: time, preferredTimescale: 48000), frames: frames, value: value)
+}
+func sample(at start: CMTime, frames: Int = 4800, value: Float = 0.25) -> CMSampleBuffer {
     let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
     let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames))!
     pcm.frameLength = AVAudioFrameCount(frames)
     for channel in 0..<2 {
         for index in 0..<frames { pcm.floatChannelData![channel][index] = value }
     }
-    var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 48000), presentationTimeStamp: CMTime(seconds: time, preferredTimescale: 48000), decodeTimeStamp: .invalid)
+    var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 48000), presentationTimeStamp: start, decodeTimeStamp: .invalid)
     var buffer: CMSampleBuffer?
     check(CMSampleBufferCreate(allocator: kCFAllocatorDefault, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil, formatDescription: format.formatDescription, sampleCount: frames, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &buffer) == noErr, "create PCM sample")
     check(CMSampleBufferSetDataBufferFromAudioBufferList(buffer!, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: 0, bufferList: pcm.audioBufferList) == noErr, "attach PCM data")
@@ -63,8 +70,9 @@ extension ScreenCaptureRecorder {
         return self.adjustedPresentationTime(for: sample(100 + value), outputType: outputType)!
     }
     func simulateInterruptedStream(_ path: String, interrupt: Bool = true, elapsed: Double = 0.5) throws {
-        let writer = try AVAssetWriter(url: URL(fileURLWithPath: path), fileType: .mp4)
-        let video = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 16, AVVideoHeightKey: 16])
+        let writer = try Self.makeVideoWriter(url: URL(fileURLWithPath: path), fileType: .mp4)
+        let hint = try CMVideoFormatDescription(videoCodecType: CMFormatDescription.MediaSubType(rawValue: kCVPixelFormatType_32BGRA), width: 16, height: 16)
+        let video = Self.makeVideoInput(outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 16, AVVideoHeightKey: 16], sourceVideoFormat: hint)
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 16, kCVPixelBufferHeightKey as String: 16])
         let audio = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 160000])
         let realtime = CommandLine.arguments.count < 4 || CommandLine.arguments[3] != "buffered"
@@ -118,7 +126,14 @@ extension ScreenCaptureRecorder {
         self.deliverAudioSampleBuffer(empty!, of: .audio, from: nil)
     }
 }
+${timingProbe}
 func run(_ mode: String) async {
+    if mode == "video-ticks" {
+        let variant = CommandLine.arguments[3]
+        try! await ScreenCaptureRecorder().simulateVideoTicks(CommandLine.arguments[2],
+            crop: variant == "crop", exactEnd: variant == "exact-end")
+        return
+    }
     if mode == "empty-callback" {
         let recorder = ScreenCaptureRecorder()
         try! recorder.simulateInterruptedStream(CommandLine.arguments[2], interrupt: false)
@@ -306,6 +321,89 @@ dispatchMain()
 		expect(result.stderr).not.toContain("CAPTURE_INTERRUPTED");
 	});
 
+	function inspectTracks(output: string) {
+		const probe = spawnSync(
+			ffprobe.path,
+			[
+				"-v",
+				"error",
+				"-show_entries",
+				"stream=codec_type,time_base,start_time,duration:frame=media_type,pts,pkt_pts",
+				"-of",
+				"json",
+				output,
+			],
+			{ encoding: "utf8", timeout: 10_000 },
+		);
+		expect(probe.status, probe.stderr).toBe(0);
+		const {
+			streams,
+			frames,
+		}: {
+			streams: {
+				codec_type: string;
+				time_base: string;
+				start_time: string;
+				duration: string;
+			}[];
+			frames: { media_type: string; pts?: number; pkt_pts?: number }[];
+		} = JSON.parse(probe.stdout);
+		expect(streams.map((stream) => stream.codec_type).sort()).toEqual(["audio", "video"]);
+		const video = streams.find((stream) => stream.codec_type === "video")!;
+		const audio = streams.find((stream) => stream.codec_type === "audio")!;
+		expect(video.time_base).toBe("1/60000");
+		expect(audio.time_base).toBe("1/48000");
+		const end = (stream: typeof video) => Number(stream.start_time) + Number(stream.duration);
+		const startDelta = Math.abs(Number(video.start_time) - Number(audio.start_time));
+		const endDelta = Math.abs(end(video) - end(audio));
+		console.info("A/V track differences (seconds)", { startDelta, endDelta });
+		// Allow one AAC packet and one movie edit-list tick of rounding.
+		const tolerance = 1024 / 48000 + 1 / 600;
+		expect(startDelta).toBeLessThan(tolerance);
+		expect(endDelta).toBeLessThan(tolerance);
+		// ffprobe 4 reports pkt_pts, newer versions use pts. Never infer a missing timestamp.
+		const ticks = frames
+			.filter((frame) => frame.media_type === "video")
+			.map((frame) => frame.pts ?? frame.pkt_pts);
+		expect(ticks[0]).toBe(0);
+		for (let i = 1; i < ticks.length; ++i) expect(ticks[i]).toBeGreaterThan(ticks[i - 1]!);
+		return { streams, ticks };
+	}
+
+	it.each([
+		"display",
+		"crop",
+	])("writes strictly increasing MP4 ticks for burst frames (%s)", (mode) => {
+		const output = join(directory, `ticks-${mode}.mp4`);
+		const result = spawnSync(executable, ["video-ticks", output, mode], {
+			encoding: "utf8",
+			timeout: 15_000,
+		});
+		expect(result.status, result.stderr).toBe(0);
+		const { ticks } = inspectTracks(output);
+		expect(ticks.slice(0, 8)).toEqual([0, 2000, 4000, 4002, 6000, 8000, 10000, 12000]);
+		expect(ticks).toHaveLength(10);
+		expect(ticks[8]).toBeGreaterThan(60_000);
+	}, 30_000);
+
+	it("preserves the end of the last frame in the MP4 edit list", () => {
+		const output = join(directory, "exact-end.mp4");
+		const result = spawnSync(executable, ["video-ticks", output, "exact-end"], {
+			encoding: "utf8",
+			timeout: 15_000,
+		});
+		expect(result.status, result.stderr).toBe(0);
+		const probe = spawnSync(
+			ffprobe.path,
+			["-v", "error", "-show_entries", "stream=time_base,duration_ts", "-of", "json", output],
+			{ encoding: "utf8", timeout: 5_000 },
+		);
+		expect(probe.status, probe.stderr).toBe(0);
+		expect(JSON.parse(probe.stdout).streams).toMatchObject([
+			{ time_base: "1/60000", duration_ts: 172_899 },
+		]);
+	}, 25_000);
+
 	// Allow both bounded native processes to finish under the full suite's CPU load.
 	it.each([
 		"realtime",
@@ -317,13 +415,8 @@ dispatchMain()
 			timeout: 15_000,
 		});
 		expect(result.status, result.stderr).toBe(0);
-		const probe = spawnSync(
-			ffprobe.path,
-			["-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "json", output],
-			{ encoding: "utf8", timeout: 10_000 },
-		);
-		expect(probe.status, probe.stderr).toBe(0);
-		for (const stream of JSON.parse(probe.stdout).streams) {
+		const { streams } = inspectTracks(output);
+		for (const stream of streams) {
 			expect(Number(stream.duration)).toBeGreaterThanOrEqual(5);
 			expect(Number(stream.duration)).toBeLessThan(7);
 		}

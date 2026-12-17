@@ -122,9 +122,12 @@ function inspectTake(file) {
 		),
 	);
 	assert.equal(frames.length, Number(video.nb_read_frames));
+	assert.equal(video.time_base, "1/60000");
+	let shortestStep = Infinity;
 	for (let i = 1; i < frames.length; ++i) {
 		const step = Number(frames[i].pts_time) - Number(frames[i - 1].pts_time);
 		assert(step > 0 && step < 0.4, "Unexpected timestamp step " + step + " at frame " + i);
+		shortestStep = Math.min(shortestStep, step);
 	}
 	assert.equal(others.length, 0);
 	assert.equal(video.codec_name, "h264");
@@ -182,12 +185,19 @@ function inspectTake(file) {
 		} else after++;
 	}
 	const resumeAt = Number(frames[before]?.pts_time);
-	console.log({ before, after, resumeAt, duration: video.duration });
+	console.log({
+		before,
+		after,
+		resumeAt,
+		duration: video.duration,
+		timeBase: video.time_base,
+		shortestStep,
+	});
 	assert(before >= 15 && after >= 15, "Need frames on both sides of the pause");
 	// The synthetic input emits continuously, including while paused.
 	const gap = Number(video.duration) - (before + after) / 30;
 	assert(Math.abs(gap) < 0.45, "Unexpected recording clock gap " + gap);
-	return resumeAt;
+	return { resumeAt, trackDuration: Number(video.duration) };
 }
 
 // Match the bundled Tahoe arrow whether Vite inlines its SVG or emits a file.
@@ -422,7 +432,7 @@ async function verifyRecording() {
 		pattern.some((line) => /^Fixture pause generated=[1-9]\d* accepted=0$/.test(line)),
 		"Expected submitted and rejected frames during the manual pause",
 	);
-	const resumeAt = inspectTake(file);
+	const { resumeAt, trackDuration } = inspectTake(file);
 	// Loading a poster alone is insufficient. Play across the pause cut
 	// using the actual transport and check the media clock and frame count.
 	const play = editor.locator("[data-playback-toggle]");
@@ -448,6 +458,7 @@ async function verifyRecording() {
 		window.recordedPlayback = () => ({
 			...presented,
 			time: video.currentTime,
+			duration: video.duration,
 			frames: video.getVideoPlaybackQuality().totalVideoFrames - initial,
 			connected: video.isConnected,
 		});
@@ -474,7 +485,15 @@ async function verifyRecording() {
 	// The clip is only a few seconds long. Let playback reach EOF instead
 	// of risking a second Play when the UI crosses the last frame.
 	await expect(play).toHaveAttribute("aria-label", "Play", { timeout: 10000 });
-	console.log("PASS · Editor presented frames on both sides of the pause", await position());
+	const playbackEnd = await position();
+	// The editor rounds clip boundaries to milliseconds. Compare that endpoint
+	// to the playable track before sending either export to the native renderer.
+	const clipEndMs = Math.round(playbackEnd.duration * 1000);
+	assert(
+		Math.abs(clipEndMs - trackDuration * 1000) <= 1,
+		`Editor clip ends at ${clipEndMs}ms, video track ends at ${trackDuration * 1000}ms`,
+	);
+	console.log("PASS · Editor presented frames on both sides of the pause", playbackEnd);
 	const info = JSON.parse(await readFile(file.replace(/\.mp4$/, ".jshow-session.json"), "utf8"));
 	assert.equal(info.videoFileName, kept);
 	assert.equal(info.captureSourceKind, "screen");
