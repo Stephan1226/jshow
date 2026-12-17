@@ -1,11 +1,13 @@
 # 작업 중인 Mac과 E2E 분리하기
 
-[macOS E2E](https://github.com/Stephan1226/jshow/actions/workflows/macos-e2e.yml)에서 **Run workflow**를 선택한다. 검토한 브랜치와 그 커밋의 40자리 SHA, 아래 범위를 지정한다. 최초 등록 때는 GitHub의 수동 실행 규칙에 따라 워크플로가 기본 브랜치에 먼저 있어야 한다. 매 실행마다 GitHub가 준비한 별도 Apple Silicon macOS 15 VM을 사용한다. GitHub CLI에서도 같은 작업을 요청할 수 있다.
+[macOS E2E](https://github.com/Stephan1226/jshow/actions/workflows/macos-e2e.yml)에서 **Run workflow**를 선택한다. 검토한 브랜치와 그 커밋의 40자리 SHA, 아래 범위를 지정한다. 최초 등록 때는 GitHub의 수동 실행 규칙에 따라 워크플로가 기본 브랜치에 먼저 있어야 한다. 매 실행마다 [GitHub가 제공하는 별도 Apple Silicon VM](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)을 사용한다. `macos`의 기본값은 `macos-15`이고 필요하면 `macos-26`을 선택한다. 체크아웃 전에 커밋, 호스팅 환경, CPU 아키텍처와 실제 OS 주 버전이 일치하는지 확인한다. GitHub CLI에서도 같은 작업을 요청할 수 있다.
 
 ```sh
 gh workflow run macos-e2e.yml -R Stephan1226/jshow --ref "$(git branch --show-current)" -f expected_sha="$(git rev-parse HEAD)" -f suite=desktop
 gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 ```
+
+## 검사 범위
 
 `ui`는 타입과 번역을 확인한 뒤 Vite와 Chromium으로 화면 동작을 검사한다. 데스크톱 API는 테스트 코드가 대신한다. Electron, Rust, Swift 빌드와 GPU 진단을 생략한다. GIF 최적화 검사는 FFmpeg와 FFprobe를 소스에서 빌드한다. 네이티브 동작을 변경했을 때는 해당 Electron 범위도 실행한다.
 
@@ -32,7 +34,20 @@ gh run list -R Stephan1226/jshow --workflow macos-e2e.yml --limit 5
 
 ## VM 배정 전 종료된 경우
 
-GitHub의 macOS 대기열이 길면 VM을 배정받기 전에 작업이 종료될 수 있다. 실행 화면에서 시작한 단계가 하나도 없고 `The job was not acquired by Runner`라고 표시되면 **Re-run jobs**를 선택하거나 `gh run rerun <실행 번호> -R Stephan1226/jshow`로 같은 커밋을 다시 요청할 수 있다. 테스트가 실제로 실패한 경우에는 실패한 단계의 로그와 원인을 확인하고 수정한 커밋에서 다시 검사한다. VM이 배정되지 않아도 작업용 Mac에서는 앱을 실행하지 않는다.
+실행한 단계가 전혀 없고 `The job was not acquired by Runner`가 표시되면 **Re-run jobs**에서 같은 커밋과 OS로 다시 요청한다. 명령줄에서는 `gh run rerun <실행 번호> -R Stephan1226/jshow`를 쓴다. 두 이미지 모두 배정이 늦어질 수 있다.
+
+같은 검사를 다른 버전에서 확인하려면 원래 실행의 브랜치와 커밋을 그대로 지정해 **새로** 요청한다. 다음은 macOS 15에서 배정을 받지 못한 `desktop` 검사를 macOS 26에서 실행하는 예다. 다른 범위는 `suite`와 사용한 추가 입력도 원래 실행과 일치시킨다.
+
+```sh
+repo=Stephan1226/jshow
+printf '기존 실행 번호를 입력하세요\n'
+read -r run_id
+branch=$(gh run view "$run_id" -R "$repo" --json headBranch --jq .headBranch) &&
+revision=$(gh run view "$run_id" -R "$repo" --json headSha --jq .headSha) &&
+gh workflow run macos-e2e.yml -R "$repo" --ref "$branch" -f expected_sha="$revision" -f suite=desktop -f macos=macos-26
+```
+
+브랜치가 다른 커밋을 가리키면 체크아웃 전에 중단한다. 실행 이름에서 선택한 이미지를, 실행 요약에서 실제 macOS 버전을 확인한다. 실제 검사 단계에서 실패하면 해당 환경의 실패로 남기고 원인을 조사한다. 다른 OS에서 통과한 결과는 따로 기록한다. VM이 배정되지 않아도 작업용 Mac에서 앱을 열지 않는다.
 
 ## 음성 인식 검사 해석
 
