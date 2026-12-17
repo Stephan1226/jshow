@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-for (const failure of ["once", "timeout", "always"] as const) {
-	test(`native atlas handles a Tahoe cursor that fails to load ${failure}`, async ({ page }) => {
+for (const failure of ["once", "timeout", "always", "missing-move"] as const) {
+	test(`native atlas handles a failed cursor image (${failure})`, async ({ page }) => {
 		test.setTimeout(90000);
 		await page.route("**/cursor-recovery.html", (route) =>
 			route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" }),
@@ -29,7 +29,11 @@ for (const failure of ["once", "timeout", "always"] as const) {
 			);
 			// Fail just the selected image. In the timeout case let the real
 			// image deadline expire. The retry must decode the original SVG.
-			const sent = new URL(cursorSetAssets.tahoe.arrow.url, location.href).href;
+			// Only Windows 11 supplies "move". Even if its initial load fails,
+			// an already mounted preview needs a slot for the recovered sprite.
+			const style = failure === "missing-move" ? "windows11" : "tahoe";
+			const key = failure === "missing-move" ? "move" : "arrow";
+			const sent = new URL(cursorSetAssets[style][key]!.url, location.href).href;
 			const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
 			let attempts = 0;
 			Object.defineProperty(HTMLImageElement.prototype, "src", {
@@ -48,15 +52,15 @@ for (const failure of ["once", "timeout", "always"] as const) {
 			});
 			try {
 				await registry.preloadCursorAssets();
-				const missing = registry.hasCursorStyleLoadFailure("tahoe");
-				const initial = registry.getCursorAsset("arrow");
-				const hand = registry.loadedCursorSetAssets.tahoe?.pointer;
-				const overlay = new PixiCursorOverlay({ style: "tahoe" });
+				const missing = registry.hasCursorStyleLoadFailure(style);
+				const initial = registry.getStatefulCursorAsset(style, key);
+				const hand = registry.loadedCursorSetAssets[style]?.pointer;
+				const overlay = new PixiCursorOverlay({ style });
 				const update = () =>
 					overlay.update(
 						[
-							{ timeMs: 0, cx: 0.5, cy: 0.5 },
-							{ timeMs: 1000, cx: 0.5, cy: 0.5 },
+							{ timeMs: 0, cx: 0.5, cy: 0.5, cursorType: key },
+							{ timeMs: 1000, cx: 0.5, cy: 0.5, cursorType: key },
 						],
 						500,
 						{ x: 0, y: 0, width: 1920, height: 1080 },
@@ -67,14 +71,14 @@ for (const failure of ["once", "timeout", "always"] as const) {
 				const { visuals } = overlay as unknown as {
 					visuals: import("../../src/components/video-editor/videoPlayback/cursorOverlayVisuals").CursorOverlayVisuals;
 				};
-				const sprite = visuals.cursorSprites.arrow!;
-				const shadow = visuals.cursorShadowSprites.arrow!;
+				const sprite = visuals.cursorSprites[key]!;
+				const shadow = visuals.cursorShadowSprites[key]!;
 				const startedOnFallback = sprite.visible && sprite.texture === initial.texture;
 				const atlases = await Promise.all([
-					renderer.buildNativeCursorAtlas("tahoe"),
-					renderer.buildNativeCursorAtlas("tahoe"),
+					renderer.buildNativeCursorAtlas(style),
+					renderer.buildNativeCursorAtlas(style),
 				]);
-				const after = registry.getCursorAsset("arrow");
+				const after = registry.getStatefulCursorAsset(style, key);
 				update();
 				const previewMatches = [sprite, shadow].every(
 					(layer) =>
@@ -84,7 +88,8 @@ for (const failure of ["once", "timeout", "always"] as const) {
 				);
 				const diagnostics: string[] = [];
 				const drawable = await prepareExportCursorAssets({
-					cursorTelemetry: [{ timeMs: 0, cx: 0.5, cy: 0.5 }],
+					cursorStyle: style,
+					cursorTelemetry: [{ timeMs: 0, cx: 0.5, cy: 0.5, cursorType: key }],
 					onDiagnostic: (event) => diagnostics.push(event),
 				});
 				overlay.destroy();
@@ -96,14 +101,14 @@ for (const failure of ["once", "timeout", "always"] as const) {
 					sameResource: after.texture.source.resource === after.image,
 					missing,
 					attempts,
-					recovered: !registry.hasCursorStyleLoadFailure("tahoe"),
+					recovered: !registry.hasCursorStyleLoadFailure(style),
 					changed: initial !== after,
-					preserved: !!hand && hand === registry.loadedCursorSetAssets.tahoe?.pointer,
+					preserved: !!hand && hand === registry.loadedCursorSetAssets[style]?.pointer,
 					valid: atlases.every(
 						(atlas) =>
 							atlas?.dataUrl.startsWith("data:image/png") &&
 							atlas.entries.some(
-								(entry) => entry.cursorType === "arrow" && entry.width > 0,
+								(entry) => entry.cursorType === key && entry.width > 0,
 							),
 					),
 				};

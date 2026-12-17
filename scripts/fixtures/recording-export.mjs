@@ -146,25 +146,30 @@ export async function exportRecordingWithCaptions({ editor, app, profile, file, 
 		);
 	// Each input column is a solid color. A vertical difference around
 	// the cursor isolates it even when the moving white bar is underneath.
-	const cursorEnergy = [0.15, 0.65, 1.1].map((at) => {
-		const pixels = sample(clean, at);
-		assert.equal(pixels.length, 640 * 360 * 3);
-		let sum = 0;
-		for (let y = 75; y < 130; y++)
-			for (let x = 530; x < 585; x++) {
-				const contrast = pixels[(y * 640 + x) * 3] - pixels[(55 * 640 + x) * 3];
-				if (Math.abs(contrast) > 8) sum += contrast * contrast;
-			}
-		return Math.round(Math.sqrt(sum));
-	});
-	const [visible, fading, hidden] = cursorEnergy;
-	console.log("Cursor contrast before, during and after idle fade", cursorEnergy);
-	assert(
-		visible > 300 &&
-			fading > visible * 0.06 &&
-			fading < visible * 0.7 &&
-			hidden < visible * 0.06,
-	);
+	for (const [label, output] of [
+		["burned", burned],
+		["clean", clean],
+	]) {
+		const cursorEnergy = [0.15, 0.65, 1.1].map((at) => {
+			const pixels = sample(output, at);
+			assert.equal(pixels.length, 640 * 360 * 3);
+			let sum = 0;
+			for (let y = 75; y < 130; y++)
+				for (let x = 530; x < 585; x++) {
+					const contrast = pixels[(y * 640 + x) * 3] - pixels[(55 * 640 + x) * 3];
+					if (Math.abs(contrast) > 8) sum += contrast * contrast;
+				}
+			return Math.round(Math.sqrt(sum));
+		});
+		const [visible, fading, hidden] = cursorEnergy;
+		console.log("Cursor contrast before, during and after idle fade", label, cursorEnergy);
+		assert(
+			visible > 300 &&
+				fading > visible * 0.06 &&
+				fading < visible * 0.7 &&
+				hidden < visible * 0.06,
+		);
+	}
 	const changedByTime = [];
 	for (const at of [0.05, 0.87, 1.2, 2.25]) {
 		const a = sample(burned, at),
