@@ -66,7 +66,6 @@ export function useExportSession() {
 		setIsOptimizingGif,
 		isExporting,
 		setIsExporting,
-		showLocalExportCard: isExporting || Boolean(exportError || exportedFilePath),
 		exportProgress,
 		setExportProgress,
 		exportError,

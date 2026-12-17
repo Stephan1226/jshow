@@ -528,10 +528,7 @@ export function EditorShell(props: Props) {
 			)}
 
 			{editorDialogs}
-			<Toaster
-				className="pointer-events-auto"
-				avoidBottomEnd={exportSession.showLocalExportCard}
-			/>
+			<Toaster className="pointer-events-auto" />
 		</>
 	);
 }

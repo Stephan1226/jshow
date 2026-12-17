@@ -2,13 +2,17 @@ import { type ComponentProps, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Toaster } from "@/components/ui/toast";
 import { loadEditorPreferences } from "@/components/video-editor/editorPreferences";
-import { showCaptionSidecarWarning } from "@/components/video-editor/export/exportRunnerSupport";
+import {
+	showCaptionSidecarWarning,
+	trackOmittedExportLayers,
+} from "@/components/video-editor/export/exportRunnerSupport";
 import { useExportSession } from "@/components/video-editor/export/useExportSession";
 import { useExportSettings } from "@/components/video-editor/export/useExportSettings";
 import { useExportStatusViewModel } from "@/components/video-editor/export/useExportStatusViewModel";
 import { EditorExportMenu } from "@/components/video-editor/layout/EditorExportMenu";
 import { I18nProvider, useI18n } from "@/contexts/I18nContext";
 import type { ExportProgress } from "@/lib/exporter";
+import { RENDERER_LAYER_OMITTED_EVENT } from "@/lib/exporter/rendererMedia";
 import packageJson from "../../package.json";
 import "@/index.css";
 import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
@@ -74,12 +78,7 @@ function Fixture() {
 	]);
 	return (
 		<main className="p-8 flex justify-end">
-			{query.has("warning") && (
-				<Toaster
-					className="pointer-events-auto"
-					avoidBottomEnd={exportSession.showLocalExportCard}
-				/>
-			)}
+			{query.has("warning") && <Toaster className="pointer-events-auto" />}
 			{query.has("finish-save") && (
 				<button
 					type="button"
@@ -88,6 +87,12 @@ function Fixture() {
 							`/tmp/export.${exportSettings.exportFormat}`,
 						);
 						exportSession.setIsExporting(false);
+						if (query.has("stack")) {
+							const layers = trackOmittedExportLayers(() => undefined);
+							layers.onDiagnostic(RENDERER_LAYER_OMITTED_EVENT, { asset: "webcam" });
+							layers.onDiagnostic(RENDERER_LAYER_OMITTED_EVENT, { asset: "cursor" });
+							layers.warnIfOmitted({ success: true });
+						}
 						if (query.has("warning"))
 							showCaptionSidecarWarning({
 								success: true,

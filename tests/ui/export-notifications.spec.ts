@@ -30,3 +30,62 @@ for (const width of [800, 1440]) {
 		await expect(warning).toBeInViewport({ ratio: 1 });
 	});
 }
+
+for (const [width, height] of [
+	[400, 300],
+	[800, 600],
+	[1440, 900],
+]) {
+	test(`focused export warnings stay clear of controls at ${width}×${height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await page.goto("/tests/ui/export-progress.html?modern&saving&finish-save&warning&stack");
+		const activity = page.getByRole("region", { name: "Export", exact: true });
+		await expect(activity.getByRole("progressbar")).toBeVisible({ timeout: 30000 });
+		await page.getByRole("button", { name: "Finish saving", exact: true }).click();
+		await expect(activity.getByText("Export complete", { exact: true })).toBeVisible();
+		const alerts = page.getByRole("alertdialog");
+		const area = page.locator('[data-slot="toast-region"]');
+		await alerts.first().focus();
+		await expect(area).toHaveAttribute("data-expanded", "true");
+		await expect(alerts).toHaveCount(3);
+		for (let index = 0; index < 3; index++) {
+			const alert = alerts.nth(index);
+			await alert.focus();
+			await expect(alert).toBeFocused();
+			await expect(alert).toBeInViewport();
+			await expect
+				.poll(() =>
+					alert.evaluate((node) => {
+						const rect = node.getBoundingClientRect();
+						const parent = node.closest('[data-slot="toast-region"]')!;
+						const area = parent.getBoundingClientRect();
+						const clipped = getComputedStyle(parent).overflowY === "auto";
+						const top = clipped ? Math.max(rect.top, area.top) : rect.top;
+						const bottom = clipped ? Math.min(rect.bottom, area.bottom) : rect.bottom;
+						const card = document
+							.querySelector(".editor-export-card")!
+							.getBoundingClientRect();
+						const underPointer = document.elementFromPoint(
+							rect.x + rect.width / 2,
+							(top + bottom) / 2,
+						);
+						return (
+							rect.left >= 64 &&
+							top >= 56 &&
+							bottom > top &&
+							(rect.right <= card.left || bottom <= card.top) &&
+							node.contains(underPointer)
+						);
+					}),
+				)
+				.toBe(true);
+		}
+		await activity.hover();
+		await expect(area).toHaveAttribute("data-expanded", "true");
+		await activity.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(activity).toHaveCount(0);
+		await expect(alerts.first()).toBeVisible();
+	});
+}

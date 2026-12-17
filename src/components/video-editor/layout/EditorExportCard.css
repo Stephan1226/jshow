@@ -168,3 +168,46 @@
 .editor-export-card .progress-bar__track {
 	height: 6px;
 }
+
+/* Both overlays are body portals. Reserve the card's column while it is
+   mounted, leaving the tool rail and the title bar available. */
+body:has(> .editor-export-card) [data-slot="toast-region"] {
+	inset-inline-end: 416px;
+	min-width: 0;
+	width: min(var(--toast-width), calc(100vw - 496px));
+}
+
+/* At high window zoom the columns no longer fit. Let a focused or hovered
+   stack scroll independently above the card instead of crossing its buttons. */
+@media (width < 800px) {
+	.editor-export-card {
+		max-height: calc(50dvh - 16px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	body:has(> .editor-export-card) [data-slot="toast-region"] {
+		inset-inline-end: 16px;
+		inset-block-end: calc(50dvh + 16px);
+		width: min(var(--toast-width), calc(100vw - 96px));
+		max-height: calc(50dvh - 76px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	body:has(> .editor-export-card) [data-slot="toast"] {
+		position: relative;
+		height: auto;
+		transform: none;
+	}
+
+	body:has(> .editor-export-card)
+		[data-slot="toast"]:not([data-frontmost="true"]):not([data-expanded="true"]),
+	body:has(> .editor-export-card) [data-slot="toast"][data-hidden="true"] {
+		display: none;
+	}
+
+	body:has(> .editor-export-card) [data-slot="toast"] + [data-slot="toast"] {
+		margin-block-start: 8px;
+	}
+}
