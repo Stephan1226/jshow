@@ -7,6 +7,14 @@ import { _electron as electron, expect } from "@playwright/test";
 import { fixtureEnvironment } from "./fixtures/environment.mjs";
 import { checkFixtureProfile, quitElectron } from "./fixtures/quit-electron.mjs";
 
+// Preserve the error while keeping local file capabilities out of CI logs.
+function redactMedia(text) {
+	return text.replace(
+		/https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/video\?\S+/gi,
+		"[local video]",
+	);
+}
+
 await mkdir(".tmp", { recursive: true });
 const profile = await mkdtemp(path.join(await realpath(os.tmpdir()), "jshow-e2e-"));
 const media = path.join(profile, "recordings", "screen 한글 #1 + 01.mp4");
@@ -41,9 +49,9 @@ try {
 	await checkFixtureProfile(app, profile);
 	const page = await app.firstWindow({ timeout: 20000 });
 	const failures = [];
-	page.on("pageerror", (error) => failures.push(error.message));
+	page.on("pageerror", (error) => failures.push(redactMedia(error.message)));
 	page.on("console", (message) => {
-		if (message.type() === "error") failures.push(message.text().slice(0, 220));
+		if (message.type() === "error") failures.push(redactMedia(message.text()).slice(0, 220));
 	});
 	const runtime = await app.evaluate(({ app }) => ({
 		version: app.getVersion(),
@@ -109,6 +117,8 @@ try {
 	await page.keyboard.press("Escape");
 	// Exercise the local media server and the real project library, including a
 	// fresh load of the same recording after the first preview is discarded.
+	// A user who prefers reduced motion intentionally gets the static thumbnail.
+	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	const card = home.getByRole("button", { name: "Hover sample", exact: true });
@@ -117,7 +127,7 @@ try {
 	let previousLoad = "";
 	for (let pass = 0; pass < 2; pass++) {
 		await card.hover();
-		// Never print a local capability URL to the runner log, including on failure.
+		// Report only the URL checks and load ID if a preview fails.
 		const read = () =>
 			hover.evaluateAll((items, file) => {
 				const host = items[0];
@@ -157,6 +167,7 @@ try {
 	}
 	await page.keyboard.press("Escape");
 	await expect(home).toHaveCount(0);
+	await page.emulateMedia({ reducedMotion: null });
 	await assertRevealed(media);
 	console.log(
 		"PASS · Hovered a saved local project twice, with fresh playback and the active recording unchanged",
@@ -240,7 +251,7 @@ try {
 				.poll(() => permissionWindow.evaluate((win) => win.isVisible()), { timeout: 15000 })
 				.toBe(true);
 			await permissionWindow.dispose();
-			permissions.on("pageerror", (error) => failures.push(error.message));
+			permissions.on("pageerror", (error) => failures.push(redactMedia(error.message)));
 			const dialog = permissions.getByRole("dialog", { name: "Permissions", exact: true });
 			await expect(dialog).toBeVisible({ timeout: 15000 });
 			assert.equal(new URL(permissions.url()).searchParams.get("permissionsOnly"), "1");
@@ -290,11 +301,11 @@ try {
 } catch (error) {
 	for (const page of app?.windows() ?? []) {
 		console.error(
-			(
+			redactMedia(
 				await page
 					.locator("body")
 					.innerText({ timeout: 2000 })
-					.catch(() => "")
+					.catch(() => ""),
 			).slice(0, 600),
 		);
 		await page
