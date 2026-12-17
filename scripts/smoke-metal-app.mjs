@@ -153,6 +153,8 @@ try {
 		"ultrafast",
 		"-pix_fmt",
 		"yuv420p",
+		"-bsf:v",
+		"h264_metadata=colour_primaries=1:transfer_characteristics=13:matrix_coefficients=1",
 		"-video_track_timescale",
 		"60000",
 		"-movie_timescale",
