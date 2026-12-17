@@ -101,6 +101,36 @@ try {
 		"1",
 		bg,
 	);
+	// Neither the 642×362 output nor its 321×181 chroma plane tiles
+	// evenly. Verify the right/bottom edge after a real encode/decode.
+	const corner = render("partial-groups", {
+		width: 642,
+		height: 362,
+		durationSec: 0.2,
+		offsetX: 0,
+		offsetY: 0,
+		contentWidth: 320,
+		contentHeight: 362,
+		// A stationary shutter exercises prepareLuma through the last
+		// output row without blurring the reference colors.
+		zoomTelemetry: Array.from({ length: 6 }, (_, i) => ({
+			timeMs: (i * 1000) / 30,
+			x: 0,
+			y: 0,
+			scale: 1,
+			pan: [0, 0, 0, 0, 1],
+		})),
+		shadowIntensity: 0,
+		borderRadius: 0,
+	});
+	color(corner(0, 128, 64), 0, "video in first groups");
+	color(corner(5, 128, 361), 0, "last camera luma row");
+	assert(
+		corner(5, 280, 361).every((channel) => channel > 220),
+		"white marker on last row",
+	);
+	color(corner(5, 641, 361), 1, "last chroma block");
+	console.log("PASS · Nonaligned luma and chroma edges at 642×362");
 	const atlas = file("pointer.png");
 	convert("-f", "lavfi", "-i", "color=lime:s=48x48", "-frames:v", "1", atlas);
 	const pixel = render("layout", {

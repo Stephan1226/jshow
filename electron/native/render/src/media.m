@@ -17,6 +17,7 @@
     AVAssetWriterInput *input;
     AVAssetWriterInputPixelBufferAdaptor *adaptor;
     id<MTLDevice> device;
+    BOOL uniformGroups;
     id<MTLCommandQueue> queue;
     id<MTLComputePipelineState> composite, prepareLuma, drawIdle, softenIdle;
     id<MTLTexture> idleA, idleB;
@@ -117,7 +118,7 @@ static id<MTLTexture> imageTexture(id<MTLDevice> device, const char *path, BOOL 
                                                           height:height
                                                        mipmapped:NO];
     desc.usage = MTLTextureUsageShaderRead;
-    desc.storageMode = MTLStorageModeShared;
+    desc.storageMode = device.hasUnifiedMemory ? MTLStorageModeShared : MTLStorageModeManaged;
     id<MTLTexture> texture = [device newTextureWithDescriptor:desc];
     [texture replaceRegion:MTLRegionMake2D(0, 0, width, height)
                mipmapLevel:0
@@ -135,7 +136,7 @@ static id<MTLTexture> captionTexture(id<MTLDevice> device, const uint8_t *pixels
                                                           height:height
                                                        mipmapped:NO];
     desc.usage = MTLTextureUsageShaderRead;
-    desc.storageMode = MTLStorageModeShared;
+    desc.storageMode = device.hasUnifiedMemory ? MTLStorageModeShared : MTLStorageModeManaged;
     id<MTLTexture> texture = [device newTextureWithDescriptor:desc];
     [texture replaceRegion:MTLRegionMake2D(0, 0, width, height)
                mipmapLevel:0
@@ -144,12 +145,19 @@ static id<MTLTexture> captionTexture(id<MTLDevice> device, const uint8_t *pixels
     return texture;
 }
 
-static void dispatchGrid(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipelineState> pipeline,
+static void dispatchGrid(Media *m, id<MTLComputeCommandEncoder> encoder, id<MTLComputePipelineState> pipeline,
                          NSUInteger width, NSUInteger height) {
     NSUInteger columns = pipeline.threadExecutionWidth;
     NSUInteger rows = MIN(8, pipeline.maxTotalThreadsPerThreadgroup / columns);
-    [encoder dispatchThreads:MTLSizeMake(width, height, 1)
-        threadsPerThreadgroup:MTLSizeMake(columns, rows, 1)];
+    MTLSize group = MTLSizeMake(columns, rows, 1);
+    if (m->uniformGroups) {
+        // Guest GPUs can require full groups. The shader discards the
+        // extra threads in the last column and row before touching memory.
+        MTLSize groups = MTLSizeMake((width + columns - 1) / columns, (height + rows - 1) / rows, 1);
+        [encoder dispatchThreadgroups:groups threadsPerThreadgroup:group];
+    } else {
+        [encoder dispatchThreads:MTLSizeMake(width, height, 1) threadsPerThreadgroup:group];
+    }
     [encoder endEncoding];
 }
 
@@ -157,13 +165,25 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
                             const uint8_t *captions, uint32_t captionWidth, uint32_t captionHeight,
                             uint32_t color, float blur) {
     m->device = MTLCreateSystemDefaultDevice();
-    if (!m->device || ![m->device supportsFamily:MTLGPUFamilyApple7])
+    if (!m->device)
         return NO;
+    m->uniformGroups = ![m->device supportsFamily:MTLGPUFamilyApple7];
+    MTLCompileOptions *options = nil;
+    if (m->uniformGroups) {
+#if defined(__arm64__)
+        // The paravirtual GPU on an Apple Silicon Mac does not advertise
+        // Apple7. Keep the same kernels, textures and hardware codec.
+        options = [MTLCompileOptions new];
+        options.preprocessorMacros = @{@"JSHOW_UNIFORM_GROUPS" : @1};
+#else
+        return NO;
+#endif
+    }
     m->queue = [m->device newCommandQueue];
     if (!m->queue || CVMetalTextureCacheCreate(NULL, NULL, m->device, NULL, &m->cache) != kCVReturnSuccess)
         return NO;
     NSError *error = nil;
-    id<MTLLibrary> lib = [m->device newLibraryWithSource:@(metal) options:nil error:&error];
+    id<MTLLibrary> lib = [m->device newLibraryWithSource:@(metal) options:options error:&error];
     if (!lib) {
         report(@"Metal library", error);
         return NO;
@@ -216,8 +236,12 @@ static BOOL prepareGraphics(Media *m, const char *metal, const char *wallpaper, 
     [encoder setBytes:rgb length:sizeof(rgb) atIndex:0];
     uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];
     [encoder setBytes:&use709 length:sizeof(use709) atIndex:1];
-    dispatchGrid(encoder, prepare, m->width, m->height);
+    dispatchGrid(m, encoder, prepare, m->width, m->height);
     if (*wallpaper && blur > 0.01f) {
+        if (!MPSSupportsMTLDevice(m->device)) {
+            report(@"Metal device does not support MPS wallpaper blur", nil);
+            return NO;
+        }
         MPSImageGaussianBlur *filter = [[MPSImageGaussianBlur alloc] initWithDevice:m->device sigma:blur];
         filter.edgeMode = MPSImageEdgeModeClamp;
         id<MTLTexture> blurred = [m->device newTextureWithDescriptor:desc];
@@ -468,7 +492,7 @@ static BOOL rasterizeIdlePointer(Media *m, Pending *job, const float *params) {
     [encoder setTexture:m->atlas atIndex:0];
     [encoder setTexture:m->idleA atIndex:1];
     [encoder setBytes:params length:frameBytes atIndex:0];
-    dispatchGrid(encoder, m->drawIdle, side, side);
+    dispatchGrid(m, encoder, m->drawIdle, side, side);
     for (uint32_t pass = 0; pass < 4; pass++) {
         uint32_t axis = pass / 2;
         encoder = [job->commands computeCommandEncoder];
@@ -479,7 +503,7 @@ static BOOL rasterizeIdlePointer(Media *m, Pending *job, const float *params) {
         [encoder setTexture:pass % 2 ? m->idleA : m->idleB atIndex:1];
         [encoder setBytes:params length:frameBytes atIndex:0];
         [encoder setBytes:&axis length:sizeof(axis) atIndex:1];
-        dispatchGrid(encoder, m->softenIdle, side, side);
+        dispatchGrid(m, encoder, m->softenIdle, side, side);
     }
     return YES;
 }
@@ -506,7 +530,7 @@ static BOOL rasterizeLuma(Media *m, Pending *job, const float *params) {
     [encoder setTexture:CVMetalTextureGetTexture(job->textures[0]) atIndex:0];
     [encoder setTexture:m->screenLuma atIndex:1];
     [encoder setBytes:params length:frameBytes atIndex:0];
-    dispatchGrid(encoder, m->prepareLuma, m->width, m->height);
+    dispatchGrid(m, encoder, m->prepareLuma, m->width, m->height);
     return YES;
 }
 
@@ -563,7 +587,7 @@ void *js_submit(void *context, void *pixel, const float *params, size_t supplied
         [encoder setBytes:&matrix601 length:sizeof(matrix601) atIndex:1];
         uint32_t use709 = [m->transfer isEqualToString:AVVideoTransferFunction_ITU_R_709_2];
         [encoder setBytes:&use709 length:sizeof(use709) atIndex:2];
-        dispatchGrid(encoder, m->composite, m->width / 2, m->height / 2);
+        dispatchGrid(m, encoder, m->composite, m->width / 2, m->height / 2);
         [job->commands commit];
         return (__bridge_retained void *)job;
     }
