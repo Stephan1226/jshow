@@ -144,3 +144,55 @@ for (const scenario of ["initial", "different source", "same source"] as const) 
 		await expect(play).toBeEnabled();
 	});
 }
+
+test("replacing a decoded preview before Pixi finishes loading leaves the replacement usable", async ({
+	page,
+}) => {
+	const failures: string[] = [];
+	page.on("pageerror", (error) => failures.push(error.stack ?? error.message));
+	await page.route("**/preview-detach.html", (route) =>
+		route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" }),
+	);
+	await page.goto("/preview-detach.html");
+	const result = await page.evaluate(async () => {
+		const root = "/src/components/video-editor/videoPlayback/";
+		const {
+			PreviewVideoSource,
+		}: typeof import("../../src/components/video-editor/videoPlayback/previewVideoSource") =
+			await import(root + "previewVideoSource.ts");
+		const decode = (name: string) =>
+			new Promise<HTMLVideoElement>((resolve, reject) => {
+				const video = document.createElement("video");
+				video.muted = true;
+				video.preload = "auto";
+				video.onloadeddata = () => resolve(video);
+				video.onerror = () => reject(new Error("Failed to decode " + name));
+				video.src = "/tests/ui/fixtures/" + name;
+			});
+		const [first, second] = await Promise.all([decode("filmstrip.mp4"), decode("preview.mp4")]);
+		const owner = new PreviewVideoSource();
+		owner.setVideo(first);
+		const old = owner.getSource();
+		// Both media elements are already decoded. Swap in this same task, before
+		// Pixi can finish its asynchronous alpha-mode detection for the first one.
+		owner.setVideo(second);
+		const current = owner.getSource();
+		// Wait for Pixi's shared alpha probe, then allow pending rejection events.
+		await current.load();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		current.update();
+		await second.play();
+		const result = {
+			detached: old.destroyed,
+			current: current.resource === second && !current.destroyed,
+			dimensions:
+				current.pixelWidth === second.videoWidth &&
+				current.pixelHeight === second.videoHeight,
+			playing: !second.paused,
+		};
+		owner.setVideo(null);
+		return result;
+	});
+	expect(failures).toEqual([]);
+	expect(result).toEqual({ detached: true, current: true, dimensions: true, playing: true });
+});
