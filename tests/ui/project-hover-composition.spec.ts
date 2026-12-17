@@ -542,8 +542,18 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 		background.addEventListener("seeking", () => {
 			seeks++;
 		});
+		// Compare only decoded samples with no intervening JavaScript seek.
+		// A correction to the editor timeline is not evidence of a native loop.
+		let lastTime = Number.NaN;
+		const clock = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime")!;
+		Object.defineProperty(background, "currentTime", {
+			...clock,
+			set(value: number) {
+				lastTime = Number.NaN;
+				clock.set!.call(background, value);
+			},
+		});
 		background.currentTime = Math.max(0, background.duration - 0.1);
-		let lastTime = background.currentTime;
 		let wrapped = false;
 		await background.play();
 		const end = performance.now() + 1200;
@@ -570,8 +580,10 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 			}
 			requestAnimationFrame(sample);
 		});
+		Reflect.deleteProperty(background, "currentTime");
 		return { hidden, sampled, seeks, loop: background.loop, wrapped };
 	});
+	console.info("Wallpaper frames sampled", results.sampled, "native wrap", results.wrapped);
 	expect(results.loop).toBe(true);
 	expect(results.wrapped).toBe(true);
 	expect(results.seeks).toBeGreaterThan(0);

@@ -215,6 +215,7 @@ export function WebcamCropControl({
 			video,
 			mediaTargetTime,
 			Math.abs(video.currentTime - mediaTargetTime) > driftThreshold,
+			previewPlaying,
 		);
 
 		if (previewPlaying) {
@@ -234,7 +235,7 @@ export function WebcamCropControl({
 			if (event.type === "progress") {
 				if (
 					video.paused &&
-					video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+					video.readyState >= HTMLMediaElement.HAVE_METADATA &&
 					!video.seeking
 				)
 					syncPreviewMedia();

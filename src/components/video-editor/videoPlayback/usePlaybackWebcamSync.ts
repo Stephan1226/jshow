@@ -144,6 +144,7 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 				timelineTime: targetTime,
 				webcamCurrentTime: webcamVideo.currentTime,
 			}),
+			isPlaying,
 		);
 
 		if (isPlaying) {
@@ -179,7 +180,7 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 			if (event.type === "progress") {
 				if (
 					video.paused &&
-					video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+					video.readyState >= HTMLMediaElement.HAVE_METADATA &&
 					!video.seeking
 				)
 					syncWebcamMedia();

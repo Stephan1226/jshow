@@ -234,6 +234,8 @@ describe("camera seek completion", () => {
 		[1 / 60, 1 / 30],
 		[0.012, 0],
 		[0.012, 0.033],
+		[0.025, 0],
+		[0.2, 0.233],
 	])("does not keep requesting %s after landing at %s", (target, firstSample) => {
 		const writer = createWebcamSeeker();
 		const requests: number[] = [];
@@ -246,7 +248,7 @@ describe("camera seek completion", () => {
 			},
 			set currentTime(time) {
 				requests.push(time);
-				position = time < 1 / 30 ? firstSample : time;
+				position = time === target ? firstSample : time;
 			},
 		};
 		for (let i = 0; i < 6; i++) {
@@ -339,13 +341,37 @@ describe("camera seek completion", () => {
 		}
 	});
 
-	it("still corrects ordinary paused drift if playback advanced before completion", () => {
+	it.each([
+		3, 0.012,
+	])("corrects paused drift at %s if playback advanced before completion", (target) => {
 		const writer = createWebcamSeeker();
 		const video = { currentTime: 0, readyState: 4, seeking: false };
-		writer.sync(video, 3, true);
-		video.currentTime = 3.05;
-		writer.sync(video, 3, true);
-		expect(video.currentTime).toBe(3);
+		writer.sync(video, target, true, true);
+		video.currentTime = target + 0.05;
+		writer.sync(video, target, true, false);
+		expect(video.currentTime).toBe(target);
+	});
+
+	it("waits for seekable metadata and requests an unchanged target once on progress", () => {
+		const writer = createWebcamSeeker();
+		const calls: number[] = [];
+		const video = {
+			seeking: false,
+			readyState: 1,
+			seekable: { length: 0 },
+			get currentTime() {
+				return 0;
+			},
+			set currentTime(value) {
+				calls.push(value);
+			},
+		};
+		writer.sync(video, 1 / 60, true);
+		expect(calls).toEqual([]);
+		video.seekable.length = 1;
+		writer.sync(video, 1 / 60, true);
+		writer.sync(video, 1 / 60, true);
+		expect(calls).toEqual([1 / 60]);
 	});
 
 	it("allows a later seek after rejection, while waiting for pending and decoded frames", () => {

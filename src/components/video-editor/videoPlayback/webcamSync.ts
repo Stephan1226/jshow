@@ -61,7 +61,9 @@ export function getWebcamSeekTime(
 	return start;
 }
 
-type WebcamDecoder = Pick<HTMLMediaElement, "readyState" | "currentTime" | "seeking">;
+type WebcamDecoder = Pick<HTMLMediaElement, "readyState" | "currentTime" | "seeking"> & {
+	seekable?: Pick<TimeRanges, "length">;
+};
 
 /** A seek can land on the closest available sample. Remember that exact
  * result only until the decoder moves, the requested time changes or the
@@ -72,7 +74,10 @@ export function createWebcamSeeker() {
 		reset() {
 			last = null;
 		},
-		sync(video: WebcamDecoder, target: number, shouldSeek: boolean) {
+		sync(video: WebcamDecoder, target: number, shouldSeek: boolean, playing = false) {
+			// A playback clock can advance between a seek and its completion.
+			// Only a paused decoder can report a stable, clamped position.
+			if (playing) last = null;
 			// Even a scrub that needs no write invalidates an older target.
 			if (
 				last &&
@@ -82,13 +87,18 @@ export function createWebcamSeeker() {
 				last = null;
 			}
 			if (video.seeking) return;
-			// A metadata-only camera needs one kick, even at its first legal
-			// timestamp. Only a rejected write or a target change should retry it.
-			if (last && video.readyState < HAVE_CURRENT_DATA_READY_STATE) return;
+			if (video.readyState < HAVE_CURRENT_DATA_READY_STATE) {
+				// An empty seekable range can silently ignore a write. Wait for
+				// progress to expose a legal timestamp before the first attempt.
+				if (video.seekable?.length === 0) {
+					last = null;
+					return;
+				}
+				if (last) return;
+			}
 			// loadeddata/canplay may see a decoded result before seeked is delivered.
 			if (
 				last &&
-				target <= FIRST_FRAME_SEEK &&
 				isWebcamMediaSynchronized({
 					currentTime: video.currentTime,
 					targetTime: target,
@@ -99,12 +109,10 @@ export function createWebcamSeeker() {
 				last.landed = video.currentTime;
 				return;
 			}
-			// Elsewhere the normal paused drift threshold applies, even when
-			// playback advanced before the seek completion callback ran.
 			if (!shouldSeek) return;
 			try {
 				video.currentTime = target;
-				last = { target, landed: null };
+				last = playing ? null : { target, landed: null };
 			} catch {
 				// A later readiness event may retry a rejected seek.
 				last = null;
