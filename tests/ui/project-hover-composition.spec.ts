@@ -157,6 +157,76 @@ async function sampleLoadingFrames(page: Page, milliseconds = 900) {
 	}, milliseconds);
 }
 
+// Preserve the last attached frame even when the preview's watchdog removes it.
+// Only the fixture dimensions, decoder state and request headers are observed.
+async function observeHoverCamera(page: Page) {
+	const camera = (url: string) => new URL(url).pathname === "/hover-camera.mp4";
+	page.on("request", (request) => {
+		if (camera(request.url())) console.info("Camera requested", request.headers().range);
+	});
+	page.on("response", (response) => {
+		if (camera(response.url()))
+			console.info("Camera response", response.status(), response.headers()["content-range"]);
+	});
+	page.on("requestfailed", (request) => {
+		if (camera(request.url()))
+			console.info("Camera request failed", request.failure()?.errorText);
+	});
+	page.on("console", (message) => {
+		if (message.text().startsWith("Hover decoder ")) console.info(message.text());
+	});
+	await page.evaluate(() => {
+		const ids = new WeakMap<HTMLVideoElement, number>();
+		let next = 0;
+		const events = new Map<string, number>();
+		const inspect = (event: Event) => {
+			const video = event.target;
+			if (!(video instanceof HTMLVideoElement)) return;
+			const host = video.closest("[data-project-hover-preview]");
+			if (!host) return;
+			if (!ids.has(video)) ids.set(video, ++next);
+			const kind = video.closest("[data-webcam-overlay]") ? "camera" : "source";
+			const key = kind + " " + ids.get(video) + " " + event.type;
+			const count = 1 + (events.get(key) ?? 0);
+			events.set(key, count);
+			if (count > 3 && count % 100 !== 0) return;
+			console.info(
+				"Hover decoder " +
+					JSON.stringify({
+						key,
+						count,
+						t: Math.round(performance.now()),
+						current: video.currentTime,
+						seeking: video.seeking,
+						state: video.readyState,
+						network: video.networkState,
+						error: video.error?.code,
+						width: video.videoWidth,
+						ranges: video.seekable.length,
+						ready: host
+							.querySelector("[data-webcam-ready]")
+							?.getAttribute("data-webcam-ready"),
+					}),
+			);
+		};
+		for (const event of [
+			"loadstart",
+			"loadedmetadata",
+			"loadeddata",
+			"canplay",
+			"seeking",
+			"seeked",
+			"error",
+			"stalled",
+			"playing",
+			"waiting",
+			"suspend",
+			"abort",
+		])
+			document.addEventListener(event, inspect, true);
+	});
+}
+
 for (const layer of ["webcam", "background", "caption", "custom-caption", "text"] as const) {
 	test(`hover keeps its thumbnail for every frame while ${layer} loads, including reentry`, async ({
 		page,
@@ -194,6 +264,7 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 		});
 		try {
 			const card = await openProject(page, layer);
+			if (layer === "webcam") await observeHoverCamera(page);
 			await card.hover();
 			const hover = card.locator("[data-project-hover-preview]");
 			await expect(hover).toHaveCount(1);
@@ -218,12 +289,14 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			expect(first.exposedFrames).toBe(0);
 			await expect(hover).toHaveCount(1);
 			await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
+			if (layer === "webcam") console.info("Leaving first hover");
 			await page.mouse.move(0, 0);
 			await expect(hover).toHaveCount(0);
 			await card.hover();
 			await expect(hover).toHaveCount(1);
 			const reentry = await sampleLoadingFrames(page, 400);
 			expect(reentry.exposedFrames).toBe(0);
+			if (layer === "webcam") console.info("Releasing held camera");
 			release();
 			await expect(hover).toHaveCSS("opacity", "1", { timeout: 15000 });
 			if (layer === "caption" || layer === "custom-caption") {
