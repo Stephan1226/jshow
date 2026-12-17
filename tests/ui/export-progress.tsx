@@ -74,7 +74,12 @@ function Fixture() {
 	]);
 	return (
 		<main className="p-8 flex justify-end">
-			{query.has("warning") && <Toaster className="pointer-events-auto" />}
+			{query.has("warning") && (
+				<Toaster
+					className="pointer-events-auto"
+					avoidBottomEnd={exportSession.showLocalExportCard}
+				/>
+			)}
 			{query.has("finish-save") && (
 				<button
 					type="button"

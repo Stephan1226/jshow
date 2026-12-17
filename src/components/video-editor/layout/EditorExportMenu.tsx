@@ -46,10 +46,9 @@ export function EditorExportMenu(props: Props) {
 	const { videoPlaybackRef } = props;
 	const {
 		isExporting,
-		exportError,
+		showLocalExportCard,
 		showExportDropdown,
 		setShowExportDropdown,
-		exportedFilePath,
 		hasPendingExportSave,
 	} = props.exportSession;
 	const captureThumbnail = useCallback(() => {
@@ -74,7 +73,6 @@ export function EditorExportMenu(props: Props) {
 		setThumbnail(undefined);
 	}, [videoPlaybackRef]);
 	const localExportInProgress = isExporting;
-	const showLocalExportCard = isExporting || Boolean(exportError || exportedFilePath);
 	const publishMenuOpen = showExportDropdown && !showLocalExportCard;
 	const reducedMotion = useReducedMotion();
 	const contentRef = useRef<HTMLDivElement>(null);

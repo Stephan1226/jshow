@@ -127,6 +127,21 @@ export const toast = Object.assign(notify, {
 		} else heroToast.close(ids.get(id) ?? String(id));
 	},
 });
-export function Toaster({ className }: { className?: string }) {
-	return <Toast.Provider placement="bottom end" className={className} />;
+export function Toaster({
+	className,
+	avoidBottomEnd = false,
+}: {
+	className?: string;
+	avoidBottomEnd?: boolean;
+}) {
+	// Keep alerts below the window controls and clear of the 380px export
+	// card, even when multiple warnings expand at the minimum editor width.
+	return (
+		<Toast.Provider
+			placement={avoidBottomEnd ? "top start" : "bottom end"}
+			width={avoidBottomEnd ? 352 : undefined}
+			style={avoidBottomEnd ? { top: 56 } : undefined}
+			className={className}
+		/>
+	);
 }
