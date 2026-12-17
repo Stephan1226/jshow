@@ -103,6 +103,7 @@ async function openProject(page: Page, layer: DelayedLayer) {
 									fontOverride:
 										layer === "custom-caption" ? "TikTok Sans" : undefined,
 									style: "tiktok",
+									maxRows: 2,
 									animationStyle: "none",
 								},
 								clipRegions: [
@@ -196,19 +197,26 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			await card.hover();
 			const hover = card.locator("[data-project-hover-preview]");
 			await expect(hover).toHaveCount(1);
-			await expect.poll(() => requested).toBe(true);
 			if (layer === "text")
 				await expect(hover.locator('[data-annotation-id="later-text"]')).toHaveCount(0);
-			await expect
-				.poll(() =>
-					hover
-						.locator('video[src$="/filmstrip.mp4"]')
-						.evaluate((video: HTMLVideoElement) => video.readyState),
-				)
-				.toBeGreaterThanOrEqual(2);
+			// Let both network requests start and the actual video decode
+			// before sampling. This stays below the preview's 15s deadline.
+			await Promise.all([
+				expect.poll(() => requested, { timeout: 10000 }).toBe(true),
+				expect
+					.poll(
+						() =>
+							hover
+								.locator('video[src$="/filmstrip.mp4"]')
+								.evaluate((video: HTMLVideoElement) => video.readyState),
+						{ timeout: 10000 },
+					)
+					.toBeGreaterThanOrEqual(2),
+			]);
 			const first = await sampleLoadingFrames(page);
 			expect(first.frames).toBeGreaterThan(8);
 			expect(first.exposedFrames).toBe(0);
+			await expect(hover).toHaveCount(1);
 			await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
 			await page.mouse.move(0, 0);
 			await expect(hover).toHaveCount(0);
@@ -310,9 +318,14 @@ test("missing composed media falls back to the static thumbnail", async ({ page 
 		await route.abort("failed");
 	});
 	const card = await openProject(page, "webcam");
+	const failed = page.waitForEvent("requestfailed", {
+		predicate: (request) => request.url().endsWith("/hover-camera.mp4"),
+		timeout: 10000,
+	});
 	await card.hover();
 	await expect(card.locator("[data-project-hover-preview]")).toHaveCount(1);
 	abort();
+	await failed;
 	await expect(card.locator("[data-project-hover-preview]")).toHaveCount(0, { timeout: 10000 });
 	await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
 });
