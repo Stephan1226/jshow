@@ -1,3 +1,4 @@
+import { annotationFontFamily } from "@/lib/customFontStore";
 import type { AnnotationRegion } from "../types";
 
 /** Load every text face used during the five-second hover, including later overlays. */
@@ -11,7 +12,7 @@ export async function preloadProjectHoverFonts(
 		if (annotation.type !== "text" || annotation.startMs >= 5000 || annotation.endMs <= 0)
 			continue;
 		const { fontStyle, fontWeight, fontFamily } = annotation.style;
-		const descriptor = `${fontStyle} ${fontWeight} 16px ${fontFamily}`;
+		const descriptor = `${fontStyle} ${fontWeight} 16px ${annotationFontFamily(fontFamily)}`;
 		textByFont.set(descriptor, `${textByFont.get(descriptor) ?? ""}${annotation.content}`);
 	}
 	await Promise.all(

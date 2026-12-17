@@ -1,5 +1,5 @@
 import { Card, ToggleButton } from "@heroui/react";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup, ChoiceItem } from "@/components/ui/choice-group";
 import { ColorControl, ColorPalette } from "@/components/ui/color-picker";
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/icons";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "@/components/ui/toast";
-import { type CustomFont, getCustomFonts } from "@/lib/customFonts";
+import { type CustomFont, getCustomFonts, loadFont } from "@/lib/customFonts";
 import { cn } from "@/lib/utils";
 import { useScopedT } from "../../contexts/I18nContext";
 import { getArrowComponent } from "./ArrowSvgs";
@@ -72,6 +72,31 @@ export function AnnotationSettingsPanel({
 	const scrollFade = useScrollFade(scrollRef);
 	const [customFonts, setCustomFonts] = useState<CustomFont[]>(getCustomFonts);
 
+	const dialogs = useScopedT("dialogs");
+	const fontChoice = useRef(0);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: invalidate a pending download whenever its target layer or selected font changes.
+	useLayoutEffect(
+		() => () => {
+			fontChoice.current++;
+		},
+		[annotation.id, annotation.type, annotation.style.fontFamily],
+	);
+	const changeTextStyle = async (style: Partial<AnnotationRegion["style"]>) => {
+		if (style.fontFamily) {
+			const choice = ++fontChoice.current;
+			const font = customFonts.find((item) => item.fontFamily === style.fontFamily);
+			if (font) {
+				try {
+					await loadFont(font);
+				} catch {
+					if (choice === fontChoice.current) toast.error(dialogs("addFont.loadFailed"));
+					return;
+				}
+				if (choice !== fontChoice.current) return;
+			}
+		}
+		onStyleChange(style);
+	};
 	const fontFamilies = useMemo(
 		() => FONT_FAMILY_VALUES.map((f) => ({ value: f.value, label: t(f.labelKey) })),
 		[t],
@@ -199,11 +224,13 @@ export function AnnotationSettingsPanel({
 							<AnnotationTextSettings
 								annotation={annotation}
 								onContentChange={onContentChange}
-								onStyleChange={onStyleChange}
+								onStyleChange={changeTextStyle}
+								onOpenFonts={() => setCustomFonts(getCustomFonts())}
 								customFonts={customFonts}
 								fontFamilies={fontFamilies}
 								colorPalette={colorPalette}
 								onFontAdded={(font) => {
+									fontChoice.current++;
 									setCustomFonts(getCustomFonts());
 									onStyleChange({ fontFamily: font.fontFamily });
 								}}

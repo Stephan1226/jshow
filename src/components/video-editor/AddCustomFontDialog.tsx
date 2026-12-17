@@ -33,12 +33,14 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 	const [fontName, setFontName] = useState("");
 	const [loading, setLoading] = useState(false);
 
+	const customLabel = useRef(false);
 	const pending = useRef<AbortController | null>(null);
 	useEffect(() => () => pending.current?.abort(), []);
 
 	const resetForm = () => {
 		pending.current?.abort();
 		pending.current = null;
+		customLabel.current = false;
 		setImportUrl("");
 		setFontName("");
 		setLoading(false);
@@ -54,16 +56,7 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 	const handleImportUrlChange = (url: string) => {
 		setImportUrl(url);
 
-		// Auto-extract font name if valid Google Fonts URL
-		if (isValidGoogleFontsUrl(url)) {
-			const extracted = parseFontFamilyFromImport(url);
-			if (
-				extracted &&
-				(!fontName.trim() || fontName === parseFontFamilyFromImport(importUrl))
-			) {
-				setFontName(extracted);
-			}
-		}
+		if (!customLabel.current) setFontName(parseFontFamilyFromImport(url) ?? "");
 	};
 
 	const handleAdd = async () => {
@@ -189,7 +182,10 @@ export function AddCustomFontDialog({ onFontAdded }: AddCustomFontDialogProps) {
 							maxLength={128}
 							placeholder={t("addFont.namePlaceholder")}
 							value={fontName}
-							onChange={(e) => setFontName(e.target.value)}
+							onChange={(e) => {
+								customLabel.current = !!e.target.value.trim();
+								setFontName(e.target.value);
+							}}
 						/>
 						<p className="text-xs text-muted-foreground">{t("addFont.nameHelp")}</p>
 					</div>

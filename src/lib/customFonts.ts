@@ -80,23 +80,24 @@ export function loadFont(font: CustomFont, signal?: AbortSignal): Promise<void> 
 		cancel = () => reject(new DOMException("Font load cancelled", "AbortError"));
 		link.onerror = () => reject(new Error("Font stylesheet unavailable"));
 		link.onload = () => {
-			// check() may return true when a fallback is used, even if no face
-			// was registered. Require a face decoded from this new stylesheet.
-			const text = new URL(link.href).searchParams.get("text") || "Aa";
-			document.fonts.load(`16px "${font.fontFamily}"`, text).then((faces) => {
-				if (
-					!faces.some(
-						(face) =>
-							!before.has(face) &&
-							face.status === "loaded" &&
-							face.family.replace(/^["']|["']$/g, "").toLowerCase() ===
-								font.fontFamily.toLowerCase(),
-					)
-				) {
-					reject(new Error("Font file unavailable"));
-				} else {
-					resolve();
-				}
+			// Directly decode one newly registered face, including italic-only
+			// and non-Latin ranges. A generic text probe could match a bundled
+			// font instead, or return no faces for a valid emoji stylesheet.
+			const face = Array.from(document.fonts)
+				.reverse()
+				.find(
+					(candidate) =>
+						!before.has(candidate) &&
+						candidate.family.replace(/^["']|["']$/g, "").toLowerCase() ===
+							font.fontFamily.toLowerCase(),
+				);
+			if (!face) {
+				reject(new Error("Font file unavailable"));
+				return;
+			}
+			face.load().then((decoded) => {
+				if (decoded.status === "loaded") resolve();
+				else reject(new Error("Font file unavailable"));
 			}, reject);
 		};
 		const timer = setTimeout(() => reject(new Error("Font load timeout")), 12000);

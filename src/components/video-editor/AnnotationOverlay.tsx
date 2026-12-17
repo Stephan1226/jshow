@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Rnd } from "react-rnd";
 import { useScopedT } from "@/contexts/I18nContext";
+import { annotationFontFamily } from "@/lib/customFontStore";
 import { getSquircleCssRadius } from "@/lib/geometry/squircle";
 import { cn } from "@/lib/utils";
 import { getArrowComponent } from "./ArrowSvgs";
@@ -112,7 +113,7 @@ export function AnnotationOverlay({
 		color: annotation.style.color,
 		backgroundColor: annotation.style.backgroundColor,
 		fontSize: `${annotation.style.fontSize * sizeScale}px`,
-		fontFamily: annotation.style.fontFamily,
+		fontFamily: annotationFontFamily(annotation.style.fontFamily),
 		fontWeight: annotation.style.fontWeight,
 		fontStyle: annotation.style.fontStyle,
 		textDecoration: annotation.style.textDecoration,

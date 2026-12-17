@@ -29,7 +29,10 @@ function saved(page: Page) {
 
 test("a broken font file can be retried and the new font survives reloading", async ({ page }) => {
 	let fail = true;
-	await page.route(url, (route) => route.fulfill(css));
+	let offline = false;
+	await page.route(url, (route) =>
+		offline ? route.abort("internetdisconnected") : route.fulfill(css),
+	);
 	await page.route(file, (route) =>
 		fail
 			? route.fulfill({ headers, contentType: "font/woff2", body: "bad" })
@@ -54,11 +57,19 @@ test("a broken font file can be retried and the new font survives reloading", as
 	expect(await saved(page)).toMatchObject([
 		{ name: "My display label", fontFamily: "Test Font", importUrl: url },
 	]);
-	await page.reload();
+	offline = true;
+	await Promise.all([page.waitForRequest(url), page.reload()]);
+	await expect(page.locator('link[href*="fonts.googleapis.com"]')).toHaveCount(0);
 	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Annotation", exact: true }).click();
 	await page.getByRole("button", { name: /Font Style/ }).click();
-	await page.getByRole("option", { name: "My display label", exact: true }).click();
+	const choice = page.getByRole("option", { name: "My display label", exact: true });
+	await Promise.all([page.waitForRequest(url), choice.click()]);
+	await expect(page.getByText(/The font could not be loaded/)).toBeVisible();
+	await expect(page.locator("[data-annotation-text]")).not.toHaveCSS("font-family", /Test Font/);
+	offline = false;
+	await page.getByRole("button", { name: /Font Style/ }).click();
+	await Promise.all([page.waitForRequest(url), choice.click()]);
 	await expect(page.locator("[data-annotation-text]")).toHaveCSS("font-family", /Test Font/);
 });
 
@@ -97,4 +108,40 @@ test("closing an in-flight request keeps the next font dialog and current annota
 	await expect(dialog.getByRole("button", { name: "Add Font", exact: true })).toBeEnabled();
 	expect(await saved(page)).toBeNull();
 	await expect(page.locator("[data-annotation-text]")).not.toHaveCSS("font-family", /Test Font/);
+});
+
+test("non-Latin ranges load and numeric family names are quoted in CSS", async ({ page }) => {
+	const digits = "https://fonts.googleapis.com/css2?family=42dot+Sans";
+	await page.route(digits, (route) =>
+		route.fulfill({
+			...css,
+			body: `@font-face { font-family: "42dot Sans"; unicode-range: U+1F600; src: url("${file}") format("woff2"); }`,
+		}),
+	);
+	await page.route(file, (route) =>
+		route.fulfill({
+			headers,
+			contentType: "font/woff2",
+			path: "src/assets/fonts/inter/Inter-Variable.woff2",
+		}),
+	);
+	const dialog = await open(page);
+	const input = dialog.locator("#import-url");
+	const name = dialog.locator("#font-name");
+	await input.clear();
+	await input.fill(digits);
+	await expect(name).toHaveValue("42dot Sans");
+	await name.fill("Numbers");
+	await input.clear();
+	await input.fill(digits);
+	await expect(name).toHaveValue("Numbers");
+	await Promise.all([
+		page.waitForResponse(file),
+		dialog.getByRole("button", { name: "Add Font", exact: true }).click(),
+	]);
+	await expect(dialog).toBeHidden();
+	await expect(page.locator("[data-annotation-text]")).toHaveCSS("font-family", '"42dot Sans"');
+	expect(await saved(page)).toMatchObject([
+		{ name: "Numbers", fontFamily: "42dot Sans", importUrl: digits },
+	]);
 });

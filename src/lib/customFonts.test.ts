@@ -127,27 +127,27 @@ describe("Google Fonts settings", () => {
 async function harness() {
 	const saved = store();
 	const links: HTMLLinkElement[] = [];
-	const load = vi.fn(async () => [{ family: ko.fontFamily, status: "loaded" }]);
+	const faces = new Set();
+	const load = vi.fn(async () => ({ status: "loaded" }));
 	vi.stubGlobal("document", {
-		fonts: Object.assign(new Set(), { load, check: () => true }),
+		fonts: Object.assign(faces, { check: () => true }),
 		head: { appendChild: (link: HTMLLinkElement) => links.push(link) },
 		createElement: () => ({ remove: vi.fn() }),
 	});
-	const cssReady = (index = 0) => links[index].onload?.(new Event("load"));
+	const cssReady = (index = 0, family: string | null = ko.fontFamily) => {
+		if (family) faces.add({ family, load });
+		links[index].onload?.(new Event("load"));
+	};
 	return { ...saved, links, load, cssReady, ...(await import("./customFonts")) };
 }
 
 describe("Google Fonts loading", () => {
 	it("does not save missing or unrelated faces, and can retry", async () => {
 		const { load, cssReady, addCustomFont, links, current } = await harness();
-		for (const faces of [
-			[],
-			[{ family: "Other", status: "loaded" }],
-			[{ family: ko.fontFamily, status: "error" }],
-		]) {
-			load.mockResolvedValueOnce(faces);
+		for (const family of [null, "Other", ko.fontFamily]) {
+			if (family === ko.fontFamily) load.mockResolvedValueOnce({ status: "error" });
 			const task = addCustomFont(ko);
-			cssReady(links.length - 1);
+			cssReady(links.length - 1, family);
 			await expect(task).rejects.toThrow();
 			expect(links.at(-1)?.remove).toHaveBeenCalled();
 			expect(current()).toBeNull();

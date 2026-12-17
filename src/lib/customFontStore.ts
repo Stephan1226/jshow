@@ -35,6 +35,12 @@ export function parseFontFamilyFromImport(importUrl: string): string | null {
 	}
 }
 
+// A digit cannot begin an unquoted CSS identifier, even after a space.
+// Keep stored family names stable and leave existing CSS font stacks alone.
+export function annotationFontFamily(name: string): string {
+	return /(?:^| )-?[0-9]/.test(name) && /^[\p{L}\p{M}\p{N} -]+$/u.test(name) ? `"${name}"` : name;
+}
+
 export function isValidFont(value: unknown): value is CustomFont {
 	if (!value || typeof value !== "object") return false;
 	const font = value as Partial<CustomFont>;
