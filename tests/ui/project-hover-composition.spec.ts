@@ -143,7 +143,11 @@ async function sampleLoadingFrames(page: Page, milliseconds = 900) {
 					const style = getComputedStyle(element);
 					if (Number(style.opacity) > 0 && style.visibility !== "hidden") exposedFrames++;
 				}
-				if (performance.now() >= end) resolve();
+				// A virtual display can deliver fewer than 15 animation frames
+				// per second. Observe the same number of frames and at least
+				// the same elapsed time, including any transient exposure.
+				const now = performance.now();
+				if ((now >= end && frames >= 10) || now >= end + 2500) resolve();
 				else requestAnimationFrame(sample);
 			}
 			requestAnimationFrame(sample);
@@ -214,8 +218,16 @@ for (const layer of ["webcam", "background", "caption", "custom-caption", "text"
 			expect(reentry.exposedFrames).toBe(0);
 			release();
 			await expect(hover).toHaveCSS("opacity", "1", { timeout: 15000 });
-			if (layer === "caption" || layer === "custom-caption")
-				await expect(hover.getByText("Ready together")).toBeVisible();
+			if (layer === "caption" || layer === "custom-caption") {
+				// A narrow card may put the two words on different lines.
+				// Verify the real preset, both words and their visibility.
+				const words = hover.locator("[data-caption-word-visual]");
+				await expect(words).toHaveText(["READY", "TOGETHER"]);
+				for (const word of [words.first(), words.last()]) {
+					await expect(word).toBeVisible();
+					await expect(word).toHaveCSS("font-family", /TikTok Sans/);
+				}
+			}
 			if (layer === "text") {
 				await expect(hover.getByText("Later words")).toBeVisible();
 				const frames = await sampleLoadingFrames(page, 500);

@@ -251,10 +251,21 @@ test("an errored Korean subset is recreated independently of the initial Latin p
 		if (request.url() === latin) latinRequests++;
 	});
 	let attempts = 0;
-	await page.route(hangul, (route) =>
-		++attempts === 1 ? route.abort("internetdisconnected") : route.fulfill(fileResponse),
-	);
+	let reject!: () => void;
+	const held = new Promise<void>((resolve) => {
+		reject = resolve;
+	});
+	await page.route(hangul, async (route) => {
+		if (++attempts > 1) return route.fulfill(fileResponse);
+		await held;
+		await route.abort("internetdisconnected");
+	});
+	// The fallback toast is transient. Keep the first request pending
+	// until the slower guest has finished opening the settings panel.
+	const requested = page.waitForRequest(hangul);
 	const { preview } = await setup(page, "google:" + family, true);
+	await requested;
+	reject();
 	await expect(page.getByText(/selected caption font is unavailable/)).toBeVisible();
 	await expect(preview).toHaveCSS("font-family", /SF Pro Text/);
 	await page.evaluate(() => window.dispatchEvent(new Event("online")));
