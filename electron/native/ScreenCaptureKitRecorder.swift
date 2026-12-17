@@ -534,7 +534,7 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 
 		outputURL = destinationURL
 		let outputFileType: AVFileType = destinationURL.pathExtension.lowercased() == "mp4" ? .mp4 : .mov
-		assetWriter = try AVAssetWriter(url: destinationURL, fileType: outputFileType)
+		assetWriter = try Self.makeVideoWriter(url: destinationURL, fileType: outputFileType)
 		microphoneOutputURL = nil
 		firstSystemAudioSampleTime = nil
 		firstMicrophoneSampleTime = nil
@@ -1441,6 +1441,14 @@ final class ScreenCaptureRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
 			return nil
 		}
 		return presentationTime
+	}
+
+	private static func makeVideoWriter(url: URL, fileType: AVFileType) throws -> AVAssetWriter {
+		let writer = try AVAssetWriter(url: url, fileType: fileType)
+		// A coarser movie edit list can truncate the last frame by over 1 ms.
+		// Chromium then reports a longer clip than AVFoundation can render.
+		writer.movieTimeScale = videoTimeScale
+		return writer
 	}
 
 	private static func makeVideoInput(outputSettings: [String: Any], sourceVideoFormat: CMVideoFormatDescription) -> AVAssetWriterInput {

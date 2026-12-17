@@ -197,7 +197,7 @@ function inspectTake(file) {
 	// The synthetic input emits continuously, including while paused.
 	const gap = Number(video.duration) - (before + after) / 30;
 	assert(Math.abs(gap) < 0.45, "Unexpected recording clock gap " + gap);
-	return resumeAt;
+	return { resumeAt, trackDuration: Number(video.duration) };
 }
 
 // Match the bundled Tahoe arrow whether Vite inlines its SVG or emits a file.
@@ -432,7 +432,7 @@ async function verifyRecording() {
 		pattern.some((line) => /^Fixture pause generated=[1-9]\d* accepted=0$/.test(line)),
 		"Expected submitted and rejected frames during the manual pause",
 	);
-	const resumeAt = inspectTake(file);
+	const { resumeAt, trackDuration } = inspectTake(file);
 	// Loading a poster alone is insufficient. Play across the pause cut
 	// using the actual transport and check the media clock and frame count.
 	const play = editor.locator("[data-playback-toggle]");
@@ -458,6 +458,7 @@ async function verifyRecording() {
 		window.recordedPlayback = () => ({
 			...presented,
 			time: video.currentTime,
+			duration: video.duration,
 			frames: video.getVideoPlaybackQuality().totalVideoFrames - initial,
 			connected: video.isConnected,
 		});
@@ -484,7 +485,15 @@ async function verifyRecording() {
 	// The clip is only a few seconds long. Let playback reach EOF instead
 	// of risking a second Play when the UI crosses the last frame.
 	await expect(play).toHaveAttribute("aria-label", "Play", { timeout: 10000 });
-	console.log("PASS · Editor presented frames on both sides of the pause", await position());
+	const playbackEnd = await position();
+	// The editor rounds clip boundaries to milliseconds. Compare that endpoint
+	// to the playable track before sending either export to the native renderer.
+	const clipEndMs = Math.round(playbackEnd.duration * 1000);
+	assert(
+		Math.abs(clipEndMs - trackDuration * 1000) <= 1,
+		`Editor clip ends at ${clipEndMs}ms, video track ends at ${trackDuration * 1000}ms`,
+	);
+	console.log("PASS · Editor presented frames on both sides of the pause", playbackEnd);
 	const info = JSON.parse(await readFile(file.replace(/\.mp4$/, ".jshow-session.json"), "utf8"));
 	assert.equal(info.videoFileName, kept);
 	assert.equal(info.captureSourceKind, "screen");

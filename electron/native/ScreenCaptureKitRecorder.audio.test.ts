@@ -70,7 +70,7 @@ extension ScreenCaptureRecorder {
         return self.adjustedPresentationTime(for: sample(100 + value), outputType: outputType)!
     }
     func simulateInterruptedStream(_ path: String, interrupt: Bool = true, elapsed: Double = 0.5) throws {
-        let writer = try AVAssetWriter(url: URL(fileURLWithPath: path), fileType: .mp4)
+        let writer = try Self.makeVideoWriter(url: URL(fileURLWithPath: path), fileType: .mp4)
         let hint = try CMVideoFormatDescription(videoCodecType: CMFormatDescription.MediaSubType(rawValue: kCVPixelFormatType_32BGRA), width: 16, height: 16)
         let video = Self.makeVideoInput(outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 16, AVVideoHeightKey: 16], sourceVideoFormat: hint)
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 16, kCVPixelBufferHeightKey as String: 16])
@@ -129,7 +129,9 @@ extension ScreenCaptureRecorder {
 ${timingProbe}
 func run(_ mode: String) async {
     if mode == "video-ticks" {
-        try! await ScreenCaptureRecorder().simulateVideoTicks(CommandLine.arguments[2], crop: CommandLine.arguments[3] == "crop")
+        let variant = CommandLine.arguments[3]
+        try! await ScreenCaptureRecorder().simulateVideoTicks(CommandLine.arguments[2],
+            crop: variant == "crop", exactEnd: variant == "exact-end")
         return
     }
     if mode == "empty-callback" {
@@ -383,6 +385,24 @@ dispatchMain()
 		expect(ticks).toHaveLength(10);
 		expect(ticks[8]).toBeGreaterThan(60_000);
 	}, 30_000);
+
+	it("preserves the end of the last frame in the MP4 edit list", () => {
+		const output = join(directory, "exact-end.mp4");
+		const result = spawnSync(executable, ["video-ticks", output, "exact-end"], {
+			encoding: "utf8",
+			timeout: 15_000,
+		});
+		expect(result.status, result.stderr).toBe(0);
+		const probe = spawnSync(
+			ffprobe.path,
+			["-v", "error", "-show_entries", "stream=time_base,duration_ts", "-of", "json", output],
+			{ encoding: "utf8", timeout: 5_000 },
+		);
+		expect(probe.status, probe.stderr).toBe(0);
+		expect(JSON.parse(probe.stdout).streams).toMatchObject([
+			{ time_base: "1/60000", duration_ts: 172_899 },
+		]);
+	}, 25_000);
 
 	// Allow both bounded native processes to finish under the full suite's CPU load.
 	it.each([
