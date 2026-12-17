@@ -1,3 +1,7 @@
+export function editorPreviewKey(videoPath: string | null, version: number) {
+	return `${videoPath || "no-video"}:${version}:inline`;
+}
+
 type FrameListener = { postrender(): void };
 
 /** A decoded video is not a preview until its composed GPU frame has been drawn. */

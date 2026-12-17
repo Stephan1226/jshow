@@ -4,15 +4,18 @@ import { installDesktopBridge } from "./bridge";
 test("Space toggles editor playback once per press and respects text fields and dialogs", async ({
 	page,
 }) => {
-	test.setTimeout(60000);
+	test.setTimeout(90000);
 	await installDesktopBridge(page, "filmstrip.mp4");
 	await page.goto("/?windowType=editor");
-	await expect(page.getByLabel("Loading preview", { exact: true })).toHaveCount(0, {
-		timeout: 20000,
+	// Wait for a positive startup signal. A loading indicator can also be
+	// absent before the editor module arrives on a cold Vite server.
+	await expect(page.getByRole("navigation", { name: "Editor tools" })).toBeVisible({
+		timeout: 30000,
 	});
 	const play = page.getByRole("button", { name: "Play", exact: true });
 	const pause = page.getByRole("button", { name: "Pause", exact: true });
 	await expect(play).toBeVisible();
+	await expect(play).toBeEnabled({ timeout: 20000 });
 	await expect(page.locator('[data-variant="clip"]')).toBeVisible();
 	await expect(page.getByLabel("Loading preview", { exact: true })).toHaveCount(0, {
 		timeout: 20000,

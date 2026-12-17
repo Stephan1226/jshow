@@ -4,6 +4,7 @@ import type { loadEditorPreferences } from "../editorPreferences";
 import type { TimelineEditorHandle } from "../timeline/TimelineEditor";
 import type { CaptureSourceKind, CropRegion, EditorEffectSection } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
+import { editorPreviewKey } from "../videoPlayback/previewReadiness";
 
 type SessionPresentation = {
 	hideOverlayCursorByDefault?: boolean;
@@ -15,6 +16,7 @@ export function useEditorUiState(
 	initialPreferences: ReturnType<typeof loadEditorPreferences>,
 	cropRegion: CropRegion,
 	setCropRegion: (region: CropRegion) => void,
+	videoPath: string | null,
 ) {
 	const [appPlatform, setAppPlatform] = useState(
 		typeof navigator !== "undefined" && /Mac/i.test(navigator.platform) ? "darwin" : "",
@@ -49,7 +51,20 @@ export function useEditorUiState(
 	const [activeEffectSection, setActiveEffectSection] = useState<EditorEffectSection>("scene");
 	const [showCropModal, setShowCropModal] = useState(false);
 	const [previewVersion, setPreviewVersion] = useState(0);
-	const [isPreviewReady, setIsPreviewReady] = useState(false);
+	// A different source or a remount must be unready on its first render,
+	// before passive cleanup from the previous transport runs.
+	const session = editorPreviewKey(videoPath, previewVersion);
+	const [readySession, setReadySession] = useState<string | null>(null);
+	const isPreviewReady = !!videoPath && readySession === session;
+	const setIsPreviewReady = useCallback(
+		(ready: boolean) => {
+			setReadySession((current) => {
+				if (ready) return session;
+				return current === session ? null : current;
+			});
+		},
+		[session],
+	);
 
 	const videoPlaybackRef = useRef<VideoPlaybackRef>(null);
 	const projectBrowserTriggerRef = useRef<HTMLButtonElement | null>(null);

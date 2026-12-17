@@ -34,6 +34,7 @@ type Input = {
 	duration: number;
 	currentTime: number;
 	isPlaying: boolean;
+	isPreviewReady: boolean;
 	previewVolume: number;
 	setActiveEffectSection: Dispatch<SetStateAction<EditorEffectSection>>;
 	videoPlaybackRef: RefObject<VideoPlaybackRef | null>;
@@ -111,6 +112,7 @@ export function useTimelineEditingController(input: Input) {
 		onSourceFallbackLoadError: handleSourceFallbackLoadError,
 	});
 	const playback = useEditorPlaybackControls({
+		isPreviewReady: input.isPreviewReady,
 		videoPlaybackRef: input.videoPlaybackRef,
 		timelineRef: input.timelineRef,
 		playSourceAudioPreview: audio.playSourceAudioPreview,

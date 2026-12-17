@@ -41,7 +41,7 @@ export default function VideoEditor() {
 		project;
 	const appearance = useAppearanceState(initialEditorPreferences);
 	const { showCursor, setShowCursor, cropRegion, setCropRegion } = appearance;
-	const ui = useEditorUiState(initialEditorPreferences, cropRegion, setCropRegion);
+	const ui = useEditorUiState(initialEditorPreferences, cropRegion, setCropRegion, videoPath);
 	const {
 		isPlaying,
 		setIsPlaying,
@@ -73,7 +73,6 @@ export default function VideoEditor() {
 		setActiveEffectSection,
 		setPreviewVersion,
 		isPreviewReady,
-		setIsPreviewReady,
 		videoPlaybackRef,
 		projectNameInputRef,
 		projectSaveDialogInputRef,
@@ -168,7 +167,6 @@ export default function VideoEditor() {
 	}, []);
 
 	const remountPreview = useCallback(() => {
-		setIsPreviewReady(false);
 		setPreviewVersion((version) => version + 1);
 	}, []);
 
@@ -265,6 +263,7 @@ export default function VideoEditor() {
 		duration,
 		currentTime,
 		isPlaying,
+		isPreviewReady,
 		previewVolume,
 		setActiveEffectSection,
 		videoPlaybackRef,

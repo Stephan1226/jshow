@@ -95,8 +95,7 @@ export function EditorShell(props: Props) {
 	const shouldNudgeAutoZooms = useAutoZoomNudge(
 		projectController.snapshot.currentSourcePath,
 		projectController.snapshot.currentPersistedEditorState,
-		// A source replacement can retain the previous preview's ready flag for a
-		// render. Wait for the new timeline before capturing its unedited baseline.
+		// Wait for the new timeline before capturing its unedited baseline.
 		!project.loading && ui.isPreviewReady && ui.duration > 0 && ui.clipInitializedRef.current,
 	);
 	useAutoApplyZooms({
@@ -128,11 +127,10 @@ export function EditorShell(props: Props) {
 		if (wasImporting.current && !library.importing) timelinePanelRef.current?.focus();
 		wasImporting.current = library.importing;
 	}, [library.importing]);
-	const { setIsPreviewReady, setPreviewVersion } = ui;
+	const { setPreviewVersion } = ui;
 	const remountRecoveredVideo = useCallback(() => {
-		setIsPreviewReady(false);
 		setPreviewVersion((version) => version + 1);
-	}, [setIsPreviewReady, setPreviewVersion]);
+	}, [setPreviewVersion]);
 	const { handlePreviewError, mediaFailureKind } = useVideoSourceRecovery(
 		project,
 		remountRecoveredVideo,

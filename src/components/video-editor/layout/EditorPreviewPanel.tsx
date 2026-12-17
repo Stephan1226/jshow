@@ -111,7 +111,7 @@ type Props = {
 	handleSelectAnnotation: (id: string | null) => void;
 	setDuration: Dispatch<SetStateAction<number>>;
 	isPreviewReady: boolean;
-	setIsPreviewReady: Dispatch<SetStateAction<boolean>>;
+	setIsPreviewReady: (ready: boolean) => void;
 	setCurrentTime: Dispatch<SetStateAction<number>>;
 	setIsPlaying: Dispatch<SetStateAction<boolean>>;
 	setError: VideoPlaybackProps["onError"];
@@ -463,6 +463,7 @@ export function EditorPreviewPanel(props: Props) {
 							title={`${t("editor.playback.skipBack")} (Home)`}
 							aria-label={t("editor.playback.skipBack")}
 							aria-keyshortcuts="Home"
+							disabled={!playback.canStartPlayback}
 							onClick={(event) => {
 								if (event.shiftKey) playback.handleSeek(0);
 								else playback.handlePreviewSkip("backward");
@@ -479,6 +480,7 @@ export function EditorPreviewPanel(props: Props) {
 							variant="ghost"
 							size="icon"
 							data-playback-toggle
+							disabled={!isPlaying && !playback.canStartPlayback}
 							className={`h-9 w-9 rounded-full ${isPlaying ? "bg-foreground/10 text-foreground hover:bg-foreground/20" : "bg-neutral-800 text-white hover:bg-neutral-700 dark:bg-white dark:text-black dark:hover:bg-white/90"}`}
 							onClick={playback.togglePlayPause}
 							title={
@@ -496,6 +498,7 @@ export function EditorPreviewPanel(props: Props) {
 							size="icon"
 							className="h-9 w-9"
 							title={t("editor.playback.skipForward")}
+							disabled={!playback.canStartPlayback}
 							onClick={() => playback.handlePreviewSkip("forward")}
 						>
 							<SkipForward className="h-3.5 w-3.5" weight="fill" />

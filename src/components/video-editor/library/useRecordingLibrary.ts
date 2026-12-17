@@ -207,7 +207,6 @@ export function useRecordingLibrary(
 			project.setVideoSourcePath(media.path);
 			retainedSource = media.path;
 			project.setVideoPath(media.url);
-			ui.setIsPreviewReady(false);
 			ui.setPreviewVersion((version) => version + 1);
 			setSelected((previous) => {
 				const next = new Set(previous);

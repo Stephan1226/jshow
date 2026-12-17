@@ -5,6 +5,7 @@ import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
 import type { CursorTelemetryPoint, ZoomRegion } from "../types";
 import VideoPlayback, { type VideoPlaybackRef } from "../VideoPlayback";
+import { editorPreviewKey } from "../videoPlayback/previewReadiness";
 
 type PlaybackProps = ComponentProps<typeof VideoPlayback>;
 type Handlers = Pick<
@@ -36,7 +37,7 @@ type Props = {
 	effectiveCursorTelemetry: CursorTelemetryPoint[];
 	effectiveShowCursor: boolean;
 	setDuration: Dispatch<SetStateAction<number>>;
-	setIsPreviewReady: Dispatch<SetStateAction<boolean>>;
+	setIsPreviewReady: (ready: boolean) => void;
 	setCurrentTime: Dispatch<SetStateAction<number>>;
 	setIsPlaying: Dispatch<SetStateAction<boolean>>;
 	setError: PlaybackProps["onError"];
@@ -69,7 +70,7 @@ export function EditorVideoPreview({
 	return (
 		<VideoPlayback
 			clipRegions={timeline.clipRegions}
-			sessionKey={`${videoPath || "no-video"}:${previewVersion}:inline`}
+			sessionKey={editorPreviewKey(videoPath, previewVersion)}
 			aspectRatio={aspectRatio}
 			ref={playbackRef}
 			videoPath={videoPath || ""}
