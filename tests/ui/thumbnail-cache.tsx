@@ -37,6 +37,10 @@ function Fixture() {
 			<button onClick={() => setBytes((value) => value + 1)}>Change recording</button>
 			{shown && (
 				<RecordingThumbnail
+					selected={false}
+					disabled={false}
+					dragPaths={["/recordings/clip.mp4"]}
+					onSelect={() => undefined}
 					entry={{
 						path: "/recordings/clip.mp4",
 						name: "Clip",

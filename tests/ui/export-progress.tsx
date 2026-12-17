@@ -7,13 +7,14 @@ import { useExportStatusViewModel } from "@/components/video-editor/export/useEx
 import { EditorExportMenu } from "@/components/video-editor/layout/EditorExportMenu";
 import { I18nProvider, useI18n } from "@/contexts/I18nContext";
 import type { ExportProgress } from "@/lib/exporter";
+import packageJson from "../../package.json";
 import "@/index.css";
 import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 
 window.electronAPI = {
 	getAppSetting: () => null,
 	setAppSetting: async () => undefined,
-	getAppVersion: async () => "1.4.0",
+	getAppVersion: async () => packageJson.version,
 	getPlatform: async () => "darwin",
 } as unknown as typeof window.electronAPI;
 
@@ -26,6 +27,7 @@ function Fixture() {
 	const exportStatus = useExportStatusViewModel({
 		t,
 		session: exportSession,
+		durationSeconds: 100 / 30,
 		settings: exportSettings,
 	});
 	useEffect(() => {
@@ -53,6 +55,7 @@ function Fixture() {
 			renderProgress: query.has("complete-frames") ? 100 : undefined,
 			currentFrame: 42,
 			totalFrames: 100,
+			estimatedTimeRemaining: 0,
 			renderFps: 123,
 			renderBackend: "webgpu",
 			encodeBackend: "ffmpeg",

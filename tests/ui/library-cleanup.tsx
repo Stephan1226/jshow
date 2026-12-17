@@ -92,7 +92,6 @@ function Preview() {
 		onOpenProject: async () => undefined,
 		onImportFile: async () => undefined,
 		error: null,
-		onSignIn: () => undefined,
 		onDeleteProjects: async (paths) => {
 			const removed = location.search.includes("partial") ? paths.slice(0, 1) : paths;
 			deleted.push(...removed);
@@ -101,7 +100,6 @@ function Preview() {
 			return removed;
 		},
 		onRenameProject: async () => "",
-		onShareProject: async () => undefined,
 	});
 	return (
 		<main className="mx-auto mt-10 max-w-3xl">

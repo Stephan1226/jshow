@@ -81,12 +81,18 @@ function Preview() {
 		onEditAutoCaption: () => undefined,
 		captionBoxRef,
 		isCaptionEditing: false,
-		te: (_key: string, fallback: string) => fallback,
+		te: (key: string, fallback?: string) => fallback ?? key,
 		beginCaptionEdit: () => undefined,
 		captionFontFamily: captionFont.fontFamily,
 		overlayRef,
 		captionEditSession: null,
-	} as Parameters<typeof PlaybackCaptions>[0];
+		captionEditSessionRef: useRef(null),
+		captionEditInputRef: useRef(null),
+		setCaptionEditSession: () => undefined,
+		commitCaptionEdit: () => undefined,
+		cancelCaptionEdit: () => undefined,
+		captionEditTextMetrics: null,
+	} satisfies Parameters<typeof PlaybackCaptions>[0];
 	return (
 		<>
 			<label>

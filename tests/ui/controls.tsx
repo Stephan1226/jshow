@@ -72,13 +72,11 @@ function Controls() {
 					<SliderControl
 						label="Padding"
 						value={value}
-						defaultValue={20}
 						min={0}
 						max={100}
 						step={1}
 						onChange={setValue}
 						formatValue={(v) => `${v}px`}
-						parseInput={Number}
 					/>
 					<ToggleGroup
 						type="single"
