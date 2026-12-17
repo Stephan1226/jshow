@@ -11,6 +11,8 @@ extension ScreenCaptureRecorder {
         )
         var generated = 0
         var accepted = 0
+        var pausedInput = 0
+        var pausedAccepted = 0
         let timer = DispatchSource.makeTimerSource(flags: .strict, queue: self.queue)
         timer.setCancelHandler { ProcessInfo.processInfo.endActivity(activity) }
         timer.schedule(deadline: .now(), repeating: .nanoseconds(1_000_000_000 / fps),
@@ -22,6 +24,12 @@ extension ScreenCaptureRecorder {
             if let resume = self.lastResumeHostTime, previousResume != resume {
                 previousResume = resume
                 resumeCount += 1
+                if resumeCount == 2 {
+                    print("Fixture pause generated=\(pausedInput) accepted=\(pausedAccepted)")
+                    fflush(stdout)
+                }
+                generated = 0
+                accepted = 0
             }
             var storage: CVPixelBuffer?
             let status = CVPixelBufferCreate(
@@ -55,7 +63,10 @@ extension ScreenCaptureRecorder {
             info[SCStreamFrameInfo.status.rawValue] = SCFrameStatus.complete.rawValue
             let before = self.frameCount
             self.handleSampleBuffer(frame, of: .screen)
-            if !self.isPaused {
+            if self.isPaused && resumeCount == 1 {
+                pausedInput += 1
+                if self.frameCount > before { pausedAccepted += 1 }
+            } else if !self.isPaused {
                 generated += 1
                 if self.frameCount > before { accepted += 1 }
                 if generated == 1 || generated % 15 == 0 {
