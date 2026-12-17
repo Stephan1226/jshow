@@ -13,6 +13,11 @@ extension ScreenCaptureRecorder {
             AVVideoCompressionPropertiesKey: Self.videoCompressionSettings(width: width, height: height, fps: 30),
         ], sourceVideoFormat: hint)
         writer.add(input)
+        let audio = AVAssetWriterInput(mediaType: .audio, outputSettings: Self.audioOutputSettings(bitRate: 192_000))
+        audio.expectsMediaDataInRealTime = true
+        writer.add(audio)
+        inlineAudioInput = audio
+        outputURL = writer.outputURL
         if crop {
             windowCropRect = CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
             videoPixelBufferAdaptor = AVAssetWriterInputPixelBufferAdaptor(
@@ -30,6 +35,8 @@ extension ScreenCaptureRecorder {
 
         // 66666 and 66700 us collapse onto one 600 Hz tick. At 60 kHz they fit,
         // but 66701 still collides, followed by a duplicate and a late callback.
+        let now = CMClockGetTime(CMClockGetHostTimeClock())
+        let origin = CMTimeConvertScale(now, timescale: 48_000, method: .roundTowardZero) - time(2)
         let times = [0, 33333, 66666, 66700, 66701, 66700, 66600, 100000, 133333, 166667, 200000]
         for (index, micros) in times.enumerated() {
             var storage: CVPixelBuffer?
@@ -43,7 +50,7 @@ extension ScreenCaptureRecorder {
                    height * CVPixelBufferGetBytesPerRowOfPlane(image, 1) / 2)
             CVPixelBufferUnlockBaseAddress(image, [])
             let timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 30),
-                presentationTimeStamp: CMTime(value: 100_000_000 + Int64(micros), timescale: 1_000_000),
+                presentationTimeStamp: origin + CMTime(value: Int64(micros), timescale: 1_000_000),
                 decodeTimeStamp: .invalid)
             let frame = try CMSampleBuffer(imageBuffer: image, formatDescription: CMVideoFormatDescription(imageBuffer: image),
                                            sampleTiming: timing)
@@ -52,10 +59,21 @@ extension ScreenCaptureRecorder {
             info[SCStreamFrameInfo.status.rawValue] = SCFrameStatus.complete.rawValue
             check(await waitUntilReady(input, of: writer), "video writer ready")
             handleSampleBuffer(frame, of: .screen)
+            if index == 0 {
+                let pcm = sample(at: origin)
+                let start = adjustedPresentationTime(for: pcm, outputType: .audio)!
+                check(start == .zero, "audio and video use the same capture origin")
+                appendAudioSampleBuffer(pcm, to: audio, of: writer, firstSampleTime: &firstInlineAudioSampleTime,
+                    lastPresentationTime: &lastInlineAudioPresentationTime, presentationTime: start)
+            }
         }
-        input.markAsFinished()
-        writer.endSession(atSourceTime: CMTime(value: 7, timescale: 30))
-        await writer.finishWriting()
+        check(frameCount == 8, "only distinct increasing video ticks accepted")
+        // The last image has been still for more than a second. Use the actual idle
+        // append and stop paths, including the tail frame and AAC silence padding.
+        check(await waitUntilReady(input, of: writer), "idle writer ready")
+        appendStillFrameIfIdle()
+        check(lastVideoPresentationTime > time(1), "still frame appended")
+        _ = try await stopCapture()
         check(writer.status == .completed, "MP4 finalized")
     }
 }
