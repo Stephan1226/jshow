@@ -21,10 +21,10 @@ on:
       whisper_model:
         description: Korean Whisper model for the speech suite
         type: choice
-        default: base
+        default: small
         options:
-          - base
           - small
+          - base
       expected_sha:
         description: Reviewed 40 character commit SHA to check before building
         type: string
