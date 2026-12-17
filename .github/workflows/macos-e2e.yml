@@ -40,7 +40,8 @@ permissions:
 jobs:
   check:
     runs-on: macos-15
-    timeout-minutes: 60
+    # Reserve room for the common build plus both independent recognition steps.
+    timeout-minutes: ${{ inputs.suite == 'speech' && 85 || 60 }}
     env:
       JSHOW_ALLOW_DESKTOP_TESTS: '1'
       JSHOW_ARCH: arm64

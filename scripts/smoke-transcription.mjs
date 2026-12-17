@@ -120,8 +120,8 @@ assert(!(small && parakeet), "Select one speech model");
 const modelId = parakeet ? "parakeet-v3" : small ? "whisper-small" : "whisper-base";
 const cachedModel = parakeet && process.env.JSHOW_PARAKEET_SMOKE_MODEL;
 const voice = parakeet ? "Daniel" : "Yuna";
-// Keep the default sample reproducible. The VM also exercises a slower
-// Yuna reading of the same script with the same transcript assertions.
+// Both VM models use the same voice and rate. The optional CLI flag
+// requests the slower reading from the earlier comparison.
 const rate = parakeet ? "155" : process.argv.includes("--yuna-140") ? "140" : "160";
 console.log("Speech fixture", { modelId, voice, rate });
 if (process.platform !== "darwin") throw new Error(`Use a Mac with the ${voice} voice installed.`);
@@ -188,6 +188,12 @@ try {
 				: "안녕하세요. 지금부터 화면 녹화를 시작하겠습니다. 자막을 편집하고 원본 영상을 확인해 보세요.",
 		],
 		{ timeout: 20000, signal: fixture.signal },
+	);
+	console.log(
+		"Synthesized WAV SHA-256",
+		createHash("sha256")
+			.update(await readFile(wav))
+			.digest("hex"),
 	);
 	await run(
 		ffmpeg,
