@@ -200,8 +200,7 @@ export function WebcamCropControl({
 			seeker.current.sync(
 				video,
 				mediaTargetTime,
-				video.readyState >= HTMLMediaElement.HAVE_METADATA &&
-					Math.abs(video.currentTime - mediaTargetTime) > 0.01,
+				video.readyState >= HTMLMediaElement.HAVE_METADATA,
 			);
 			return;
 		}
@@ -232,6 +231,15 @@ export function WebcamCropControl({
 		(event: React.SyntheticEvent<HTMLVideoElement>) => {
 			const video = event.currentTarget;
 			if (video !== previewVideoRef.current || video.currentSrc !== video.src) return;
+			if (event.type === "progress") {
+				if (
+					video.paused &&
+					video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+					!video.seeking
+				)
+					syncPreviewMedia();
+				return;
+			}
 			const size = decodedWebcamSize(video);
 			if (size) setPreviewFrame({ src: previewSrc, ...size });
 			syncPreviewMedia();
@@ -405,6 +413,7 @@ export function WebcamCropControl({
 					onLoadedMetadata={handlePreviewFrameReady}
 					onLoadedData={handlePreviewFrameReady}
 					onCanPlay={handlePreviewFrameReady}
+					onProgress={handlePreviewFrameReady}
 					onSeeked={handlePreviewFrameReady}
 				/>
 			) : null}

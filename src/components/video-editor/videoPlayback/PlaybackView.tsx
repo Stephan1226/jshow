@@ -277,6 +277,7 @@ export function PlaybackView(input: PlaybackViewInput) {
 												onLoadedMetadata={handleWebcamMediaReady}
 												onLoadedData={handleWebcamMediaReady}
 												onCanPlay={handleWebcamMediaReady}
+												onProgress={handleWebcamMediaReady}
 												onSeeked={handleWebcamMediaReady}
 											/>
 										</div>

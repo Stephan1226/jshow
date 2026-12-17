@@ -110,8 +110,7 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 			seeker.current.sync(
 				webcamVideo,
 				mediaTargetTime,
-				webcamVideo.readyState >= HTMLMediaElement.HAVE_METADATA &&
-					Math.abs(webcamVideo.currentTime - mediaTargetTime) > 0.01,
+				webcamVideo.readyState >= HTMLMediaElement.HAVE_METADATA,
 			);
 			return;
 		}
@@ -177,6 +176,15 @@ export function usePlaybackWebcamSync(input: usePlaybackWebcamSyncInput) {
 		(event: React.SyntheticEvent<HTMLVideoElement>) => {
 			const video = event.currentTarget;
 			if (video !== webcamVideoRef.current || video.currentSrc !== video.src) return;
+			if (event.type === "progress") {
+				if (
+					video.paused &&
+					video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+					!video.seeking
+				)
+					syncWebcamMedia();
+				return;
+			}
 			const size = decodedWebcamSize(video);
 			if (size) setWebcamVideoDimensions(size);
 			syncWebcamMedia();

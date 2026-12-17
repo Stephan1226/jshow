@@ -543,23 +543,37 @@ test("video wallpaper stays composed through seeks and a loop", async ({ page })
 			seeks++;
 		});
 		background.currentTime = Math.max(0, background.duration - 0.1);
+		let lastTime = background.currentTime;
+		let wrapped = false;
 		await background.play();
 		const end = performance.now() + 1200;
 		await new Promise<void>((resolve) => {
 			function sample() {
 				sampled++;
 				const style = getComputedStyle(element);
-				if (style.visibility === "hidden" || Number(style.opacity) === 0) hidden++;
+				if (
+					!element.isConnected ||
+					style.visibility === "hidden" ||
+					Number(style.opacity) === 0
+				)
+					hidden++;
+				if (!background.paused && !background.seeking && background.readyState >= 2) {
+					if (background.currentTime + 0.02 < lastTime) wrapped = true;
+					lastTime = background.currentTime;
+				}
 				// Keep the 1.2-second observation and at least nine submitted
 				// frames even on a virtual display with a low refresh rate.
 				const now = performance.now();
-				if (now < end || (sampled < 9 && now < end + 2000)) requestAnimationFrame(sample);
+				if (now < end || ((sampled < 9 || !wrapped) && now < end + 2000))
+					requestAnimationFrame(sample);
 				else resolve();
 			}
 			requestAnimationFrame(sample);
 		});
-		return { hidden, sampled, seeks };
+		return { hidden, sampled, seeks, loop: background.loop, wrapped };
 	});
+	expect(results.loop).toBe(true);
+	expect(results.wrapped).toBe(true);
 	expect(results.seeks).toBeGreaterThan(0);
 	expect(results.sampled).toBeGreaterThan(8);
 	expect(results.hidden).toBe(0);

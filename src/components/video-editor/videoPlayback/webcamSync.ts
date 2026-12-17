@@ -1,6 +1,7 @@
 import { clampMediaTimeToDuration } from "@/lib/mediaTiming";
 
 const HAVE_CURRENT_DATA_READY_STATE = 2;
+const FIRST_FRAME_SEEK = 1 / 60;
 
 /**
  * Maps the editor timeline time to the corresponding webcam media timestamp,
@@ -38,7 +39,11 @@ export function getWebcamSeekTime(
 	if (!Number.isFinite(video.duration) || video.duration <= 0) return target;
 	// An edited file can begin after zero. Compare against the first reachable
 	// timestamp without relaxing the sync tolerance for the rest of the clip.
-	if (target < video.currentTime || target === 0) {
+	if (
+		video.readyState < HAVE_CURRENT_DATA_READY_STATE ||
+		target < video.currentTime ||
+		target === 0
+	) {
 		const ranges = video.seekable;
 		if (ranges?.length) {
 			const first = ranges.start(0);
@@ -46,7 +51,7 @@ export function getWebcamSeekTime(
 		}
 	}
 	if (target !== 0) return target;
-	const start = Math.min(1 / 60, video.duration);
+	const start = Math.min(FIRST_FRAME_SEEK, video.duration);
 	if (
 		video.readyState >= HAVE_CURRENT_DATA_READY_STATE &&
 		video.currentTime >= 0 &&
@@ -77,9 +82,13 @@ export function createWebcamSeeker() {
 				last = null;
 			}
 			if (video.seeking) return;
+			// A metadata-only camera needs one kick, even at its first legal
+			// timestamp. Only a rejected write or a target change should retry it.
+			if (last && video.readyState < HAVE_CURRENT_DATA_READY_STATE) return;
 			// loadeddata/canplay may see a decoded result before seeked is delivered.
 			if (
 				last &&
+				target <= FIRST_FRAME_SEEK &&
 				isWebcamMediaSynchronized({
 					currentTime: video.currentTime,
 					targetTime: target,
@@ -90,6 +99,8 @@ export function createWebcamSeeker() {
 				last.landed = video.currentTime;
 				return;
 			}
+			// Elsewhere the normal paused drift threshold applies, even when
+			// playback advanced before the seek completion callback ran.
 			if (!shouldSeek) return;
 			try {
 				video.currentTime = target;

@@ -305,6 +305,49 @@ describe("camera seek completion", () => {
 		expect(getWebcamSeekTime(0.012, video)).toBe(0.012);
 	});
 
+	it.each([
+		0, 0.005, 0.012,
+	])("starts a metadata-only clip at the first legal sample for target %s", (target) => {
+		for (let at of [0, 0.2]) {
+			const writer = createWebcamSeeker();
+			const calls: number[] = [];
+			const video = {
+				duration: 6,
+				readyState: 1,
+				seeking: false,
+				seekable: { length: 1, start: () => 0.2 },
+				get currentTime() {
+					return at;
+				},
+				set currentTime(value) {
+					calls.push(value);
+					if (value < 0.2) throw new Error("Outside the seekable range");
+					at = value;
+				},
+			};
+			for (let i = 0; i < 3; i++) writer.sync(video, getWebcamSeekTime(target, video), true);
+			expect(calls).toEqual([0.2]);
+			video.readyState = 4;
+			expect(
+				isWebcamMediaSynchronized({
+					currentTime: at,
+					targetTime: getWebcamSeekTime(target, video),
+					isSeeking: video.seeking,
+					readyState: video.readyState,
+				}),
+			).toBe(true);
+		}
+	});
+
+	it("still corrects ordinary paused drift if playback advanced before completion", () => {
+		const writer = createWebcamSeeker();
+		const video = { currentTime: 0, readyState: 4, seeking: false };
+		writer.sync(video, 3, true);
+		video.currentTime = 3.05;
+		writer.sync(video, 3, true);
+		expect(video.currentTime).toBe(3);
+	});
+
 	it("allows a later seek after rejection, while waiting for pending and decoded frames", () => {
 		const writer = createWebcamSeeker();
 		let attempts = 0;
@@ -326,10 +369,10 @@ describe("camera seek completion", () => {
 		writer.sync(video, 0.012, true);
 		writer.sync(video, 0.012, false);
 		writer.sync(video, 0.012, true);
-		expect(attempts).toBe(3);
+		expect(attempts).toBe(2);
 		video.readyState = 4;
 		writer.sync(video, 0.012, false);
 		writer.sync(video, 0.012, true);
-		expect(attempts).toBe(3);
+		expect(attempts).toBe(2);
 	});
 });
