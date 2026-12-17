@@ -582,6 +582,7 @@ function LaunchWindowContent() {
 		hudBarRef,
 		finalizing && !restarting ? "finalizing" : recording || restarting ? "recording" : "idle",
 		showRecordingWebcamPreview,
+		useRecordingShape,
 	);
 
 	const hudBar = (
@@ -623,6 +624,7 @@ function LaunchWindowContent() {
 				onMouseEnter={handleHudMouseEnter}
 				onMouseLeave={handleHudMouseLeave}
 			>
+				<div aria-hidden="true" className={styles.barBackdrop} data-hud-backdrop />
 				<div className={styles.barStateViewport}>
 					<div className={styles.barState}>
 						{finalizing && !restarting ? (

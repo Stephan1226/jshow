@@ -1,6 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
+async function openHud(page: Page) {
+	await page.goto("/?windowType=hud-overlay");
+	await expect(page.getByRole("group", { name: "Recording setup", exact: true })).toBeVisible({
+		timeout: 30000,
+	});
+}
+
 async function watchLocalCopies(page: Page) {
 	const copies: unknown[] = [];
 	const uploads: string[] = [];
@@ -43,6 +50,8 @@ test("an unavailable camera replaces its preview and only copies details on requ
 			success: true,
 			webcamEnabled: true,
 			floatingWebcamPreviewVisible: true,
+			microphoneEnabled: false,
+			systemAudioEnabled: false,
 		});
 		window.electronAPI.getMediaPermissionStatus = async () => ({
 			success: true,
@@ -55,7 +64,7 @@ test("an unavailable camera replaces its preview and only copies details on requ
 		};
 	});
 	const { copies, uploads } = await watchLocalCopies(page);
-	await page.goto("/?windowType=hud-overlay");
+	await openHud(page);
 	const preview = page.locator("[data-floating-webcam-preview]");
 	const report = preview.getByRole("button", { name: "Copy details" });
 	await expect(preview.getByText("Webcam unavailable", { exact: true })).toBeVisible();
@@ -100,7 +109,7 @@ test("webcam and HUD stay docked across recording states and drag together withi
 	page,
 }) => {
 	await installDesktopBridge(page);
-	await page.addInitScript(() => {
+	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getEditorMode = async () => false;
 		window.electronAPI.getMediaPermissionStatus = async () => ({
 			success: true,
@@ -112,6 +121,7 @@ test("webcam and HUD stay docked across recording states and drag together withi
 			microphoneEnabled: false,
 			webcamEnabled: true,
 			systemAudioEnabled: false,
+			floatingWebcamPreviewVisible: true,
 		});
 		window.electronAPI.onRecordingStateChanged = (callback) => {
 			const listener = () => callback({ recording: true, sourceName: "Built-in Display" });
@@ -133,7 +143,7 @@ test("webcam and HUD stay docked across recording states and drag together withi
 		};
 		navigator.mediaDevices.enumerateDevices = async () => [];
 	});
-	await page.goto("/?windowType=hud-overlay");
+	await openHud(page);
 	const preview = page.locator("[data-floating-webcam-preview]");
 	const bar = page.locator("[data-recording-state]");
 	await expect(preview).toBeVisible();
@@ -260,7 +270,7 @@ test("a full disk during webcam recording explains the cause and keeps the code 
 		});
 	});
 	const { copies, uploads } = await watchLocalCopies(page);
-	await page.goto("/?windowType=hud-overlay");
+	await openHud(page);
 	await page.getByRole("button", { name: "Record", exact: true }).click();
 	const message =
 		"Recording stopped because the disk is full. Free up space before the next take. (ENOSPC)";

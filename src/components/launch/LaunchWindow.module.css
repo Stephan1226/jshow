@@ -15,11 +15,10 @@
 	gap: 10px;
 	width: max-content;
 	max-width: 1200px;
-	background: var(--launch-bar-bg);
-	border: 1px solid var(--launch-bar-border);
+	isolation: isolate;
+	border: 1px solid transparent;
 	border-radius: var(--radius-xl);
 	padding: 8px 12px;
-	box-shadow: var(--launch-bar-shadow);
 	overflow: visible;
 	position: relative;
 	transform-origin: center bottom;
@@ -185,14 +184,28 @@
 }
 
 .recordingBar {
-	border-color: var(--separator);
 	border-radius: 999px;
 	corner-shape: round;
 	padding: 8px 14px;
+}
+
+.barBackdrop {
+	position: absolute;
+	z-index: -1;
+	pointer-events: none;
+	box-sizing: border-box;
+	inset-block: -1px;
+	width: calc(100% + 2px);
+	left: 50%;
+	transform: translateX(-50%);
+	border-radius: inherit;
+	corner-shape: inherit;
+	border: 1px solid var(--separator);
+	background: var(--launch-bar-bg);
 	box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
 }
 
-.recordingBar[data-recording-state="paused"] {
+.recordingBar[data-recording-state="paused"] > .barBackdrop {
 	border-color: var(--warning);
 }
 
