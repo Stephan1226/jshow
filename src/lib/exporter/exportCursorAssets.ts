@@ -20,7 +20,9 @@ type ExportCursorConfig = Pick<ExportDiagnosticCallbacks, "onDiagnostic"> & {
 export async function prepareExportCursorAssets(config: ExportCursorConfig): Promise<boolean> {
 	const cursorShown = config.showCursor !== false && (config.cursorTelemetry?.length ?? 0) > 0;
 	try {
-		await preloadCursorAssets();
+		await preloadCursorAssets({
+			forExport: cursorShown ? (config.cursorStyle ?? "tahoe") : undefined,
+		});
 	} catch (error) {
 		console.warn(
 			"[FrameRenderer] Native cursor assets are unavailable; continuing export without cursor overlay.",

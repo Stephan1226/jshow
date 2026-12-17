@@ -122,6 +122,9 @@ jobs:
         run: |
           node scripts/smoke-recording.mjs --quit-before-ready
           node scripts/smoke-recording.mjs
+      - name: Recover a missing preview cursor before both native exports
+        if: inputs.suite == 'recording' || inputs.suite == 'full'
+        run: node scripts/smoke-recording.mjs --cursor-recovery
       - name: Caption editing, burn warning, files and online fonts
         if: inputs.suite == 'captions' || inputs.suite == 'full'
         run: |

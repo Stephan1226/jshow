@@ -77,7 +77,7 @@ export async function buildNativeCursorAtlas(
 		return null;
 	}
 
-	await preloadCursorAssets();
+	await preloadCursorAssets({ forExport: style });
 
 	const entries: NativeCursorAtlasEntry[] = [];
 	const packedAssets = SUPPORTED_CURSOR_KEYS.map((key, index) => {
