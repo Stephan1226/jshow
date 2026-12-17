@@ -80,7 +80,6 @@ describe("preview element detach lifetime", () => {
 		const video = new TestVideo();
 		media.attachVideo(video.asElement());
 		const source = media.previewVideoSourceRef.current.getSource();
-		await source.load();
 		const frames = new Map<number, FrameRequestCallback>();
 		const ticker = {
 			started: false,
@@ -129,7 +128,6 @@ describe("preview element detach lifetime", () => {
 		expect(() => media.attachVideo(null)).not.toThrow();
 		media.attachVideo(new TestVideo().asElement());
 		expect(media.previewVideoSourceRef.current.getSource().destroyed).toBe(false);
-		await media.previewVideoSourceRef.current.getSource().load();
 		media.attachVideo(null);
 	});
 });
@@ -187,12 +185,11 @@ describe("PreviewVideoSource", () => {
 		}
 	});
 
-	it("reuses a single source and listener set across repeated texture lifecycles", async () => {
+	it("reuses the decoded source without installing a second set of playback listeners", () => {
 		const video = new TestVideo();
 		const owner = new PreviewVideoSource();
 		owner.setVideo(video.asElement());
 		const source = owner.getSource();
-		await source.load();
 		const unload = vi.fn();
 		source.on("unload", unload);
 
@@ -205,9 +202,7 @@ describe("PreviewVideoSource", () => {
 
 		expect(source.destroyed).toBe(false);
 		expect(unload).toHaveBeenCalledTimes(100);
-		for (const type of ["play", "pause", "seeked"]) {
-			expect(video.listeners.get(type)?.size).toBe(1);
-		}
+		expect(video.listeners.size).toBe(0);
 		expect(video.src).toBe("recording.mp4");
 		expect(video.currentTime).toBe(5);
 		expect(video.play).not.toHaveBeenCalled();
@@ -218,7 +213,7 @@ describe("PreviewVideoSource", () => {
 		for (const listeners of video.listeners.values()) expect(listeners.size).toBe(0);
 	});
 
-	it("updates paused seeks and new media dimensions after resuming", async () => {
+	it("supports an explicit load for paused seeks and new media dimensions after resuming", async () => {
 		const video = new TestVideo();
 		const owner = new PreviewVideoSource();
 		owner.setVideo(video.asElement());
@@ -239,14 +234,14 @@ describe("PreviewVideoSource", () => {
 		owner.setVideo(null);
 	});
 
-	it("cancels frame callbacks and releases the source when the element detaches", async () => {
+	it("cancels frame callbacks and releases the source when the element detaches", () => {
 		const video = new TestVideo();
 		const owner = new PreviewVideoSource();
 		owner.setVideo(video.asElement());
 		const source = owner.getSource();
-		await source.load();
+		owner.suspend();
 		video.paused = false;
-		video.dispatchEvent(new Event("play"));
+		expect(owner.getSource()).toBe(source);
 		expect(video.requestVideoFrameCallback).toHaveBeenCalledTimes(1);
 		owner.setVideo(null);
 		expect(video.cancelVideoFrameCallback).toHaveBeenCalledWith(1);
@@ -257,7 +252,6 @@ describe("PreviewVideoSource", () => {
 		const nextVideo = new TestVideo();
 		owner.setVideo(nextVideo.asElement());
 		expect(owner.getSource()).not.toBe(source);
-		await owner.getSource().load();
 		owner.setVideo(null);
 	});
 });
