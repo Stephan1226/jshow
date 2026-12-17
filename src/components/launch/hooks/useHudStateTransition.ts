@@ -4,6 +4,7 @@ export function useHudStateTransition(
 	barRef: RefObject<HTMLDivElement | null>,
 	state: string,
 	docked: boolean,
+	useRecordingShape: boolean,
 ) {
 	const previous = useRef<{
 		node: HTMLDivElement;
@@ -44,15 +45,18 @@ export function useHudStateTransition(
 			window.matchMedia("(prefers-reduced-motion: reduce)").matches
 		)
 			return;
-		animations.current.push(
-			node.animate(
-				[
-					{ width: `${fromWidth}px`, borderRadius: fromRadius },
-					{ width: `${width}px`, borderRadius: radius },
-				],
-				{ duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-			),
-		);
+		// The X11 recording window clips drawing to the native hit shape.
+		// A shrinking backdrop could start outside that shape.
+		if (!useRecordingShape)
+			animations.current.push(
+				node.animate(
+					[
+						{ width: `${fromWidth}px`, borderRadius: fromRadius },
+						{ width: `${width}px`, borderRadius: radius },
+					],
+					{ duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+				),
+			);
 		const content = node.nextElementSibling;
 		if (content)
 			animations.current.push(
@@ -61,7 +65,7 @@ export function useHudStateTransition(
 					easing: "ease-out",
 				}),
 			);
-	}, [barRef, state, docked]);
+	}, [barRef, state, docked, useRecordingShape]);
 
 	useLayoutEffect(
 		() => () => {

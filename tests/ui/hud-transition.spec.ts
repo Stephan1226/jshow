@@ -21,27 +21,65 @@ test("HUD close requests a native hide immediately", async ({ page }) => {
 	expect(hidden).toBe("true");
 });
 
-for (const reducedMotion of ["reduce", "no-preference"] as const) {
-	test(`HUD morphs between ready and recording with ${reducedMotion} motion`, async ({
-		page,
-	}) => {
-		await page.emulateMedia({ reducedMotion });
+for (const mode of ["reduce", "no-preference", "camera", "x11"] as const) {
+	test(`HUD transition between ready and recording (${mode})`, async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: mode === "reduce" ? "reduce" : "no-preference" });
 		await installDesktopBridge(page);
-		await installDesktopBridgeOverrides(page, () => {
-			window.electronAPI.onRecordingStateChanged = (callback) => {
-				const listener = (event: Event) =>
-					callback({
-						recording: (event as CustomEvent).detail,
-						sourceName: "Built-in Display",
+		await installDesktopBridgeOverrides(
+			page,
+			(mode) => {
+				if (mode === "camera") {
+					window.electronAPI.getMediaPermissionStatus = async () => ({
+						success: true,
+						microphone: "granted",
+						camera: "granted",
 					});
-				window.addEventListener("test-recording", listener);
-				return () => window.removeEventListener("test-recording", listener);
-			};
-		});
+					window.electronAPI.getRecordingPreferences = async () => ({
+						success: true,
+						webcamEnabled: true,
+						floatingWebcamPreviewVisible: true,
+						microphoneEnabled: false,
+						systemAudioEnabled: false,
+					});
+					navigator.mediaDevices.getUserMedia = async () =>
+						document.createElement("canvas").captureStream(15);
+					navigator.mediaDevices.enumerateDevices = async () => [];
+				}
+				if (mode === "x11") {
+					window.electronAPI.getPlatform = async () => "linux";
+					window.electronAPI.getHudOverlayMousePassthroughSupported = async () => ({
+						success: true,
+						supported: true,
+						dragX11Window: true,
+					});
+					window.electronAPI.hudOverlaySetInteractiveBounds = (_bounds, shape) => {
+						if (shape?.length)
+							document.documentElement.dataset.recordingShape = String(
+								shape[0].right - shape[0].left,
+							);
+					};
+				}
+				window.electronAPI.onRecordingStateChanged = (callback) => {
+					const listener = (event: Event) =>
+						callback({
+							recording: (event as CustomEvent).detail,
+							sourceName: "Built-in Display",
+						});
+					window.addEventListener("test-recording", listener);
+					return () => window.removeEventListener("test-recording", listener);
+				};
+			},
+			mode,
+		);
 		await page.goto("/?windowType=hud-overlay");
 		await expect(page.getByRole("group", { name: "Recording setup", exact: true })).toBeVisible(
 			{ timeout: 30000 },
 		);
+		if (mode === "camera")
+			await expect(page.locator("[data-floating-webcam-preview]")).toHaveAttribute(
+				"data-hud-layout",
+				"beside",
+			);
 		const result = await page.evaluate(async () => {
 			window.dispatchEvent(new CustomEvent("test-recording", { detail: true }));
 			// The first animation frame can precede the React commit. Sample the
@@ -57,7 +95,12 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 				const frames = (
 					animations[0]?.effect as KeyframeEffect | undefined
 				)?.getKeyframes();
+				const background = backdrop.getBoundingClientRect();
+				const surface = bar.getBoundingClientRect();
 				return {
+					centerDelta:
+						(background.left + background.right - surface.left - surface.right) / 2,
+					backgroundWidth: background.width,
 					animations: animations.length,
 					surfaceWidth: bar.getBoundingClientRect().width,
 					from: frames?.[0]?.width,
@@ -66,8 +109,17 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 			}
 			throw new Error("Recording state did not reach the HUD");
 		});
-		if (reducedMotion === "reduce") expect(result.animations).toBe(0);
-		else {
+		expect(result.centerDelta).toBeCloseTo(0, 1);
+		if (mode === "x11") {
+			await expect(page.locator("html")).toHaveAttribute(
+				"data-recording-shape",
+				String(result.surfaceWidth),
+			);
+		}
+		if (mode === "reduce" || mode === "x11") {
+			expect(result.animations).toBe(0);
+			expect(result.backgroundWidth).toBeCloseTo(result.surfaceWidth, 1);
+		} else {
 			expect(result.animations).toBe(1);
 			expect(result.surfaceWidth).toBeCloseTo(Number.parseFloat(String(result.to)), 1);
 			expect(Number.parseFloat(String(result.from))).toBeGreaterThan(

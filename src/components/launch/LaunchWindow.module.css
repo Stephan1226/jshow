@@ -209,11 +209,6 @@
 	border-color: var(--warning);
 }
 
-.recordingWebcamPreview[data-hud-layout="beside"] .barBackdrop {
-	left: -1px;
-	transform: none;
-}
-
 .sep {
 	width: 1px;
 	height: 26px;

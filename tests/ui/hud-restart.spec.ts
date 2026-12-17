@@ -32,6 +32,10 @@ for (const scenario of [
 				resumeNativeScreenRecording: async () => ({ success: true }),
 				getPlatform: async () => "darwin",
 				getSelectedSource: async () => ({ id: "screen:1:0", name: "Built-in Display" }),
+				pickCaptureTarget: async () => {
+					event("pick");
+					return { success: false, canceled: true };
+				},
 				getCountdownDelay: async () => ({ success: true, delay: 0 }),
 				getRecordingPreferences: async () => ({
 					success: true,
@@ -149,7 +153,19 @@ for (const scenario of [
 						{ x, y },
 					);
 					const drag = scenario === "drag-away" || scenario === "drag-outside";
-					if (scenario === "drag-away") await page.mouse.move(x + 64, y);
+					if (scenario === "drag-away") {
+						await page.mouse.move(x + 64, y);
+						expect(
+							await page.evaluate(
+								({ x, y }) =>
+									document
+										.elementFromPoint(x, y)
+										?.closest("button")
+										?.getAttribute("aria-label"),
+								{ x: x + 64, y },
+							),
+						).toBe("Choose recording source");
+					}
 					if (scenario === "drag-outside") await page.mouse.move(x, y - 85);
 					// The first press finishes the animation. Even while held,
 					// the original target must stay fixed and no sibling can move under it.

@@ -582,6 +582,7 @@ function LaunchWindowContent() {
 		hudBarRef,
 		finalizing && !restarting ? "finalizing" : recording || restarting ? "recording" : "idle",
 		showRecordingWebcamPreview,
+		useRecordingShape,
 	);
 
 	const hudBar = (
