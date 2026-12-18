@@ -162,7 +162,8 @@ try {
 					enabled: !button.disabled,
 					visible: !document.hidden,
 					mounted: !!host,
-					sourceAssigned: !!url,
+					hasSrcAttribute: !!video?.hasAttribute("src"),
+					hasCurrentSrc: !!url,
 					readyState: video?.readyState ?? null,
 					errorCode: video?.error?.code ?? null,
 					local:
