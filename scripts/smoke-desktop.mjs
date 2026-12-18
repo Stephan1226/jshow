@@ -278,7 +278,7 @@ try {
 		// editor ID, not a remote JSHandle to a window during its transition.
 		const editorId = await app.evaluate(({ BrowserWindow }, url) => {
 			const matches = BrowserWindow.getAllWindows().filter(
-				(win) => win.webContents.getURL() === url,
+				(win) => !win.webContents.isDestroyed() && win.webContents.getURL() === url,
 			);
 			if (matches.length !== 1) throw new Error("Expected exactly one editor window");
 			return matches[0].id;
