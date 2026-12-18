@@ -1,5 +1,5 @@
 name: macOS E2E
-run-name: macOS E2E · ${{ inputs.suite }} · ${{ github.ref_name }}
+run-name: macOS E2E · ${{ inputs.suite }} · ${{ github.ref_name }} · ${{ inputs.macos || 'macos-15' }}
 
 on:
   workflow_dispatch:
@@ -18,6 +18,13 @@ on:
           - speech
           - ui
           - package
+      macos:
+        description: GitHub-hosted Apple Silicon VM
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
       whisper_model:
         description: Korean Whisper model for the speech suite
         type: choice
@@ -39,7 +46,8 @@ permissions:
 
 jobs:
   check:
-    runs-on: macos-15
+    # Never route an input string directly to a runner or a self-hosted label.
+    runs-on: ${{ inputs.macos == 'macos-26' && 'macos-26' || 'macos-15' }}
     # Reserve room for the common build plus both independent recognition steps.
     timeout-minutes: ${{ inputs.suite == 'speech' && 85 || 60 }}
     env:
@@ -50,10 +58,21 @@ jobs:
       UI_SPEC: ${{ inputs.ui_spec }}
       SUITE: ${{ inputs.suite }}
     steps:
-      - name: Check the reviewed commit before checkout
+      - name: Check the reviewed commit and hosted Mac before checkout
         env:
           REVIEWED: ${{ inputs.expected_sha }}
-        run: test "$REVIEWED" = "$GITHUB_SHA"
+          REQUESTED_IMAGE: ${{ inputs.macos || 'macos-15' }}
+        run: |
+          test "$REVIEWED" = "$GITHUB_SHA"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(uname -m)" = arm64
+          case "$REQUESTED_IMAGE" in
+            macos-15|macos-26) ;;
+            *) exit 2 ;;
+          esac
+          version=$(sw_vers -productVersion)
+          test "macos-${version%%.*}" = "$REQUESTED_IMAGE"
+          printf 'GitHub-hosted Mac · `%s` · macOS `%s` · arm64\n' "$REQUESTED_IMAGE" "$version" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -72,7 +91,6 @@ jobs:
             desktop|recording|captions|render|full|speech|package) ;;
             *) exit 2 ;;
           esac
-          test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(node -p process.arch)" = arm64
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           sw_vers
