@@ -123,42 +123,80 @@ try {
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	const card = home.getByRole("button", { name: "Hover sample", exact: true });
 	await expect(card).toBeVisible({ timeout: 15000 });
+	// Home can show the cached sample while autosaving the editor. The new
+	// current project can then move the sample out from under a stationary mouse.
+	const current = home
+		.getByRole("list", { name: "Your projects" })
+		.locator('button[aria-current="true"]');
+	const position = () =>
+		card.evaluate((button) => {
+			const { x, y } = button.getBoundingClientRect();
+			return { x: Math.round(x), y: Math.round(y) };
+		});
+	const firstVisible = await position();
+	await expect(current).toBeVisible({ timeout: 15000 });
+	await expect(current).not.toHaveAttribute("aria-label", "Hover sample");
+	await expect(card).toBeEnabled();
+	await expect(card.locator("[data-thumbnail-duration]")).toBeVisible({ timeout: 15000 });
+	console.log("Home sample", { firstVisible, readyToHover: await position() });
 	const hover = card.locator("[data-project-hover-preview]");
 	let previousLoad = "";
-	for (let pass = 0; pass < 2; pass++) {
+	for (let pass = 1; pass <= 2; pass++) {
 		await card.hover();
-		// Report only the URL checks and load ID if a preview fails.
-		const read = () =>
-			hover.evaluateAll((items, file) => {
-				const host = items[0];
+		// Keep only state transitions. Never log a media URL, path or token.
+		let last;
+		const read = async () => {
+			const state = await card.evaluateAll((items, file) => {
+				if (items.length !== 1) return { cards: items.length };
+				const button = items[0];
+				const host = button.querySelector("[data-project-hover-preview]");
 				const video = host?.querySelector("video:not([data-preview-background])");
-				if (!video?.currentSrc) return null;
-				const url = new URL(video.currentSrc);
-				const style = getComputedStyle(host);
+				const url = video?.currentSrc ? new URL(video.currentSrc) : null;
+				const id = url?.searchParams.get("previewLoad");
+				const style = host && getComputedStyle(host);
+				const rect = button.getBoundingClientRect();
 				return {
+					x: Math.round(rect.x),
+					y: Math.round(rect.y),
+					hovered: button.matches(":hover"),
+					enabled: !button.disabled,
+					visible: !document.hidden,
+					mounted: !!host,
+					hasSrcAttribute: !!video?.hasAttribute("src"),
+					hasCurrentSrc: !!url,
+					readyState: video?.readyState ?? null,
+					errorCode: video?.error?.code ?? null,
 					local:
-						url.hostname === "127.0.0.1" &&
+						url?.hostname === "127.0.0.1" &&
 						url.pathname === "/video" &&
 						url.searchParams.get("path") === file &&
 						!!url.searchParams.get("token"),
-					diagnostic: url.searchParams.get("previewLoad"),
-					decoded: video.readyState >= 2 && video.videoWidth > 0,
+					diagnostic: id && /^[a-f0-9]{16}$/.test(id) ? id : null,
+					decoded: !!video && video.readyState >= 2 && video.videoWidth > 0,
 					revealed:
-						style.visibility === "visible" &&
+						style?.visibility === "visible" &&
 						style.opacity === "1" &&
 						host.dataset.previewReady === "true",
-					playing: !video.paused && video.muted && video.currentTime > 0.05,
+					playing: !!video && !video.paused && video.muted && video.currentTime > 0.05,
 				};
 			}, savedVideo);
-		await expect.poll(read, { timeout: 12000 }).toMatchObject({ local: true, decoded: true });
-		const load = (await read())?.diagnostic;
-		assert.match(load, /^[a-f0-9]{16}$/);
+			if (JSON.stringify(state) !== JSON.stringify(last)) {
+				console.log("Home hover", pass, JSON.stringify(state));
+			}
+			last = state;
+			return state;
+		};
+		const decoded = { hovered: true, local: true, decoded: true };
+		await expect.poll(read, { timeout: 12000 }).toMatchObject({
+			...decoded,
+			diagnostic: expect.stringMatching(/^[a-f0-9]{16}$/),
+		});
+		const load = last.diagnostic;
 		assert.notEqual(load, previousLoad);
 		previousLoad = load;
-		await expect.poll(read, { timeout: 10000 }).toEqual({
-			local: true,
+		await expect.poll(read, { timeout: 10000 }).toMatchObject({
+			...decoded,
 			diagnostic: load,
-			decoded: true,
 			revealed: true,
 			playing: true,
 		});
@@ -236,9 +274,35 @@ try {
 				trusted: globalThis.accessibilityReady,
 			}));
 		});
-		const editorWindow = await app.browserWindow(page);
-		const editorVisible = () => editorWindow.evaluate((win) => win.isVisible());
-		await expect.poll(editorVisible).toBe(true);
+		// Read both native windows together in the main process. Keep the original
+		// editor ID, not a remote JSHandle to a window during its transition.
+		const editorId = await app.evaluate(({ BrowserWindow }, url) => {
+			const matches = BrowserWindow.getAllWindows().filter(
+				(win) => !win.webContents.isDestroyed() && win.webContents.getURL() === url,
+			);
+			if (matches.length !== 1) throw new Error("Expected exactly one editor window");
+			return matches[0].id;
+		}, page.url());
+		const visibility = (permissionsURL) =>
+			app.evaluate(
+				({ BrowserWindow }, { editorId, permissionsURL }) => ({
+					editor: BrowserWindow.fromId(editorId)?.isVisible() ?? null,
+					permissions: BrowserWindow.getAllWindows().flatMap((win) => {
+						if (win.webContents.isDestroyed()) return [];
+						const url = win.webContents.getURL();
+						if (!URL.canParse(url)) return [];
+						const query = new URL(url).searchParams;
+						if (
+							query.get("windowType") !== "onboarding" ||
+							query.get("permissionsOnly") !== "1"
+						)
+							return [];
+						return [{ samePage: url === permissionsURL, visible: win.isVisible() }];
+					}),
+				}),
+				{ editorId, permissionsURL },
+			);
+		await expect.poll(() => visibility(null)).toEqual({ editor: true, permissions: [] });
 		for (const action of ["finish", "cancel"]) {
 			// macOS may also open helper windows for dragging the app to Settings.
 			const findDialog = () =>
@@ -246,16 +310,14 @@ try {
 			await page.evaluate(() => window.electronAPI.showRecordingPermissions());
 			await expect.poll(() => Boolean(findDialog()), { timeout: 15000 }).toBe(true);
 			const permissions = findDialog();
-			const permissionWindow = await app.browserWindow(permissions);
-			await expect
-				.poll(() => permissionWindow.evaluate((win) => win.isVisible()), { timeout: 15000 })
-				.toBe(true);
-			await permissionWindow.dispose();
 			permissions.on("pageerror", (error) => failures.push(redactMedia(error.message)));
 			const dialog = permissions.getByRole("dialog", { name: "Permissions", exact: true });
 			await expect(dialog).toBeVisible({ timeout: 15000 });
-			assert.equal(new URL(permissions.url()).searchParams.get("permissionsOnly"), "1");
-			await expect.poll(editorVisible).toBe(false);
+			const permissionsURL = permissions.url();
+			assert.equal(new URL(permissionsURL).searchParams.get("permissionsOnly"), "1");
+			await expect
+				.poll(() => visibility(permissionsURL), { timeout: 15000 })
+				.toEqual({ editor: false, permissions: [{ samePage: true, visible: true }] });
 			await expect(
 				dialog.getByRole("status", { name: "Screen Recording: Allowed" }),
 			).toBeVisible();
@@ -284,10 +346,11 @@ try {
 				permissions.waitForEvent("close", { timeout: 10000 }),
 				button.click(),
 			]);
-			await expect.poll(editorVisible).toBe(true);
+			await expect
+				.poll(() => visibility(permissionsURL))
+				.toEqual({ editor: true, permissions: [] });
 			await expect(original).toBeVisible();
 		}
-		await editorWindow.dispose();
 		console.log(
 			"PASS · recording permissions waited for both simulated grants and restored the editor after completion and cancellation",
 		);
