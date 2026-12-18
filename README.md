@@ -23,9 +23,13 @@ brew trust --cask stephan1226/tap/jshow
 brew install --cask stephan1226/tap/jshow
 ```
 
-[Homebrew 탭](https://github.com/Stephan1226/homebrew-tap)의 앱은 빌드할 때 자동으로 임시 서명(ad hoc)합니다. Apple Developer ID 서명과 공증은 받지 않았으므로 macOS가 앱이나 내장 도구의 첫 실행을 차단할 수 있습니다. [배포 파일과 체크섬](https://github.com/Stephan1226/jshow/releases/tag/v3.0.1)을 확인하고 신뢰하는 경우에만 [Apple의 앱별 열기 안내](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac)를 따르세요.
+Homebrew로 이미 jshow를 설치했다면 다음 명령으로 업데이트합니다.
 
-새 버전이 나오면 `brew upgrade --cask stephan1226/tap/jshow`로 업데이트합니다.
+```sh
+brew upgrade --cask stephan1226/tap/jshow
+```
+
+**첫 실행 주의** · [Homebrew 탭](https://github.com/Stephan1226/homebrew-tap)에서 제공하는 앱은 빌드할 때 자동으로 임시 서명(ad hoc)합니다. Apple Developer ID 서명과 공증은 받지 않았습니다. [가상 Mac에서 3.0.1을 설치한 뒤](https://github.com/Stephan1226/homebrew-tap/actions/runs/50195401385) Gatekeeper가 실행을 거부했습니다. [배포 파일과 체크섬](https://github.com/Stephan1226/jshow/releases/tag/v3.0.1)을 확인하고 출처를 신뢰하는 경우에만 [Apple의 앱별 열기 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac)를 참고하세요.
 
 ## 녹화에서 내보내기까지
 
@@ -43,4 +47,4 @@ brew install --cask stephan1226/tap/jshow
 
 jshow는 [Recordly](https://github.com/webadderallorg/Recordly)의 독립 포크입니다. 원본 Recordly의 제작자는 Young Yu Chen입니다. 원 개발사의 공식 배포판과 별도로 유지됩니다. 원본은 [OpenScreen](https://github.com/siddharthvaddem/openscreen)에서 시작했습니다.
 
-Modified by the jshow contributors on 2026-12-16 and 2026-12-17. Copyright remains with the respective authors, including the Recordly and OpenScreen contributors. You may use, modify and redistribute jshow under the [GNU Affero General Public License version 3](LICENSE.md). This software comes without warranty. See the [upstream trademark policy](TRADEMARKS.md) and [third-party notices](THIRD_PARTY_NOTICES.md). The [release](https://github.com/Stephan1226/jshow/releases/tag/v3.0.1) includes corresponding source archives and build instructions.
+Modified by the jshow contributors from 2026-12-16 through 2026-12-18. Copyright remains with the respective authors, including the Recordly and OpenScreen contributors. You may use, modify and redistribute jshow under the [GNU Affero General Public License version 3](LICENSE.md). This software comes without warranty. See the [upstream trademark policy](TRADEMARKS.md) and [third-party notices](THIRD_PARTY_NOTICES.md). The [release](https://github.com/Stephan1226/jshow/releases/tag/v3.0.1) includes corresponding source archives and build instructions.
