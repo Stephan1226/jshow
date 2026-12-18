@@ -123,42 +123,70 @@ try {
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	const card = home.getByRole("button", { name: "Hover sample", exact: true });
 	await expect(card).toBeVisible({ timeout: 15000 });
+	// Home can show the cached sample while autosaving the editor. The new
+	// current project can then move the sample out from under a stationary mouse.
+	const current = home.locator('button[aria-current="true"]');
+	const position = () => card.evaluate((button) => Math.round(button.getBoundingClientRect().x));
+	const initialX = await position();
+	await expect(current).toBeVisible({ timeout: 15000 });
+	await expect(current).not.toHaveAttribute("aria-label", "Hover sample");
+	await expect(card).toBeEnabled();
+	await expect(card.locator("[data-thumbnail-duration]")).toBeVisible({ timeout: 15000 });
+	console.log("Home sample x before/after saving", initialX, await position());
 	const hover = card.locator("[data-project-hover-preview]");
 	let previousLoad = "";
-	for (let pass = 0; pass < 2; pass++) {
+	for (let pass = 1; pass <= 2; pass++) {
 		await card.hover();
-		// Report only the URL checks and load ID if a preview fails.
-		const read = () =>
-			hover.evaluateAll((items, file) => {
-				const host = items[0];
+		// Keep only state transitions. Never log a media URL, path or token.
+		let last;
+		const read = async () => {
+			const state = await card.evaluateAll((items, file) => {
+				if (items.length !== 1) return { cards: items.length };
+				const button = items[0];
+				const host = button.querySelector("[data-project-hover-preview]");
 				const video = host?.querySelector("video:not([data-preview-background])");
-				if (!video?.currentSrc) return null;
-				const url = new URL(video.currentSrc);
-				const style = getComputedStyle(host);
+				const url = video?.currentSrc ? new URL(video.currentSrc) : null;
+				const id = url?.searchParams.get("previewLoad");
+				const style = host && getComputedStyle(host);
+				const rect = button.getBoundingClientRect();
 				return {
+					x: Math.round(rect.x),
+					y: Math.round(rect.y),
+					hovered: button.matches(":hover"),
+					enabled: !button.disabled,
+					visible: !document.hidden,
+					mounted: !!host,
+					readyState: video?.readyState ?? null,
+					errorCode: video?.error?.code ?? null,
 					local:
-						url.hostname === "127.0.0.1" &&
+						url?.hostname === "127.0.0.1" &&
 						url.pathname === "/video" &&
 						url.searchParams.get("path") === file &&
 						!!url.searchParams.get("token"),
-					diagnostic: url.searchParams.get("previewLoad"),
-					decoded: video.readyState >= 2 && video.videoWidth > 0,
+					diagnostic: id && /^[a-f0-9]{16}$/.test(id) ? id : null,
+					decoded: !!video && video.readyState >= 2 && video.videoWidth > 0,
 					revealed:
-						style.visibility === "visible" &&
+						style?.visibility === "visible" &&
 						style.opacity === "1" &&
 						host.dataset.previewReady === "true",
-					playing: !video.paused && video.muted && video.currentTime > 0.05,
+					playing: !!video && !video.paused && video.muted && video.currentTime > 0.05,
 				};
 			}, savedVideo);
-		await expect.poll(read, { timeout: 12000 }).toMatchObject({ local: true, decoded: true });
-		const load = (await read())?.diagnostic;
+			if (JSON.stringify(state) !== JSON.stringify(last)) {
+				console.log("Home hover", pass, JSON.stringify(state));
+			}
+			last = state;
+			return state;
+		};
+		const decoded = { hovered: true, local: true, decoded: true };
+		await expect.poll(read, { timeout: 12000 }).toMatchObject(decoded);
+		const load = last.diagnostic;
 		assert.match(load, /^[a-f0-9]{16}$/);
 		assert.notEqual(load, previousLoad);
 		previousLoad = load;
-		await expect.poll(read, { timeout: 10000 }).toEqual({
-			local: true,
+		await expect.poll(read, { timeout: 10000 }).toMatchObject({
+			...decoded,
 			diagnostic: load,
-			decoded: true,
 			revealed: true,
 			playing: true,
 		});
