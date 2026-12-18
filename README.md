@@ -29,7 +29,7 @@ Homebrew로 이미 jshow를 설치했다면 다음 명령으로 업데이트합�
 brew upgrade --cask stephan1226/tap/jshow
 ```
 
-**첫 실행 주의** · [Homebrew 탭](https://github.com/Stephan1226/homebrew-tap)에서 제공하는 앱은 빌드할 때 자동으로 임시 서명(ad hoc)합니다. Apple Developer ID 서명과 공증은 받지 않았습니다. [가상 Mac에서 3.0.1을 설치한 뒤](https://github.com/Stephan1226/homebrew-tap/actions/runs/50195401385) Gatekeeper가 실행을 거부했습니다. [배포 파일과 체크섬](https://github.com/Stephan1226/jshow/releases/tag/v3.0.1)을 확인하고 출처를 신뢰하는 경우에만 [Apple의 앱별 열기 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac)를 참고하세요.
+**첫 실행 주의** · [Homebrew 탭](https://github.com/Stephan1226/homebrew-tap)에서 제공하는 앱은 빌드할 때 자동으로 임시 서명(ad hoc)합니다. Apple Developer ID 서명과 공증은 받지 않았습니다. [가상 Mac에 설치한 3.0.1](https://github.com/Stephan1226/homebrew-tap/actions/runs/50195730316/attempts/2)은 Gatekeeper의 실행 허용 평가를 통과하지 못했습니다. 처음 열 때 macOS가 앱이나 내장 도구를 차단할 수 있습니다. [배포 파일과 체크섬](https://github.com/Stephan1226/jshow/releases/tag/v3.0.1)을 확인하고 출처를 신뢰하는 경우에만 [Apple의 앱별 열기 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac)를 참고하세요.
 
 ## 녹화에서 내보내기까지
 
