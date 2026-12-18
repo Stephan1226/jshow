@@ -125,14 +125,20 @@ try {
 	await expect(card).toBeVisible({ timeout: 15000 });
 	// Home can show the cached sample while autosaving the editor. The new
 	// current project can then move the sample out from under a stationary mouse.
-	const current = home.locator('button[aria-current="true"]');
-	const position = () => card.evaluate((button) => Math.round(button.getBoundingClientRect().x));
-	const initialX = await position();
+	const current = home
+		.getByRole("list", { name: "Your projects" })
+		.locator('button[aria-current="true"]');
+	const position = () =>
+		card.evaluate((button) => {
+			const { x, y } = button.getBoundingClientRect();
+			return { x: Math.round(x), y: Math.round(y) };
+		});
+	const firstVisible = await position();
 	await expect(current).toBeVisible({ timeout: 15000 });
 	await expect(current).not.toHaveAttribute("aria-label", "Hover sample");
 	await expect(card).toBeEnabled();
 	await expect(card.locator("[data-thumbnail-duration]")).toBeVisible({ timeout: 15000 });
-	console.log("Home sample x before/after saving", initialX, await position());
+	console.log("Home sample", { firstVisible, readyToHover: await position() });
 	const hover = card.locator("[data-project-hover-preview]");
 	let previousLoad = "";
 	for (let pass = 1; pass <= 2; pass++) {
@@ -156,6 +162,7 @@ try {
 					enabled: !button.disabled,
 					visible: !document.hidden,
 					mounted: !!host,
+					sourceAssigned: !!url,
 					readyState: video?.readyState ?? null,
 					errorCode: video?.error?.code ?? null,
 					local:
@@ -179,9 +186,11 @@ try {
 			return state;
 		};
 		const decoded = { hovered: true, local: true, decoded: true };
-		await expect.poll(read, { timeout: 12000 }).toMatchObject(decoded);
+		await expect.poll(read, { timeout: 12000 }).toMatchObject({
+			...decoded,
+			diagnostic: expect.stringMatching(/^[a-f0-9]{16}$/),
+		});
 		const load = last.diagnostic;
-		assert.match(load, /^[a-f0-9]{16}$/);
 		assert.notEqual(load, previousLoad);
 		previousLoad = load;
 		await expect.poll(read, { timeout: 10000 }).toMatchObject({
