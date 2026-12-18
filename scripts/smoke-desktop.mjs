@@ -274,9 +274,35 @@ try {
 				trusted: globalThis.accessibilityReady,
 			}));
 		});
-		const editorWindow = await app.browserWindow(page);
-		const editorVisible = () => editorWindow.evaluate((win) => win.isVisible());
-		await expect.poll(editorVisible).toBe(true);
+		// Read both native windows together in the main process. Keep the original
+		// editor ID, not a remote JSHandle to a window during its transition.
+		const editorId = await app.evaluate(({ BrowserWindow }, url) => {
+			const matches = BrowserWindow.getAllWindows().filter(
+				(win) => win.webContents.getURL() === url,
+			);
+			if (matches.length !== 1) throw new Error("Expected exactly one editor window");
+			return matches[0].id;
+		}, page.url());
+		const visibility = (permissionsURL) =>
+			app.evaluate(
+				({ BrowserWindow }, { editorId, permissionsURL }) => ({
+					editor: BrowserWindow.fromId(editorId)?.isVisible() ?? null,
+					permissions: BrowserWindow.getAllWindows().flatMap((win) => {
+						if (win.webContents.isDestroyed()) return [];
+						const url = win.webContents.getURL();
+						if (!URL.canParse(url)) return [];
+						const query = new URL(url).searchParams;
+						if (
+							query.get("windowType") !== "onboarding" ||
+							query.get("permissionsOnly") !== "1"
+						)
+							return [];
+						return [{ samePage: url === permissionsURL, visible: win.isVisible() }];
+					}),
+				}),
+				{ editorId, permissionsURL },
+			);
+		await expect.poll(() => visibility(null)).toEqual({ editor: true, permissions: [] });
 		for (const action of ["finish", "cancel"]) {
 			// macOS may also open helper windows for dragging the app to Settings.
 			const findDialog = () =>
@@ -284,16 +310,14 @@ try {
 			await page.evaluate(() => window.electronAPI.showRecordingPermissions());
 			await expect.poll(() => Boolean(findDialog()), { timeout: 15000 }).toBe(true);
 			const permissions = findDialog();
-			const permissionWindow = await app.browserWindow(permissions);
-			await expect
-				.poll(() => permissionWindow.evaluate((win) => win.isVisible()), { timeout: 15000 })
-				.toBe(true);
-			await permissionWindow.dispose();
 			permissions.on("pageerror", (error) => failures.push(redactMedia(error.message)));
 			const dialog = permissions.getByRole("dialog", { name: "Permissions", exact: true });
 			await expect(dialog).toBeVisible({ timeout: 15000 });
-			assert.equal(new URL(permissions.url()).searchParams.get("permissionsOnly"), "1");
-			await expect.poll(editorVisible).toBe(false);
+			const permissionsURL = permissions.url();
+			assert.equal(new URL(permissionsURL).searchParams.get("permissionsOnly"), "1");
+			await expect
+				.poll(() => visibility(permissionsURL), { timeout: 15000 })
+				.toEqual({ editor: false, permissions: [{ samePage: true, visible: true }] });
 			await expect(
 				dialog.getByRole("status", { name: "Screen Recording: Allowed" }),
 			).toBeVisible();
@@ -322,10 +346,11 @@ try {
 				permissions.waitForEvent("close", { timeout: 10000 }),
 				button.click(),
 			]);
-			await expect.poll(editorVisible).toBe(true);
+			await expect
+				.poll(() => visibility(permissionsURL))
+				.toEqual({ editor: true, permissions: [] });
 			await expect(original).toBeVisible();
 		}
-		await editorWindow.dispose();
 		console.log(
 			"PASS · recording permissions waited for both simulated grants and restored the editor after completion and cancellation",
 		);
